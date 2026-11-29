@@ -26,8 +26,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1280, 720);
-  if (!window.Create(L"outfit_app", origin, size)) {
+  // Outer window size; at 100% scale the Win11 frame and title bar leave a
+  // Flutter view of about 393x852 logical px (iPhone 15/16 screen).
+  Win32Window::Size size(409, 891);
+  if (!window.Create(L"OutfitApp", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

@@ -52,3 +52,22 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Flutter template extras
+*.class
+*.pyc
+*.swp
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+*.ipr
+*.iws
+**/doc/api/
+**/ios/Flutter/.last_build_id
+app.*.symbols
+app.*.map.json
+.widget_preview/

@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "io.github.boundlessphoenix" "\0"
-            VALUE "FileDescription", "outfit_app" "\0"
+            VALUE "FileDescription", "OutfitApp" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "outfit_app" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 io.github.boundlessphoenix. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 The OutfitApp authors. Licensed under GPL-3.0." "\0"
             VALUE "OriginalFilename", "outfit_app.exe" "\0"
-            VALUE "ProductName", "outfit_app" "\0"
+            VALUE "ProductName", "OutfitApp" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
