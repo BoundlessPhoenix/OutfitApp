@@ -14,6 +14,7 @@ void main() {
 
     expect(find.byType(CupertinoApp), findsOneWidget);
     expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.text('OutfitApp'), findsOneWidget);
     expect(find.text('Nothing here yet.'), findsOneWidget);
   });
 }
