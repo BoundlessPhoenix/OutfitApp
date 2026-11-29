@@ -50,8 +50,5 @@ android/app/release/
 .DS_Store
 Thumbs.db
 
-# Local tool settings
-.claude/settings.local.json
-
 # Logs
 *.log
