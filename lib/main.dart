@@ -1,11 +1,7 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:outfit_app/app/app.dart';
 
-// Temporary stub so the scaffold builds; replaced by the app shell.
 void main() {
-  runApp(
-    const CupertinoApp(
-      title: 'OutfitApp',
-      home: CupertinoPageScaffold(child: Center(child: Text('OutfitApp'))),
-    ),
-  );
+  runApp(const ProviderScope(child: OutfitApp()));
 }
