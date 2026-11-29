@@ -14,4 +14,19 @@ void main() {
     expect(find.text('OutfitApp'), findsOneWidget);
     expect(find.text('Nothing here yet.'), findsOneWidget);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('app follows the system ${brightness.name} mode', (
+      tester,
+    ) async {
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+      await tester.pumpWidget(const ProviderScope(child: OutfitApp()));
+      await tester.pumpAndSettle();
+
+      final context = tester.element(find.byType(HomeScreen));
+      expect(CupertinoTheme.brightnessOf(context), brightness);
+    });
+  }
 }
