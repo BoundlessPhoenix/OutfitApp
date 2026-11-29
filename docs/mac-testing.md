@@ -26,15 +26,11 @@ You only need a free Apple ID. The paid Apple Developer Program is not required 
 
 ### 2.2 Install Flutter 3.50.1
 
-Use exactly **Flutter 3.50.1** (stable), the same version the project is developed with. Pick one of these:
+Use exactly **Flutter 3.50.1** (stable), the same version the project is developed with.
 
-- **Download:** get the Flutter 3.50.1 stable zip for macOS from the Flutter SDK archive (https://docs.flutter.dev/install/archive). Choose the build for your chip (Apple silicon or Intel; see "About This Mac"). Unzip it to a folder such as `~/development/flutter`.
-- **Git:**
+Download the Flutter 3.50.1 stable zip for macOS from the Flutter SDK archive (https://docs.flutter.dev/install/archive). Choose the build for your chip (Apple silicon or Intel; see "About This Mac"). Unzip it to a folder such as `~/development/flutter`.
 
-  ```bash
-  mkdir -p ~/development
-  git clone https://github.com/flutter/flutter.git -b 3.50.1 ~/development/flutter
-  ```
+> **Stay on 3.50.1.** Don't run `flutter upgrade` or `flutter channel`, even if Flutter suggests it, unless a pull request asks you to. The project's version changes only through a pull request.
 
 Add Flutter to your PATH. Open `~/.zprofile` in a text editor (create it if it doesn't exist) and add this line, adjusting the folder if you unzipped it elsewhere:
 
@@ -65,7 +61,7 @@ Make sure Swift Package Manager hasn't been turned off:
 flutter config --list
 ```
 
-If the output shows Swift Package Manager as disabled, turn it on:
+By default it shows `enable-swift-package-manager: (Not set)`, which is fine. Only if it shows `enable-swift-package-manager: false`, turn it on:
 
 ```bash
 flutter config --enable-swift-package-manager
