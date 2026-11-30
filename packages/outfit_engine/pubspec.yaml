@@ -1,0 +1,12 @@
+name: outfit_engine
+description: Deterministic, rules-based outfit engine. Pure Dart; no Flutter, I/O, clock, or randomness.
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+# No runtime dependencies yet. Never add flutter, dart:ui-based, I/O, or network packages.
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.32.0

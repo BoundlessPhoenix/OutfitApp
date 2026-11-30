@@ -1,0 +1,30 @@
+name: outfit_app
+description: A fully local wardrobe and outfit-ideas app.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.1"   # keeps the Mac on at least the PC's version; pub get fails clearly otherwise
+
+workspace:
+  - packages/outfit_engine
+
+dependencies:
+  cupertino_ui: ^1.1.7
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.1.4
+  outfit_engine:
+    path: packages/outfit_engine
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: false   # Cupertino-only app; no Material icon font
