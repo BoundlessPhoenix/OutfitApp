@@ -1,6 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
-/// Placeholder home screen shown until the first feature lands.
+/// Placeholder until the first feature lands.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
