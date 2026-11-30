@@ -3,15 +3,8 @@ import 'dart:isolate';
 
 import 'package:test/test.dart';
 
-/// Guards the engine's purity: no runtime dependencies, no Flutter, no
-/// platform or I/O libraries, no clock, no environment reads, and no
-/// randomness anywhere under `lib/`.
-///
-/// The scanners are plain text checks, not a Dart parser. They are
-/// deliberately conservative: when in doubt they flag, and a false positive
-/// is fixed by rewording the code, never by loosening the guard. The
-/// self-check group at the bottom feeds them known-bad snippets so the guard
-/// can't pass vacuously.
+/// Fails if the engine's `lib/` uses Flutter, I/O, the clock, randomness,
+/// environment reads, non-allowlisted imports, or has runtime dependencies.
 void main() {
   late Directory packageRoot;
 
@@ -22,7 +15,6 @@ void main() {
     if (libraryUri == null) {
       fail('Could not resolve package:outfit_engine.');
     }
-    // .../outfit_engine/lib/outfit_engine.dart -> .../outfit_engine/
     packageRoot = Directory.fromUri(libraryUri.resolve('..'));
   });
 
@@ -198,10 +190,7 @@ dev_dependencies:
   });
 }
 
-/// Forbidden APIs, matched against `lib/` source with comments removed.
-///
-/// Each pattern matches the bare name, so calls, tear-offs, and named
-/// constructors (`Random.secure()`) are all caught.
+/// Forbidden APIs, matched by bare name so tear-offs are caught too.
 final Map<String, RegExp> forbiddenApis = {
   'clock (DateTime.now / DateTime.timestamp)': RegExp(
     r'\bDateTime\s*\.\s*(now|timestamp)\b',
@@ -212,10 +201,7 @@ final Map<String, RegExp> forbiddenApis = {
   'platform (Platform)': RegExp(r'\bPlatform\b'),
 };
 
-/// The only URIs `lib/` may import, export, or include as a part.
-///
-/// The engine has no runtime dependencies. Adding one means editing this
-/// list on purpose, together with `pubspec.yaml`.
+/// The only `dart:` libraries `lib/` may use.
 const Set<String> allowedDartLibraries = {
   'dart:async',
   'dart:collection',
@@ -225,10 +211,8 @@ const Set<String> allowedDartLibraries = {
   'dart:typed_data',
 };
 
-/// Package prefix that `lib/` may always import from (itself).
 const String ownPackagePrefix = 'package:outfit_engine/';
 
-/// Names of the [forbiddenApis] that occur in [source], outside comments.
 List<String> forbiddenApiViolations(String source) {
   final code = stripComments(source);
   return [
@@ -237,14 +221,8 @@ List<String> forbiddenApiViolations(String source) {
   ];
 }
 
-/// Every quoted URI in every `import`, `export`, and `part` directive of
-/// [source], in source order, including conditional-import URIs that follow
-/// `if (...)`.
-///
-/// A directive runs from its keyword to the next `;`. Comments are removed
-/// first, so commented-out directives are ignored. The rare
-/// `if (dart.library.x == 'value')` form would report `value` as a URI and
-/// fail closed.
+/// All quoted URIs in `import`/`export`/`part` directives, including
+/// conditional-import branches.
 List<String> directiveUris(String source) {
   final code = stripComments(source);
   final directive = RegExp(
@@ -258,8 +236,7 @@ List<String> directiveUris(String source) {
   ];
 }
 
-/// Whether `lib/` may reference [uri]: an allowed `dart:` library, this
-/// package, or a relative path.
+/// An allowed `dart:` library, this package, or a relative path.
 bool isAllowedUri(String uri) {
   if (allowedDartLibraries.contains(uri)) return true;
   if (uri.startsWith(ownPackagePrefix)) return true;
@@ -270,17 +247,12 @@ bool isAllowedUri(String uri) {
       !uri.startsWith('/');
 }
 
-/// The directive URIs in [source] that are not allowed.
 List<String> deniedDirectiveUris(String source) => [
   for (final uri in directiveUris(source))
     if (!isAllowedUri(uri)) uri,
 ];
 
-/// Problems in a pubspec: a non-empty top-level `dependencies:` section, a
-/// Flutter SDK dependency, or a `flutter:` key.
-///
-/// Plain-text parsing: `#` comments are dropped, a top-level key is a line
-/// with no indentation, and a section's body is the indented lines below it.
+/// Flags runtime dependencies, a Flutter SDK dependency, or a `flutter:` key.
 List<String> pubspecViolations(String pubspec) {
   final lines = [
     for (final line in pubspec.split('\n'))
@@ -312,14 +284,7 @@ List<String> pubspecViolations(String pubspec) {
   return violations;
 }
 
-/// [source] with `//` line comments and `/* */` block comments (nested, as
-/// Dart allows) removed. String literals are kept intact, so `//` inside a
-/// string is not a comment, and URIs survive for [directiveUris].
-///
-/// Handles single, double, triple-quoted, and raw strings. Interpolations
-/// containing quotes (`'${'x'}'`) are not tracked; the engine's `lib/` code
-/// doesn't need them, and the worst case is a missed comment strip, which
-/// only makes the scan stricter.
+/// [source] with comments removed and string literals kept.
 String stripComments(String source) {
   final out = StringBuffer();
   var i = 0;
