@@ -1,20 +1,20 @@
 # OutfitApp
 
-OutfitApp is an iPhone app for photographing your clothes, building a tagged digital wardrobe, and getting outfit ideas for a theme ("90s grunge", "quiet luxury") or a situation ("job interview", "beach wedding", "rainy commute"). Everything stays on your phone: there is no account, no cloud, no network access, and no AI. Outfit suggestions come from a deterministic rules engine, so the same wardrobe and the same request always give the same outfits in the same order.
+A simple app for pairing clothes from your wardrobe for different scenarios.
 
 ## Status
 
-Early development. The app shell is in place (one placeholder screen); no features yet.
+Early development: the app shell is in place, with no features yet.
 
-## Requirements
+## Requirements (Windows)
 
-- **Flutter 3.50.1** (stable channel) with **Dart 3.14.0**. Check with `flutter --version`.
-- **Windows desktop development:** Visual Studio 2026 with the "Desktop development with C++" workload, and Windows Developer Mode turned on (plugins need symlinks). Check with `flutter doctor`.
-- **iPhone builds:** a Mac with Xcode. See [docs/mac-testing.md](docs/mac-testing.md).
+- Flutter 3.50.1 (stable) with Dart 3.14.0.
+- Visual Studio 2026 with the "Desktop development with C++" workload.
+- Windows Developer Mode turned on.
 
-## Run on Windows
+Check your setup with `flutter doctor`.
 
-Day-to-day development runs as a Windows desktop app with hot reload. The window opens at roughly iPhone size.
+## Run
 
 ```powershell
 flutter pub get
@@ -34,33 +34,14 @@ flutter test integration_test -d windows
 dart format --output=none --set-exit-if-changed lib test integration_test packages/outfit_engine
 ```
 
-On macOS or Linux, run the engine checks with `(cd packages/outfit_engine && dart analyze --fatal-infos && dart test)`.
-
-## Run on an iPhone
-
-iPhone builds are made on a Mac with Xcode and a free Apple ID. The step-by-step guide is in [docs/mac-testing.md](docs/mac-testing.md).
-
 ## Project layout
 
 ```text
-OutfitApp/
-├── lib/                     # the Flutter app
-│   ├── app/                 # app widget, router, theme
-│   ├── features/            # screens, widgets, and state, one folder per feature
-│   ├── data/                # local storage
-│   ├── domain/              # app models
-│   └── platform/            # small adapters for iOS/Windows differences
-├── packages/
-│   └── outfit_engine/       # pure Dart, deterministic outfit engine (no Flutter)
-├── test/                    # app unit and widget tests
-├── integration_test/        # on-device tests (run on the iPhone)
-├── ios/                     # iPhone project (built on a Mac)
-├── windows/                 # Windows desktop runner (development only)
-└── docs/
-    └── mac-testing.md       # Mac and iPhone build and test guide
+lib/                      # the Flutter app
+packages/outfit_engine/   # outfit pairing rules (pure Dart)
+test/                     # unit and widget tests
+integration_test/         # end-to-end app tests
 ```
-
-The project is a Dart pub workspace: one `flutter pub get` at the root resolves both the app and `packages/outfit_engine`.
 
 ## License
 
