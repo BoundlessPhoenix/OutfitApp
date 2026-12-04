@@ -7,6 +7,7 @@ import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/widgets/theme_toggle.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
 import 'package:outfit_app/features/outfits/sample_outfits.dart';
+import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
 import 'package:outfit_app/features/saved/saved_screen.dart';
 import 'package:outfit_app/features/settings/settings_screen.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
@@ -215,4 +216,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
   });
+  for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+    testWidgets(
+      'dragging the outfit card swipes it, not the tab (${kind.name})',
+      (tester) async {
+        await pumpApp(tester);
+        final card = find.byType(OutfitCard);
+        final outfits = sampleOccasions.first.outfits;
+        int highlighted() => tester
+            .widget<CupertinoTabBar>(find.byType(CupertinoTabBar))
+            .currentIndex;
+        Object shown() => tester.widget<OutfitCard>(card).outfit;
+        Finder onDeck(String text) => find.descendant(
+          of: find.byType(OutfitsScreen),
+          matching: find.text(text),
+        );
+        expect(shown(), outfits[0]);
+
+        final save = await tester.startGesture(
+          tester.getCenter(card),
+          kind: kind,
+        );
+        await save.moveBy(const Offset(30, 0));
+        await save.moveBy(const Offset(170, 0));
+        await tester.pump();
+        expect(onDeck('Save'), findsOneWidget);
+        await save.up();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(onDeck('Saved'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(shown(), outfits[1]);
+        expect(find.byType(OutfitsScreen), findsOneWidget);
+        expect(find.byType(WardrobeScreen), findsNothing);
+        expect(highlighted(), 0);
+
+        await tester.dragFrom(
+          tester.getCenter(card),
+          const Offset(-250, 0),
+          kind: kind,
+        );
+        await tester.pumpAndSettle();
+        expect(shown(), outfits[2 % outfits.length]);
+        expect(onDeck('Saved'), findsNothing);
+        expect(find.byType(WardrobeScreen), findsNothing);
+        expect(highlighted(), 0);
+
+        final above = tester.getRect(card).topCenter - const Offset(0, 70);
+        await tester.dragFrom(above, const Offset(-250, 0), kind: kind);
+        await tester.pumpAndSettle();
+        expect(find.byType(WardrobeScreen), findsOneWidget);
+        expect(highlighted(), 1);
+      },
+    );
+  }
 }
