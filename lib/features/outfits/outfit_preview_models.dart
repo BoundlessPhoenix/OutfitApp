@@ -56,8 +56,15 @@ class SampleOutfit {
 
 @immutable
 class SampleOccasion {
-  const SampleOccasion({required this.label, required this.outfits});
+  const SampleOccasion({
+    required this.label,
+    required this.icon,
+    required this.outfits,
+  });
 
   final String label;
+
+  /// Shown on the occasion's tile; should read literally (a briefcase for work).
+  final IconData icon;
   final List<SampleOutfit> outfits;
 }

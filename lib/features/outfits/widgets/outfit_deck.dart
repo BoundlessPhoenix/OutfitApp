@@ -14,18 +14,22 @@ class OutfitDeck extends StatefulWidget {
   const OutfitDeck({
     super.key,
     required this.outfit,
-    required this.nextOutfit,
     required this.onSwiped,
+    this.swipeProgress,
   });
 
   final SampleOutfit outfit;
-
-  /// Revealed underneath while the current card is dragged away.
-  final SampleOutfit nextOutfit;
   final ValueChanged<SwipeChoice> onSwiped;
 
-  static const saveAction = CustomSemanticsAction(label: 'Save outfit');
-  static const skipAction = CustomSemanticsAction(label: 'Another idea');
+  /// Receives -1 (skip) .. 1 (save) as the card is dragged, for the page wash.
+  final ValueNotifier<double>? swipeProgress;
+
+  /// Whether this app run's one-time swipe nudge has been used up.
+  @visibleForTesting
+  static bool nudged = false;
+
+  static const saveAction = CustomSemanticsAction(label: 'Save Outfit');
+  static const skipAction = CustomSemanticsAction(label: 'Another Idea');
 
   @override
   State<OutfitDeck> createState() => _OutfitDeckState();
@@ -47,6 +51,11 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
     vsync: this,
     duration: AppOutfitCard.toast,
   );
+  late final AnimationController _enter = AnimationController(
+    vsync: this,
+    duration: AppOutfitCard.enter,
+    value: 1,
+  );
   late final Animation<double> _toastOpacity = _toast.drive(
     TweenSequence([
       TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: 10),
@@ -58,11 +67,40 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
   double _cardWidth = 1;
   bool _committing = false;
   bool _pastThreshold = false;
+  int _exitDirection = 0;
 
   double get _threshold => _cardWidth * AppOutfitCard.commitFraction;
 
   Duration _motion(Duration d) =>
       AppMotion.reduced(context) ? Duration.zero : d;
+
+  @override
+  void initState() {
+    super.initState();
+    _swipe.addListener(_reportProgress);
+    _enter.addListener(_reportProgress);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _nudge());
+  }
+
+  // Once per run, lean the card toward Save then Skip so the swipe is discoverable.
+  void _nudge() {
+    if (OutfitDeck.nudged || !mounted) return;
+    OutfitDeck.nudged = true;
+    if (AppMotion.reduced(context) || _committing || _swipe.value != 0) return;
+    _swipe.animateWith(
+      _NudgeSimulation(_cardWidth * AppOutfitCard.nudgeFraction),
+    );
+  }
+
+  void _reportProgress() {
+    final notifier = widget.swipeProgress;
+    if (notifier == null) return;
+    final dx = _swipe.value;
+    // After a swipe the wash fades out while the next card fades in.
+    notifier.value = dx == 0 && _enter.isAnimating
+        ? _exitDirection * (1 - _enter.value)
+        : (dx / _threshold).clamp(-1.0, 1.0);
+  }
 
   @override
   void didUpdateWidget(OutfitDeck oldWidget) {
@@ -77,6 +115,7 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
     _swipe.dispose();
     _labels.dispose();
     _toast.dispose();
+    _enter.dispose();
     super.dispose();
   }
 
@@ -136,6 +175,9 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
     if (choice == SwipeChoice.save) _toast.forward(from: 0);
     widget.onSwiped(choice);
     _labels.value = 0;
+    _exitDirection = direction;
+    _enter.duration = _motion(AppOutfitCard.enter);
+    _enter.forward(from: 0);
     _swipe.value = 0;
     _committing = false;
     _pastThreshold = false;
@@ -148,7 +190,7 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
         _cardWidth = constraints.maxWidth - AppSpacing.lg * 2;
         final cardHeight = constraints.maxHeight - AppSpacing.sm * 2;
         return AnimatedBuilder(
-          animation: Listenable.merge([_swipe, _labelCurve, _toast]),
+          animation: Listenable.merge([_swipe, _labelCurve, _toast, _enter]),
           builder: (context, _) => _buildDeck(context, cardHeight),
         );
       },
@@ -158,7 +200,7 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
   Widget _buildDeck(BuildContext context, double cardHeight) {
     final dx = _swipe.value;
     final moving = dx != 0;
-    final progress = (dx.abs() / _threshold).clamp(0.0, 1.0);
+    final enter = Curves.easeOut.transform(_enter.value);
     final labels = _labelCurve.value;
     final shown = _labels.isForwardOrCompleted;
     return SingleChildScrollView(
@@ -174,25 +216,6 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
           alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
-            if (moving)
-              IgnorePointer(
-                child: ExcludeSemantics(
-                  child: Transform.scale(
-                    scale:
-                        AppOutfitCard.backCardScale +
-                        (1 - AppOutfitCard.backCardScale) * progress,
-                    child: OutfitCard(
-                      outfit: widget.nextOutfit,
-                      width: _cardWidth,
-                      artUnit: OutfitCard.artUnitFor(
-                        widget.nextOutfit,
-                        cardHeight,
-                      ),
-                      labels: labels,
-                    ),
-                  ),
-                ),
-              ),
             Semantics(
               container: true,
               label: 'Outfit idea',
@@ -214,9 +237,13 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
                   offset: Offset(dx, 0),
                   child: Transform.rotate(
                     angle: dx / _cardWidth * AppOutfitCard.maxRotation,
-                    child: Stack(
-                      children: [
-                        OutfitCard(
+                    child: Opacity(
+                      opacity: enter,
+                      child: Transform.scale(
+                        scale:
+                            AppOutfitCard.backCardScale +
+                            (1 - AppOutfitCard.backCardScale) * enter,
+                        child: OutfitCard(
                           outfit: widget.outfit,
                           width: _cardWidth,
                           artUnit: OutfitCard.artUnitFor(
@@ -225,19 +252,7 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
                           ),
                           labels: labels,
                         ),
-                        if (dx > 0)
-                          Positioned(
-                            top: AppSpacing.lg,
-                            left: AppSpacing.lg,
-                            child: _Stamp.save(opacity: progress),
-                          ),
-                        if (dx < 0)
-                          Positioned(
-                            top: AppSpacing.lg,
-                            right: AppSpacing.lg,
-                            child: _Stamp.skip(opacity: progress),
-                          ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -255,68 +270,6 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
   }
 }
 
-/// Tilted label that fades in as the card is dragged toward a choice.
-class _Stamp extends StatelessWidget {
-  const _Stamp.save({required this.opacity})
-    : label = 'Save',
-      icon = CupertinoIcons.heart_fill,
-      tilt = -AppOutfitCard.stampTilt,
-      color = AppColors.saved;
-
-  const _Stamp.skip({required this.opacity})
-    : label = 'Next',
-      icon = CupertinoIcons.arrow_turn_up_left,
-      tilt = AppOutfitCard.stampTilt,
-      color = AppOutfitCard.skip;
-
-  final double opacity;
-  final String label;
-  final IconData icon;
-  final double tilt;
-  final CupertinoDynamicColor color;
-
-  @override
-  Widget build(BuildContext context) {
-    final resolved = color.resolveFrom(context);
-    final style = AppText.title3(context).copyWith(color: resolved);
-    return ExcludeSemantics(
-      child: Opacity(
-        opacity: opacity,
-        child: Transform.rotate(
-          angle: tilt,
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.xs,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.cardBackground.resolveFrom(context),
-              border: Border.all(
-                color: resolved,
-                width: AppOutfitCard.stampBorder,
-              ),
-              borderRadius: BorderRadius.circular(AppRadius.tile),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  color: resolved,
-                  size: MediaQuery.textScalerOf(context)
-                      .scale(AppIconSize.stamp),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Text(label, style: style),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Brief "Saved" confirmation, announced to VoiceOver as a live region.
 class _SavedToast extends StatelessWidget {
   const _SavedToast({required this.opacity});
@@ -325,7 +278,7 @@ class _SavedToast extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = AppOutfitCard.toastText.resolveFrom(context);
+    final foreground = AppColors.primaryText.resolveFrom(context);
     return IgnorePointer(
       child: Semantics(
         liveRegion: true,
@@ -339,8 +292,15 @@ class _SavedToast extends StatelessWidget {
               vertical: AppSpacing.sm,
             ),
             decoration: BoxDecoration(
-              color: AppOutfitCard.toastBackground.resolveFrom(context),
+              color: AppColors.raisedBackground.resolveFrom(context),
               borderRadius: BorderRadius.circular(AppRadius.chip),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.shadow.resolveFrom(context),
+                  blurRadius: AppSpacing.lg,
+                  offset: const Offset(0, AppSpacing.xs),
+                ),
+              ],
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -363,4 +323,46 @@ class _SavedToast extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Rest, lean right, swing left, settle: one gentle pass over the save and skip directions.
+class _NudgeSimulation extends Simulation {
+  _NudgeSimulation(this.distance);
+
+  final double distance;
+
+  static double _s(Duration d) =>
+      d.inMicroseconds / Duration.microsecondsPerSecond;
+
+  static final List<(double, double)> _keys = () {
+    final hold = _s(AppOutfitCard.nudgeDelay);
+    final leg = _s(AppOutfitCard.nudgeLeg);
+    final swing = _s(AppOutfitCard.nudgeSwing);
+    return [
+      (0.0, 0.0),
+      (hold, 0.0),
+      (hold + leg, 1.0),
+      (hold + leg + swing, -1.0),
+      (hold + leg * 2 + swing, 0.0),
+    ];
+  }();
+
+  @override
+  double x(double time) {
+    for (var i = 1; i < _keys.length; i++) {
+      final (t1, v1) = _keys[i];
+      if (time <= t1) {
+        final (t0, v0) = _keys[i - 1];
+        final f = Curves.easeInOut.transform((time - t0) / (t1 - t0));
+        return distance * (v0 + (v1 - v0) * f);
+      }
+    }
+    return 0;
+  }
+
+  @override
+  double dx(double time) => (x(time + 0.001) - x(time - 0.001)) / 0.002;
+
+  @override
+  bool isDone(double time) => time >= _keys.last.$1;
 }

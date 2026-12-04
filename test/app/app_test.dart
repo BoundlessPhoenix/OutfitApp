@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfit_app/app/app.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
+import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/widgets/theme_toggle.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
 import 'package:outfit_app/features/outfits/sample_outfits.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
+import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/saved/saved_screen.dart';
 import 'package:outfit_app/features/settings/settings_screen.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
@@ -21,18 +23,20 @@ Future<void> pumpApp(WidgetTester tester) async {
 }
 
 Finder tabBarItem(String label) => find.descendant(
-  of: find.byType(CupertinoTabBar),
+  of: find.byType(FloatingTabBar),
   matching: find.text(label),
 );
 
 void main() {
+  setUp(() => OutfitDeck.nudged = true);
+
   testWidgets('app boots to the Outfits tab with a bottom tab bar', (
     tester,
   ) async {
     await pumpApp(tester);
 
     expect(find.byType(OutfitsScreen), findsOneWidget);
-    expect(find.byType(CupertinoTabBar), findsOneWidget);
+    expect(find.byType(FloatingTabBar), findsOneWidget);
     for (final tab in appTabs) {
       expect(tabBarItem(tab.label), findsOneWidget);
     }
@@ -159,12 +163,12 @@ void main() {
     );
   });
 
-  testWidgets('Wardrobe has "Add a piece" but no nav-bar plus', (tester) async {
+  testWidgets('Wardrobe has "Add a Piece" but no nav-bar plus', (tester) async {
     await pumpApp(tester);
     await tester.tap(tabBarItem('Wardrobe'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Add a piece'), findsOneWidget);
+    expect(find.text('Add a Piece'), findsOneWidget);
     expect(find.byIcon(CupertinoIcons.add), findsNothing);
   });
 
@@ -176,7 +180,7 @@ void main() {
       await tester.tap(tabBarItem('Wardrobe'));
       await tester.pumpAndSettle();
       int highlighted() => tester
-          .widget<CupertinoTabBar>(find.byType(CupertinoTabBar))
+          .widget<FloatingTabBar>(find.byType(FloatingTabBar))
           .currentIndex;
 
       await tester.dragFrom(
@@ -224,7 +228,7 @@ void main() {
         final card = find.byType(OutfitCard);
         final outfits = sampleOccasions.first.outfits;
         int highlighted() => tester
-            .widget<CupertinoTabBar>(find.byType(CupertinoTabBar))
+            .widget<FloatingTabBar>(find.byType(FloatingTabBar))
             .currentIndex;
         Object shown() => tester.widget<OutfitCard>(card).outfit;
         Finder onDeck(String text) => find.descendant(
@@ -286,7 +290,7 @@ void main() {
     expect(find.byType(SavedScreen), findsOneWidget);
     expect(find.byType(WardrobeScreen), findsNothing);
     expect(
-      tester.widget<CupertinoTabBar>(find.byType(CupertinoTabBar)).currentIndex,
+      tester.widget<FloatingTabBar>(find.byType(FloatingTabBar)).currentIndex,
       2,
     );
 
@@ -309,5 +313,169 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.byType(OutfitsScreen), findsNothing);
     expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  group('floating tab bar', () {
+    Rect highlight(WidgetTester tester) => tester.getRect(
+      find
+          .descendant(
+            of: find.byType(FloatingTabBar),
+            matching: find.byType(Positioned),
+          )
+          .first,
+    );
+
+    testWidgets('floats inset from the edges and keeps content clear', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      final bar = tester.getRect(find.byType(FloatingTabBar));
+      final capsule = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(FloatingTabBar),
+              matching: find.byType(ClipRRect),
+            )
+            .first,
+      );
+      expect(capsule.left, greaterThan(0));
+      expect(capsule.right, lessThan(393));
+      expect(capsule.bottom, lessThan(852));
+      expect(bar.bottom, 852);
+
+      final card = tester.getRect(find.byType(OutfitCard));
+      expect(card.bottom, lessThanOrEqualTo(capsule.top));
+    });
+
+    testWidgets('the highlight follows the page mid-swipe', (tester) async {
+      await pumpApp(tester);
+      await tester.tap(tabBarItem('Wardrobe'));
+      await tester.pumpAndSettle();
+      final wardrobe = highlight(tester);
+      expect(
+        wardrobe.center.dx,
+        closeTo(tester.getCenter(tabBarItem('Wardrobe')).dx, 1),
+      );
+
+      final gesture = await tester.startGesture(const Offset(320, 300));
+      await gesture.moveBy(const Offset(-20, 0));
+      await gesture.moveBy(const Offset(-230, 0));
+      await tester.pump();
+      final mid = highlight(tester).center.dx;
+      expect(mid, greaterThan(wardrobe.center.dx + 10));
+      expect(mid, lessThan(tester.getCenter(tabBarItem('Saved')).dx - 10));
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(SavedScreen), findsOneWidget);
+      expect(
+        highlight(tester).center.dx,
+        closeTo(tester.getCenter(tabBarItem('Saved')).dx, 1),
+      );
+    });
+
+    testWidgets('with Reduce Motion the highlight jumps to the tapped tab', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(reduceMotion: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpApp(tester);
+
+      await tester.tap(tabBarItem('Settings'));
+      await tester.pump();
+      expect(
+        highlight(tester).center.dx,
+        closeTo(tester.getCenter(tabBarItem('Settings')).dx, 1),
+      );
+    });
+
+    testWidgets('VoiceOver reads each tab with its selected state', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester);
+      Matcher tab(String label, {required bool selected}) => isSemantics(
+        label: label,
+        isButton: true,
+        hasSelectedState: true,
+        isSelected: selected,
+        hasTapAction: true,
+      );
+
+      expect(
+        tester.getSemantics(tabBarItem('Outfits')),
+        tab('Outfits', selected: true),
+      );
+      expect(
+        tester.getSemantics(tabBarItem('Saved')),
+        tab('Saved', selected: false),
+      );
+
+      await tester.tap(tabBarItem('Saved'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(tabBarItem('Saved')),
+        tab('Saved', selected: true),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('tapping the current tab again stays on it', (tester) async {
+      await pumpApp(tester);
+      await tester.tap(tabBarItem('Wardrobe'));
+      await tester.pumpAndSettle();
+      await tester.tap(tabBarItem('Wardrobe'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WardrobeScreen), findsOneWidget);
+    });
+
+    testWidgets('mouse clicks change tabs', (tester) async {
+      await pumpApp(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(tabBarItem('Saved')));
+      await mouse.down(tester.getCenter(tabBarItem('Saved')));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(SavedScreen), findsOneWidget);
+    });
+  });
+
+  group('Settings look row', () {
+    testWidgets('names the current mode: Light mode, then Dark mode', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.tap(tabBarItem('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Light mode'), findsOneWidget);
+      expect(find.text('Dark mode'), findsNothing);
+
+      await tester.tap(find.byType(ThemeToggle));
+      await tester.pumpAndSettle();
+      expect(find.text('Dark mode'), findsOneWidget);
+      expect(find.text('Light mode'), findsNothing);
+    });
+
+    testWidgets('swaps the label instantly under Reduce Motion', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(reduceMotion: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpApp(tester);
+      await tester.tap(tabBarItem('Settings'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(ThemeToggle));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Dark mode'), findsOneWidget);
+      expect(find.text('Light mode'), findsNothing);
+    });
   });
 }

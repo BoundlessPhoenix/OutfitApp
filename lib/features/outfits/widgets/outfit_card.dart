@@ -49,7 +49,7 @@ class OutfitCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.card),
         boxShadow: [
           BoxShadow(
-            color: AppOutfitCard.shadow.resolveFrom(context),
+            color: AppColors.shadow.resolveFrom(context),
             blurRadius: AppSpacing.lg,
             offset: const Offset(0, AppSpacing.xs),
           ),

@@ -63,6 +63,7 @@ class _ThemeToggleState extends State<ThemeToggle>
   @override
   Widget build(BuildContext context) {
     return Semantics(
+      container: true,
       toggled: widget.dark,
       label: widget.semanticLabel,
       onTap: () => _commit(!widget.dark),
@@ -155,7 +156,7 @@ class _ToggleScene extends CustomPainter {
         ),
       );
     final body = Path.combine(PathOperation.difference, knob, bite);
-    canvas.drawShadow(body, const Color(0xFF000000), 1.5, false);
+    canvas.drawShadow(body, AppThemeToggle.knobShadow, 1.5, false);
     canvas.drawPath(
       body,
       Paint()..color = Color.lerp(AppThemeToggle.sun, AppThemeToggle.moon, t)!,

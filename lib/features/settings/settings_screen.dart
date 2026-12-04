@@ -19,24 +19,24 @@ class SettingsScreen extends ConsumerWidget {
           top: false,
           sliver: SliverList.list(
             children: [
-              CupertinoListSection.insetGrouped(
-                header: const Text('Look'),
+              _Section(
+                header: 'Look',
                 children: [
-                  MergeSemantics(
-                    child: CupertinoListTile(
-                      title: const Text('Dark mode'),
-                      trailing: ThemeToggle(
-                        dark: dark,
-                        onChanged: ref
-                            .read(appBrightnessProvider.notifier)
-                            .setDark,
-                      ),
+                  CupertinoListTile(
+                    // VoiceOver hears one steady "Dark mode" switch from the pill instead.
+                    title: ExcludeSemantics(child: _ModeLabel(dark: dark)),
+                    trailing: ThemeToggle(
+                      dark: dark,
+                      semanticLabel: 'Dark mode',
+                      onChanged: ref
+                          .read(appBrightnessProvider.notifier)
+                          .setDark,
                     ),
                   ),
                 ],
               ),
-              CupertinoListSection.insetGrouped(
-                header: const Text('Your data'),
+              _Section(
+                header: 'Your data',
                 footer: Text(
                   'Your wardrobe stays on this phone.',
                   style: AppText.footnote(context),
@@ -48,9 +48,9 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              CupertinoListSection.insetGrouped(
-                header: const Text('About'),
-                children: const [
+              const _Section(
+                header: 'About',
+                children: [
                   CupertinoListTile(
                     title: Text('Version'),
                     additionalInfo: _Value('0.1.0'),
@@ -62,6 +62,51 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Inset-grouped section on the app's own surfaces.
+class _Section extends StatelessWidget {
+  const _Section({required this.header, required this.children, this.footer});
+
+  final String header;
+  final Widget? footer;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoListSection.insetGrouped(
+      header: Text(header),
+      footer: footer,
+      backgroundColor: AppColors.pageBackground.resolveFrom(context),
+      separatorColor: AppColors.separator.resolveFrom(context),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground.resolveFrom(context),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+      ),
+      children: children,
+    );
+  }
+}
+
+/// Names the current look; crossfades when it changes.
+class _ModeLabel extends StatelessWidget {
+  const _ModeLabel({required this.dark});
+
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: AppMotion.reduced(context)
+          ? Duration.zero
+          : AppMotion.labelFade,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: [...previous, ?current],
+      ),
+      child: Text(dark ? 'Dark mode' : 'Light mode', key: ValueKey(dark)),
     );
   }
 }
@@ -78,7 +123,11 @@ class _Value extends StatelessWidget {
       constraints: BoxConstraints(
         maxWidth: MediaQuery.sizeOf(context).width * 0.4,
       ),
-      child: Text(text, overflow: TextOverflow.ellipsis),
+      child: Text(
+        text,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: AppColors.secondaryText.resolveFrom(context)),
+      ),
     );
   }
 }

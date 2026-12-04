@@ -15,7 +15,7 @@ class TshirtIcon extends StatelessWidget {
       dimension: size,
       child: CustomPaint(
         painter: _TshirtPainter(
-          color: theme.color ?? const Color(0xFF000000),
+          color: theme.color ?? AppColors.primaryText.resolveFrom(context),
           filled: filled,
         ),
       ),

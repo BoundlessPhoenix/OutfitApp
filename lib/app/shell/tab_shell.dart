@@ -1,9 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
+import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/theme.dart';
 
-/// Swipeable tab pages under a translucent bottom tab bar, kept in sync with go_router's branches.
+/// Swipeable tab pages under a floating tab bar, kept in sync with go_router's branches.
 class TabShell extends StatefulWidget {
   const TabShell({
     super.key,
@@ -72,17 +73,11 @@ class _TabShellState extends State<TabShell> {
 
   @override
   Widget build(BuildContext context) {
-    final tabBar = CupertinoTabBar(
+    final tabBar = FloatingTabBar(
+      tabs: appTabs,
       currentIndex: _highlighted,
+      pages: _pages,
       onTap: _onTap,
-      items: [
-        for (final tab in appTabs)
-          BottomNavigationBarItem(
-            icon: tab.icon,
-            activeIcon: tab.activeIcon,
-            label: tab.label,
-          ),
-      ],
     );
     final media = MediaQuery.of(context);
     return Stack(
@@ -91,7 +86,7 @@ class _TabShellState extends State<TabShell> {
         MediaQuery(
           data: media.copyWith(
             padding: media.padding.copyWith(
-              bottom: tabBar.preferredSize.height + media.padding.bottom,
+              bottom: FloatingTabBar.contentInset(media.padding),
             ),
           ),
           child: NotificationListener<ScrollNotification>(

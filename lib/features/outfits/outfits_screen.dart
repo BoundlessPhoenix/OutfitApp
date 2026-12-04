@@ -6,9 +6,7 @@ import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/features/outfits/sample_outfits.dart';
 import 'package:outfit_app/features/outfits/widgets/occasion_selector.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
-
-/// Gesture tip under the card; set to '' to hide it.
-const swipeHint = 'Swipe right to save · left for another';
+import 'package:outfit_app/features/outfits/widgets/swipe_wash.dart';
 
 /// Home tab: placeholder recommender cycling through hard-coded sample outfits.
 class OutfitsScreen extends StatefulWidget {
@@ -21,6 +19,7 @@ class OutfitsScreen extends StatefulWidget {
 class _OutfitsScreenState extends State<OutfitsScreen> {
   int _occasion = 0;
   final Map<int, int> _ideaByOccasion = {};
+  final _swipeProgress = ValueNotifier<double>(0);
 
   int get _idea => _ideaByOccasion[_occasion] ?? 0;
 
@@ -33,10 +32,16 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
     );
   }
 
+  @override
+  void dispose() {
+    _swipeProgress.dispose();
+    super.dispose();
+  }
+
   Future<void> _chooseOccasion() async {
     final picked = await showOccasionSheet(
       context,
-      labels: [for (final o in sampleOccasions) o.label],
+      occasions: sampleOccasions,
       selectedIndex: _occasion,
     );
     if (picked == null || picked == _occasion || !mounted) return;
@@ -56,46 +61,46 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
     final outfits = occasion.outfits;
     return CupertinoPageScaffold(
       backgroundColor: AppColors.pageBackground,
-      navigationBar: const CupertinoNavigationBar.large(
-        largeTitle: Text('Outfits'),
+      // Clear, so the swipe wash reaches the top; nothing scrolls under it here.
+      navigationBar: CupertinoNavigationBar.large(
+        largeTitle: const Text('Outfits'),
+        backgroundColor: AppColors.pageBackground
+            .resolveFrom(context)
+            .withValues(alpha: 0),
+        border: null,
+        automaticBackgroundVisibility: false,
       ),
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: OccasionSelector(
-                  label: occasion.label,
-                  onPressed: _chooseOccasion,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          SwipeWash(progress: _swipeProgress),
+          SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: OccasionSelector(
+                      occasion: occasion,
+                      onPressed: _chooseOccasion,
+                    ),
+                  ),
                 ),
-              ),
+                Expanded(
+                  child: OutfitDeck(
+                    outfit: outfits[_idea],
+                    onSwiped: _onSwiped,
+                    swipeProgress: _swipeProgress,
+                  ),
+                ),
+              ],
             ),
-            Expanded(
-              child: OutfitDeck(
-                outfit: outfits[_idea],
-                nextOutfit: outfits[(_idea + 1) % outfits.length],
-                onSwiped: _onSwiped,
-              ),
-            ),
-            if (swipeHint.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  0,
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                ),
-                child: Text(
-                  swipeHint,
-                  textAlign: TextAlign.center,
-                  style: AppText.footnote(context),
-                ),
-              ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
