@@ -2,7 +2,13 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, SemanticsRole, lerpDouble;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/gestures.dart' show Drag, DragStartBehavior;
+import 'package:flutter/gestures.dart'
+    show
+        Drag,
+        DragStartBehavior,
+        HorizontalDragGestureRecognizer,
+        PointerDeviceKind,
+        kTouchSlop;
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/theme.dart';
 
@@ -102,11 +108,11 @@ class _FloatingTabBarState extends State<FloatingTabBar>
     );
   }
 
-  void _onDragEnd(DragEndDetails details, double itemWidth) {
+  void _onDragEnd(DragEndDetails details) {
     final drag = _drag;
     if (drag == null) return;
-    final scale = _dragScale(itemWidth);
-    var velocity = -(details.primaryVelocity ?? 0) * scale;
+    // Unscaled: the page physics only needs the direction; scaling overshot a tab.
+    var velocity = -(details.primaryVelocity ?? 0);
     if (_reduced) {
       // Land exactly on the target tab so the release snaps without a settle animation.
       final position = pages.position;
@@ -251,20 +257,29 @@ class _FloatingTabBarState extends State<FloatingTabBar>
                     ),
                 ],
               ),
-              // Dragging the highlight swipes the pages; only over the pill, so clicks on other tabs never turn into drags.
+              // Dragging the highlight swipes the pages; clicks elsewhere stay taps.
               Positioned(
                 left: page * itemWidth,
                 width: itemWidth,
                 top: 0,
                 bottom: 0,
-                child: GestureDetector(
+                child: RawGestureDetector(
                   behavior: HitTestBehavior.translucent,
                   excludeFromSemantics: true,
-                  dragStartBehavior: DragStartBehavior.down,
-                  onHorizontalDragStart: _onDragStart,
-                  onHorizontalDragUpdate: (d) => _onDragUpdate(d, itemWidth),
-                  onHorizontalDragEnd: (d) => _onDragEnd(d, itemWidth),
-                  onHorizontalDragCancel: _onDragCancel,
+                  gestures: {
+                    _SloppyHorizontalDrag:
+                        GestureRecognizerFactoryWithHandlers<
+                          _SloppyHorizontalDrag
+                        >(_SloppyHorizontalDrag.new, (drag) {
+                          drag
+                            ..dragStartBehavior = DragStartBehavior.down
+                            ..maxFlingVelocity = AppTabBar.maxFlingVelocity
+                            ..onStart = _onDragStart
+                            ..onUpdate = ((d) => _onDragUpdate(d, itemWidth))
+                            ..onEnd = _onDragEnd
+                            ..onCancel = _onDragCancel;
+                        }),
+                  },
                 ),
               ),
             ],
@@ -273,6 +288,15 @@ class _FloatingTabBarState extends State<FloatingTabBar>
       },
     );
   }
+}
+
+/// Needs touch slop for every pointer, so a wobbly mouse click stays a tap.
+class _SloppyHorizontalDrag extends HorizontalDragGestureRecognizer {
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) => globalDistanceMoved.abs() > (deviceTouchSlop ?? kTouchSlop);
 }
 
 class _TabItem extends StatelessWidget {

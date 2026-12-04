@@ -323,6 +323,9 @@ abstract final class AppTabBar {
 
   /// Space between the bar and content above it.
   static const double contentGap = 8;
+
+  /// Cap on a pill flick, so a hard one doesn't overshoot a tab.
+  static const double maxFlingVelocity = 2500;
 }
 
 // --- Shell: theme toggle, tab swiping, tab icons ---

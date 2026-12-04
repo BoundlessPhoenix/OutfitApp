@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -165,6 +167,7 @@ void main() {
         variant: TargetPlatformVariant.only(TargetPlatform.windows),
       );
     }
+
   });
 
   group('tapping a tab jumps to it', () {
@@ -272,6 +275,60 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SavedScreen), findsOneWidget);
       expect(highlighted(tester), 2);
+    });
+
+    for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+      testWidgets('a hard flick moves just one tab (${kind.name})', (
+        tester,
+      ) async {
+        await pumpApp(tester);
+        await tapTab(tester, 'Wardrobe');
+        final slot = highlight(tester).width;
+
+        await tester.flingFrom(
+          highlight(tester).center,
+          Offset(0.6 * slot, 0),
+          6000,
+          deviceKind: kind,
+        );
+        var peak = 0.0;
+        for (var i = 0; i < 120; i++) {
+          await tester.pump(const Duration(milliseconds: 8));
+          if (pagePixels(tester) > peak) peak = pagePixels(tester);
+        }
+        await tester.pumpAndSettle();
+        expect(peak / pageWidth, lessThanOrEqualTo(2.1));
+        expect(pagePixels(tester), 2 * pageWidth);
+        expect(find.byType(SavedScreen), findsOneWidget);
+      });
+    }
+
+    testWidgets('a wobbly mouse click on the current tab stays a tap', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tapTab(tester, 'Wardrobe');
+      final router = GoRouter.of(tester.element(find.byType(TabShell)));
+      unawaited(router.push(AppRoutes.wardrobe));
+      await tester.pumpAndSettle();
+      final wardrobes = find.byType(WardrobeScreen, skipOffstage: false);
+      expect(wardrobes, findsNWidgets(2));
+
+      final mouse = await tester.startGesture(
+        highlight(tester).center,
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.moveBy(const Offset(3, 0));
+      await tester.pump();
+      await mouse.moveBy(const Offset(4, 0));
+      await tester.pump();
+      expect(pagePixels(tester), pageWidth);
+      await mouse.up();
+      await tester.pumpAndSettle();
+
+      // The tap returned Wardrobe to its root.
+      expect(pagePixels(tester), pageWidth);
+      expect(wardrobes, findsOneWidget);
     });
 
     testWidgets('stops at the first and last tab', (tester) async {
