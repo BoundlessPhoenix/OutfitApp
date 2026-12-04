@@ -41,6 +41,12 @@ class _TabPageState extends State<TabPage> {
             CupertinoSliverNavigationBar(
               largeTitle: Text(widget.title),
               trailing: widget.trailing,
+              border: Border(
+                bottom: BorderSide(
+                  color: AppColors.separator.resolveFrom(context),
+                  width: 0,
+                ),
+              ),
             ),
             ...widget.slivers,
           ],
