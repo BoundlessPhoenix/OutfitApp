@@ -17,7 +17,7 @@ class WardrobeScreen extends StatelessWidget {
           message: 'Add a few pieces and we\'ll start pairing them.',
           action: CupertinoButton.filled(
             onPressed: () {},
-            child: const Text('Add a piece'),
+            child: const Text('Add a Piece'),
           ),
         ),
       ],

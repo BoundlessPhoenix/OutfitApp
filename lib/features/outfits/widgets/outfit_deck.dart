@@ -28,8 +28,8 @@ class OutfitDeck extends StatefulWidget {
   @visibleForTesting
   static bool nudged = false;
 
-  static const saveAction = CustomSemanticsAction(label: 'Save outfit');
-  static const skipAction = CustomSemanticsAction(label: 'Another idea');
+  static const saveAction = CustomSemanticsAction(label: 'Save Outfit');
+  static const skipAction = CustomSemanticsAction(label: 'Another Idea');
 
   @override
   State<OutfitDeck> createState() => _OutfitDeckState();
