@@ -146,6 +146,26 @@ void main() {
     });
   }
 
+  testWidgets('pictures alone never make the card scroll inside', (
+    tester,
+  ) async {
+    await pumpOutfits(tester);
+    final inner = find.descendant(of: card, matching: find.byType(Scrollable));
+    for (var i = 0; i < everyday.outfits.length; i++) {
+      final position = tester.state<ScrollableState>(inner).position;
+      expect(position.maxScrollExtent, 0, reason: 'outfit $i');
+      await tester.drag(card, const Offset(0, -200));
+      await tester.pump();
+      expect(position.pixels, 0, reason: 'outfit $i');
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(tester.getCenter(card));
+      await gesture.moveBy(const Offset(-30, 0));
+      await gesture.moveBy(const Offset(-200, 0));
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('names are hidden until the outfit is tapped', (tester) async {
     await pumpOutfits(tester);
     final name = everyday.outfits.first.pieces.first.name;

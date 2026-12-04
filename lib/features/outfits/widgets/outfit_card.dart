@@ -119,7 +119,8 @@ class PieceRow extends StatelessWidget {
               shape: piece.shape,
               color: piece.color,
               width: tileWidth,
-              height: weightFor(piece.slot) * artUnit,
+              // Whole pixels, so rounding never makes the card scroll and steal vertical drags.
+              height: (weightFor(piece.slot) * artUnit).floorToDouble(),
             ),
           ),
           if (labels > 0) ...[
