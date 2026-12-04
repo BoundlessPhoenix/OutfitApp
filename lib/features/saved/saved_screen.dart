@@ -13,7 +13,7 @@ class SavedScreen extends StatelessWidget {
         EmptyStateSliver(
           icon: CupertinoIcons.heart,
           title: 'No saved outfits yet',
-          message: 'Tap the heart on an idea you like to keep it here.',
+          message: 'Swipe right on an outfit you like to keep it here.',
         ),
       ],
     );
