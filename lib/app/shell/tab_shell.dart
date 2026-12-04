@@ -61,7 +61,8 @@ class _TabShellState extends State<TabShell> {
     if (n.depth != 0) return false;
     if (n is ScrollStartNotification && n.dragDetails != null) {
       _userSwiping = true;
-    } else if (n is ScrollEndNotification && _userSwiping) {
+    } else if (n is ScrollEndNotification) {
+      // Any settle counts, including wheel and touchpad scrolls with no drag.
       _userSwiping = false;
       final settled = _pages.page!.round();
       if (settled != _branch) widget.navigationShell.goBranch(settled);

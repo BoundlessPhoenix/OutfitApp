@@ -271,6 +271,30 @@ void main() {
     );
   }
 
+  testWidgets('a sideways wheel scroll changes the tab and the router', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(tabBarItem('Wardrobe'));
+    await tester.pumpAndSettle();
+
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(pointer.hover(const Offset(200, 300)));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(300, 0)));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SavedScreen), findsOneWidget);
+    expect(find.byType(WardrobeScreen), findsNothing);
+    expect(
+      tester.widget<CupertinoTabBar>(find.byType(CupertinoTabBar)).currentIndex,
+      2,
+    );
+
+    await tester.tap(tabBarItem('Outfits'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OutfitsScreen), findsOneWidget);
+  });
+
   testWidgets('with Reduce Motion, tab taps jump straight to the tab', (
     tester,
   ) async {
