@@ -406,6 +406,14 @@ void main() {
       await gesture.moveBy(const Offset(30, 0));
       await tester.pump();
       final part = washColor(tester)!;
+      expect(tester.getRect(find.byType(SwipeWash)).top, 0);
+      expect(
+        tester
+            .widget<CupertinoNavigationBar>(find.byType(CupertinoNavigationBar))
+            .backgroundColor!
+            .a,
+        0,
+      );
       expect(part.toARGB32() & 0xFFFFFF, full.toARGB32() & 0xFFFFFF);
       expect(part.a, greaterThan(0));
       expect(part.a, lessThan(full.a * 0.7));

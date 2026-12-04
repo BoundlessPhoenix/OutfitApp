@@ -61,8 +61,14 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
     final outfits = occasion.outfits;
     return CupertinoPageScaffold(
       backgroundColor: AppColors.pageBackground,
-      navigationBar: const CupertinoNavigationBar.large(
-        largeTitle: Text('Outfits'),
+      // Clear, so the swipe wash reaches the top; nothing scrolls under it here.
+      navigationBar: CupertinoNavigationBar.large(
+        largeTitle: const Text('Outfits'),
+        backgroundColor: AppColors.pageBackground
+            .resolveFrom(context)
+            .withValues(alpha: 0),
+        border: null,
+        automaticBackgroundVisibility: false,
       ),
       child: Stack(
         fit: StackFit.expand,
