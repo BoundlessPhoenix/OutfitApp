@@ -78,7 +78,7 @@ const sampleOccasions = <SampleOccasion>[
     ],
   ),
   SampleOccasion(
-    label: 'Job interview',
+    label: 'Job Interview',
     icon: CupertinoIcons.briefcase,
     outfits: [
       SampleOutfit(
@@ -140,7 +140,7 @@ const sampleOccasions = <SampleOccasion>[
     ],
   ),
   SampleOccasion(
-    label: 'Date night',
+    label: 'Date Night',
     icon: CupertinoIcons.moon_stars,
     outfits: [
       SampleOutfit(
@@ -196,7 +196,7 @@ const sampleOccasions = <SampleOccasion>[
     ],
   ),
   SampleOccasion(
-    label: 'Rainy day',
+    label: 'Rainy Day',
     icon: CupertinoIcons.cloud_rain,
     outfits: [
       SampleOutfit(

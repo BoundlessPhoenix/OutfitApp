@@ -250,6 +250,10 @@ abstract final class AppIconSize {
 // ---- Outfit swipe card ----
 
 abstract final class AppOutfitCard {
+  /// Free space beside the card: a full tap target each side, so tab swipes start there.
+  static const double sideMargin = 44;
+  static const double verticalMargin = AppSpacing.lg;
+
   /// Share of the card width a drag must pass to save or skip.
   static const double commitFraction = 0.28;
   static const double flingVelocity = 700;
@@ -258,8 +262,7 @@ abstract final class AppOutfitCard {
   static const double backCardScale = 0.94;
   static const double tileWidthFraction = 0.5;
 
-  /// Art height per unit of slot weight, clamped so pieces never get tiny or huge.
-  static const double minArtUnit = 0.7;
+  /// Largest art height per unit of slot weight, so short outfits don't balloon.
   static const double maxArtUnit = 1.8;
   static const double labelSlide = 24;
 

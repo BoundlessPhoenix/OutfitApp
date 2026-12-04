@@ -49,15 +49,15 @@ class _BesideCard extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    final threshold =
-        (size.width - AppSpacing.lg * 2) * AppOutfitCard.commitFraction;
+    const margin = AppOutfitCard.sideMargin;
+    final threshold = (size.width - margin * 2) * AppOutfitCard.commitFraction;
     final shift = progress * threshold;
     final y = (size.height - childSize.height) / 2;
     if (progress > 0) {
-      final edge = AppSpacing.lg + shift - AppSpacing.sm;
+      final edge = margin + shift - AppSpacing.sm;
       return Offset(math.max(AppSpacing.sm, edge - childSize.width), y);
     }
-    final edge = size.width - AppSpacing.lg + shift + AppSpacing.sm;
+    final edge = size.width - margin + shift + AppSpacing.sm;
     return Offset(
       math.min(size.width - AppSpacing.sm - childSize.width, edge),
       y,

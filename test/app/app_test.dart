@@ -79,7 +79,7 @@ void main() {
   ) async {
     await pumpApp(tester);
     final interview = sampleOccasions.firstWhere(
-      (o) => o.label == 'Job interview',
+      (o) => o.label == 'Job Interview',
     );
 
     await tester.tap(find.text(sampleOccasions.first.label));
@@ -120,7 +120,7 @@ void main() {
       tester.element(find.byType(SettingsScreen)),
     );
     Matcher pill({required bool on}) => isSemantics(
-      label: 'Dark mode',
+      label: 'Dark Mode',
       hasToggledState: true,
       isToggled: on,
       hasTapAction: true,
@@ -452,19 +452,19 @@ void main() {
   });
 
   group('Settings look row', () {
-    testWidgets('names the current mode: Light mode, then Dark mode', (
+    testWidgets('names the current mode: Light Mode, then Dark Mode', (
       tester,
     ) async {
       await pumpApp(tester);
       await tester.tap(tabBarItem('Settings'));
       await tester.pumpAndSettle();
-      expect(find.text('Light mode'), findsOneWidget);
-      expect(find.text('Dark mode'), findsNothing);
+      expect(find.text('Light Mode'), findsOneWidget);
+      expect(find.text('Dark Mode'), findsNothing);
 
       await tester.tap(find.byType(ThemeToggle));
       await tester.pumpAndSettle();
-      expect(find.text('Dark mode'), findsOneWidget);
-      expect(find.text('Light mode'), findsNothing);
+      expect(find.text('Dark Mode'), findsOneWidget);
+      expect(find.text('Light Mode'), findsNothing);
     });
 
     testWidgets('swaps the label instantly under Reduce Motion', (
@@ -482,8 +482,8 @@ void main() {
       await tester.tap(find.byType(ThemeToggle));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Dark mode'), findsOneWidget);
-      expect(find.text('Light mode'), findsNothing);
+      expect(find.text('Dark Mode'), findsOneWidget);
+      expect(find.text('Light Mode'), findsNothing);
     });
   });
 }
