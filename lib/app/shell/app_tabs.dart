@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:outfit_app/app/shell/tshirt_icon.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
 import 'package:outfit_app/features/saved/saved_screen.dart';
 import 'package:outfit_app/features/settings/settings_screen.dart';
@@ -21,8 +22,8 @@ class AppTab {
   });
 
   final String label;
-  final IconData icon;
-  final IconData activeIcon;
+  final Widget icon;
+  final Widget activeIcon;
   final String path;
   final WidgetBuilder builder;
 }
@@ -31,29 +32,29 @@ class AppTab {
 final appTabs = <AppTab>[
   AppTab(
     label: 'Outfits',
-    icon: CupertinoIcons.sparkles,
-    activeIcon: CupertinoIcons.sparkles,
+    icon: const TshirtIcon(),
+    activeIcon: const TshirtIcon(filled: true),
     path: AppRoutes.outfits,
     builder: (_) => const OutfitsScreen(),
   ),
   AppTab(
     label: 'Wardrobe',
-    icon: CupertinoIcons.square_grid_2x2,
-    activeIcon: CupertinoIcons.square_grid_2x2_fill,
+    icon: const Icon(CupertinoIcons.square_grid_2x2),
+    activeIcon: const Icon(CupertinoIcons.square_grid_2x2_fill),
     path: AppRoutes.wardrobe,
     builder: (_) => const WardrobeScreen(),
   ),
   AppTab(
     label: 'Saved',
-    icon: CupertinoIcons.heart,
-    activeIcon: CupertinoIcons.heart_fill,
+    icon: const Icon(CupertinoIcons.heart),
+    activeIcon: const Icon(CupertinoIcons.heart_fill),
     path: AppRoutes.saved,
     builder: (_) => const SavedScreen(),
   ),
   AppTab(
     label: 'Settings',
-    icon: CupertinoIcons.gear_alt,
-    activeIcon: CupertinoIcons.gear_alt_fill,
+    icon: const Icon(CupertinoIcons.gear_alt),
+    activeIcon: const Icon(CupertinoIcons.gear_alt_fill),
     path: AppRoutes.settings,
     builder: (_) => const SettingsScreen(),
   ),
