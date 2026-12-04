@@ -295,7 +295,8 @@ class _Stamp extends StatelessWidget {
                 Icon(
                   icon,
                   color: resolved,
-                  size: MediaQuery.textScalerOf(context).scale(20),
+                  size: MediaQuery.textScalerOf(context)
+                      .scale(AppIconSize.stamp),
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Text(label, style: style),
@@ -339,7 +340,8 @@ class _SavedToast extends StatelessWidget {
                 Icon(
                   CupertinoIcons.heart_fill,
                   color: AppColors.saved.resolveFrom(context),
-                  size: MediaQuery.textScalerOf(context).scale(16),
+                  size: MediaQuery.textScalerOf(context)
+                      .scale(AppIconSize.inline),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Text(

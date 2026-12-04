@@ -77,6 +77,15 @@ abstract final class AppSizes {
   static const double chipHeight = 36;
 }
 
+/// Icon sizes before text scaling.
+abstract final class AppIconSize {
+  static const double chevron = 14;
+  static const double inline = 16;
+  static const double tick = 18;
+  static const double stamp = 20;
+  static const double standard = 24;
+}
+
 // ---- Outfit swipe card ----
 
 abstract final class AppOutfitCard {
@@ -123,6 +132,7 @@ abstract final class AppThemeToggle {
   static const double width = 68;
   static const double height = 36;
   static const double knobInset = 3;
+  static const double flingVelocity = 200;
 
   static const Color sky = Color(0xFF63B8F2);
   static const Color night = Color(0xFF1B2547);

@@ -57,7 +57,7 @@ class _ThemeToggleState extends State<ThemeToggle>
   void _onDragEnd(DragEndDetails details) {
     _dragging = false;
     final v = details.primaryVelocity ?? 0;
-    _commit(v.abs() > 200 ? v > 0 : _t.value >= 0.5);
+    _commit(v.abs() > AppThemeToggle.flingVelocity ? v > 0 : _t.value >= 0.5);
   }
 
   @override

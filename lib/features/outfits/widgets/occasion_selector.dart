@@ -48,7 +48,7 @@ class OccasionSelector extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
               Icon(
                 CupertinoIcons.chevron_down,
-                size: scaler.scale(14),
+                size: scaler.scale(AppIconSize.chevron),
                 color: AppColors.secondaryText.resolveFrom(context),
               ),
             ],
@@ -68,7 +68,7 @@ Future<int?> showOccasionSheet(
   return showCupertinoModalPopup<int>(
     context: context,
     builder: (context) {
-      final tickSize = MediaQuery.textScalerOf(context).scale(18);
+      final tickSize = MediaQuery.textScalerOf(context).scale(AppIconSize.tick);
       final tickColor = CupertinoTheme.of(context).primaryColor;
       return CupertinoActionSheet(
         title: const Text('Choose an occasion'),

@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:outfit_app/app/theme.dart';
 
 /// T-shirt glyph (CupertinoIcons has none); takes size and colour from IconTheme like an Icon.
 class TshirtIcon extends StatelessWidget {
@@ -9,7 +10,7 @@ class TshirtIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = IconTheme.of(context);
-    final size = theme.size ?? 24;
+    final size = theme.size ?? AppIconSize.standard;
     return SizedBox.square(
       dimension: size,
       child: CustomPaint(
