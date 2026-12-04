@@ -374,23 +374,31 @@ void main() {
       );
     });
 
-    testWidgets('with Reduce Motion the highlight jumps to the tapped tab', (
-      tester,
-    ) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(reduceMotion: true);
-      addTearDown(
-        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
-      );
-      await pumpApp(tester);
+    testWidgets(
+      'with Reduce Motion the highlight stays on a whole tab mid-swipe',
+      (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(reduceMotion: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await pumpApp(tester);
+        await tester.tap(tabBarItem('Wardrobe'));
+        await tester.pumpAndSettle();
 
-      await tester.tap(tabBarItem('Settings'));
-      await tester.pump();
-      expect(
-        highlight(tester).center.dx,
-        closeTo(tester.getCenter(tabBarItem('Settings')).dx, 1),
-      );
-    });
+        final gesture = await tester.startGesture(const Offset(320, 300));
+        await gesture.moveBy(const Offset(-20, 0));
+        await gesture.moveBy(const Offset(-100, 0));
+        await tester.pump();
+        expect(
+          highlight(tester).center.dx,
+          closeTo(tester.getCenter(tabBarItem('Wardrobe')).dx, 1),
+        );
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+      },
+    );
 
     testWidgets('VoiceOver reads each tab with its selected state', (
       tester,
