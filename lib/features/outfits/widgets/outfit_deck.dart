@@ -32,10 +32,13 @@ class OutfitDeck extends StatefulWidget {
   static const saveAction = CustomSemanticsAction(label: 'Save Outfit');
   static const skipAction = CustomSemanticsAction(label: 'Another Idea');
 
-  /// The card's fixed size in a deck area of [area].
+  /// The card's fixed size in a deck area of [area]; never shorter than the art floor needs.
   static Size cardSizeFor(Size area) => Size(
     math.max(0, area.width - AppOutfitCard.sideMargin * 2),
-    math.max(0, area.height - AppOutfitCard.verticalMargin * 2),
+    math.max(
+      OutfitCard.minHeight,
+      area.height - AppOutfitCard.verticalMargin * 2,
+    ),
   );
 
   @override
@@ -195,69 +198,82 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
     return LayoutBuilder(
       builder: (context, constraints) {
         // Sized by the screen alone, never the outfit; drags in the margins reach the tabs.
-        final card = OutfitDeck.cardSizeFor(constraints.biggest);
+        final area = constraints.biggest;
+        final card = OutfitDeck.cardSizeFor(area);
         _cardWidth = math.max(1, card.width);
+        final height = card.height + AppOutfitCard.verticalMargin * 2;
+        final scrolls = height > area.height;
         return AnimatedBuilder(
           animation: Listenable.merge([_swipe, _labelCurve, _toast, _enter]),
-          builder: (context, _) => _buildDeck(context, card),
+          builder: (context, _) => Stack(
+            alignment: Alignment.center,
+            fit: StackFit.expand,
+            clipBehavior: Clip.none,
+            children: [
+              // Too short for the art floor: scroll the card into view rather than shrink it.
+              SingleChildScrollView(
+                primary: false,
+                clipBehavior: scrolls ? Clip.hardEdge : Clip.none,
+                child: SizedBox(
+                  width: area.width,
+                  height: math.max(height, area.height),
+                  child: Center(child: _buildCard(context, card)),
+                ),
+              ),
+              if (_toast.isAnimating)
+                Positioned(
+                  top: AppSpacing.lg,
+                  child: _SavedToast(opacity: _toastOpacity.value),
+                ),
+            ],
+          ),
         );
       },
     );
   }
 
-  Widget _buildDeck(BuildContext context, Size cardSize) {
+  Widget _buildCard(BuildContext context, Size cardSize) {
     final dx = _swipe.value;
     final enter = Curves.easeOut.transform(_enter.value);
     final labels = _labelCurve.value;
     final shown = _labels.isForwardOrCompleted;
-    return Stack(
-      alignment: Alignment.center,
-      clipBehavior: Clip.none,
-      children: [
-        Semantics(
-          container: true,
-          label: 'Outfit idea',
-          onTap: _toggleLabels,
-          onTapHint: shown ? 'Hide names' : 'Show names',
-          customSemanticsActions: {
-            OutfitDeck.saveAction: () => _commit(SwipeChoice.save),
-            OutfitDeck.skipAction: () => _commit(SwipeChoice.skip),
-          },
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            behavior: HitTestBehavior.opaque,
-            onTap: _toggleLabels,
-            onHorizontalDragStart: _onDragStart,
-            onHorizontalDragUpdate: _onDragUpdate,
-            onHorizontalDragEnd: _onDragEnd,
-            onHorizontalDragCancel: _settle,
-            child: Transform.translate(
-              offset: Offset(dx, 0),
-              child: Transform.rotate(
-                angle: dx / _cardWidth * AppOutfitCard.maxRotation,
-                child: Opacity(
-                  opacity: enter,
-                  child: Transform.scale(
-                    scale:
-                        AppOutfitCard.backCardScale +
-                        (1 - AppOutfitCard.backCardScale) * enter,
-                    child: OutfitCard(
-                      outfit: widget.outfit,
-                      size: cardSize,
-                      labels: labels,
-                    ),
-                  ),
+    return Semantics(
+      container: true,
+      label: 'Outfit idea',
+      onTap: _toggleLabels,
+      onTapHint: shown ? 'Hide names' : 'Show names',
+      customSemanticsActions: {
+        OutfitDeck.saveAction: () => _commit(SwipeChoice.save),
+        OutfitDeck.skipAction: () => _commit(SwipeChoice.skip),
+      },
+      child: GestureDetector(
+        excludeFromSemantics: true,
+        behavior: HitTestBehavior.opaque,
+        onTap: _toggleLabels,
+        onHorizontalDragStart: _onDragStart,
+        onHorizontalDragUpdate: _onDragUpdate,
+        onHorizontalDragEnd: _onDragEnd,
+        onHorizontalDragCancel: _settle,
+        child: Transform.translate(
+          offset: Offset(dx, 0),
+          child: Transform.rotate(
+            angle: dx / _cardWidth * AppOutfitCard.maxRotation,
+            child: Opacity(
+              opacity: enter,
+              child: Transform.scale(
+                scale:
+                    AppOutfitCard.backCardScale +
+                    (1 - AppOutfitCard.backCardScale) * enter,
+                child: OutfitCard(
+                  outfit: widget.outfit,
+                  size: cardSize,
+                  labels: labels,
                 ),
               ),
             ),
           ),
         ),
-        if (_toast.isAnimating)
-          Positioned(
-            top: AppSpacing.lg,
-            child: _SavedToast(opacity: _toastOpacity.value),
-          ),
-      ],
+      ),
     );
   }
 }

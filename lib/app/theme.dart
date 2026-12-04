@@ -264,6 +264,9 @@ abstract final class AppOutfitCard {
 
   /// Largest art height per unit of slot weight, so short outfits don't balloon.
   static const double maxArtUnit = 1.8;
+
+  /// Smallest art height per unit of slot weight; below it the deck scrolls instead.
+  static const double minArtUnit = 0.7;
   static const double labelSlide = 24;
 
   /// First-run hint: the card leans this share of its width right, then left.

@@ -5,8 +5,7 @@ import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/features/outfits/outfit_preview_models.dart';
 import 'package:outfit_app/features/outfits/widgets/piece_art.dart';
 
-/// The outfit as a head-to-toe stack, so it reads like someone wearing it.
-/// Always [size], whatever the outfit: the art scales to fit and stays centred.
+/// The outfit as a head-to-toe stack, always [size], with the art scaled to fit.
 class OutfitCard extends StatelessWidget {
   const OutfitCard({
     super.key,
@@ -23,6 +22,18 @@ class OutfitCard extends StatelessWidget {
 
   static const double padding = AppSpacing.md;
   static const double gap = AppSpacing.sm;
+
+  /// Shortest card that still shows any outfit's art at the floor.
+  static double get minHeight {
+    const slots = PieceSlot.values;
+    final weight = slots.fold<double>(
+      0,
+      (sum, s) => sum + PieceRow.weightFor(s),
+    );
+    return padding * 2 +
+        gap * (slots.length - 1) +
+        weight * AppOutfitCard.minArtUnit;
+  }
 
   /// Art scale that fits [outfit] into [height], capped by the token limit.
   static double artUnitFor(SampleOutfit outfit, double height) {
