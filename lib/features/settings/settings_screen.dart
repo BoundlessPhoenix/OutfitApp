@@ -5,7 +5,7 @@ import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/tab_page.dart';
 import 'package:outfit_app/app/widgets/theme_toggle.dart';
 
-/// Dark mode works; the other rows are placeholders.
+/// Dark Mode works; the other rows are placeholders.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -23,11 +23,11 @@ class SettingsScreen extends ConsumerWidget {
                 header: 'Look',
                 children: [
                   CupertinoListTile(
-                    // VoiceOver hears one steady "Dark mode" switch from the pill instead.
+                    // VoiceOver hears one steady "Dark Mode" switch from the pill instead.
                     title: ExcludeSemantics(child: _ModeLabel(dark: dark)),
                     trailing: ThemeToggle(
                       dark: dark,
-                      semanticLabel: 'Dark mode',
+                      semanticLabel: 'Dark Mode',
                       onChanged: ref
                           .read(appBrightnessProvider.notifier)
                           .setDark,
@@ -36,15 +36,15 @@ class SettingsScreen extends ConsumerWidget {
                 ],
               ),
               _Section(
-                header: 'Your data',
+                header: 'Your Data',
                 footer: Text(
                   'Your wardrobe stays on this phone.',
                   style: AppText.footnote(context),
                 ),
                 children: const [
                   CupertinoListTile(
-                    title: Text('Back up wardrobe'),
-                    additionalInfo: _Value('Coming soon'),
+                    title: Text('Back Up Wardrobe'),
+                    additionalInfo: _Value('Coming Soon'),
                   ),
                 ],
               ),
@@ -106,7 +106,7 @@ class _ModeLabel extends StatelessWidget {
         alignment: AlignmentDirectional.centerStart,
         children: [...previous, ?current],
       ),
-      child: Text(dark ? 'Dark mode' : 'Light mode', key: ValueKey(dark)),
+      child: Text(dark ? 'Dark Mode' : 'Light Mode', key: ValueKey(dark)),
     );
   }
 }
