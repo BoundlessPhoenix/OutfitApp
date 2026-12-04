@@ -64,15 +64,15 @@ class _FloatingTabBarState extends State<FloatingTabBar>
   @override
   void didUpdateWidget(FloatingTabBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_reduced || _drag != null) return;
+    if (oldWidget.currentIndex == widget.currentIndex) return;
     // A tap jumps the pages: idle at the new tab, far from where the highlight was drawn.
     final jumped =
         pages.hasClients &&
         !pages.position.isScrollingNotifier.value &&
         (_pagePosition() - _shown).abs() > 0.5;
-    if (!_reduced &&
-        _drag == null &&
-        oldWidget.currentIndex != widget.currentIndex &&
-        jumped) {
+    // A new target mid-hop restarts from where the highlight is drawn, never backwards.
+    if (jumped || _hop.isAnimating) {
       _hopFrom = _shown;
       _hop.forward(from: 0);
     }

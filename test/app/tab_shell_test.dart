@@ -205,6 +205,35 @@ void main() {
       expect(find.byType(SettingsScreen), findsOneWidget);
     });
 
+    testWidgets('a second tap mid-hop carries on from the drawn highlight', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      final saved = highlight(tester).left + highlight(tester).width * 2;
+
+      await tester.tap(tabBarItem('Settings'));
+      await tester.pump();
+      // Mid-hop, just past Saved.
+      while (highlight(tester).left < saved + 0.2 * highlight(tester).width) {
+        await tester.pump(const Duration(milliseconds: 4));
+      }
+      var last = highlight(tester).left;
+      expect(last - saved, lessThan(highlight(tester).width / 2));
+
+      await tester.tap(tabBarItem('Saved'));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final now = highlight(tester).left;
+        // Glides onto Saved without jumping back past it.
+        expect((now - last).abs(), lessThan(0.2 * highlight(tester).width));
+        expect(now, greaterThanOrEqualTo(saved - 0.01));
+        last = now;
+      }
+      await tester.pumpAndSettle();
+      expect(highlight(tester).left, closeTo(saved, 0.5));
+      expect(find.byType(SavedScreen), findsOneWidget);
+    });
+
     testWidgets('router changes (deep links, goBranch) jump too', (
       tester,
     ) async {
