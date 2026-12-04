@@ -1,8 +1,9 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:outfit_app/app/hold_safe_scroll_controller.dart';
 import 'package:outfit_app/app/theme.dart';
 
 /// A tab's root page: large collapsing title above scrolling content.
-class TabPage extends StatelessWidget {
+class TabPage extends StatefulWidget {
   const TabPage({
     super.key,
     required this.title,
@@ -15,17 +16,35 @@ class TabPage extends StatelessWidget {
   final Widget? trailing;
 
   @override
+  State<TabPage> createState() => _TabPageState();
+}
+
+class _TabPageState extends State<TabPage> {
+  final _scroll = HoldSafeScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      backgroundColor: AppColors.pageBackground,
-      child: CustomScrollView(
-        slivers: [
-          CupertinoSliverNavigationBar(
-            largeTitle: Text(title),
-            trailing: trailing,
-          ),
-          ...slivers,
-        ],
+    // Primary, so a status-bar tap still scrolls to the top on iOS.
+    return PrimaryScrollController(
+      controller: _scroll,
+      child: CupertinoPageScaffold(
+        backgroundColor: AppColors.pageBackground,
+        child: CustomScrollView(
+          primary: true,
+          slivers: [
+            CupertinoSliverNavigationBar(
+              largeTitle: Text(widget.title),
+              trailing: widget.trailing,
+            ),
+            ...widget.slivers,
+          ],
+        ),
       ),
     );
   }
