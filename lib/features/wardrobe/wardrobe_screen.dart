@@ -10,16 +10,6 @@ class WardrobeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return TabPage(
       title: 'Wardrobe',
-      trailing: Semantics(
-        label: 'Add a piece',
-        button: true,
-        excludeSemantics: true,
-        child: CupertinoButton(
-          padding: EdgeInsets.zero,
-          onPressed: () {},
-          child: const Icon(CupertinoIcons.add),
-        ),
-      ),
       slivers: [
         EmptyStateSliver(
           icon: CupertinoIcons.square_grid_2x2,
