@@ -22,6 +22,15 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
 
   int get _idea => _ideaByOccasion[_occasion] ?? 0;
 
+  @override
+  void initState() {
+    super.initState();
+    assert(
+      sampleOccasions.every((o) => o.outfits.isNotEmpty),
+      'Each sample occasion needs at least one outfit.',
+    );
+  }
+
   void _selectOccasion(int index) {
     if (index == _occasion) return;
     HapticFeedback.selectionClick();
