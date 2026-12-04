@@ -1,18 +1,26 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:outfit_app/features/home/home_screen.dart';
-
-abstract final class AppRoutes {
-  static const home = '/';
-}
+import 'package:outfit_app/app/shell/app_tabs.dart';
+import 'package:outfit_app/app/shell/tab_shell.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
-    initialLocation: AppRoutes.home,
+    initialLocation: AppRoutes.outfits,
     routes: [
-      GoRoute(
-        path: AppRoutes.home,
-        builder: (context, state) => const HomeScreen(),
+      // One branch per tab, so each tab keeps its own navigation stack.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => TabShell(navigationShell: shell),
+        branches: [
+          for (final tab in appTabs)
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: tab.path,
+                  builder: (context, state) => tab.builder(context),
+                ),
+              ],
+            ),
+        ],
       ),
     ],
   );

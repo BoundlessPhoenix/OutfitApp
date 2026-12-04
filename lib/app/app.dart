@@ -10,6 +10,7 @@ class OutfitApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return CupertinoApp.router(
       title: 'OutfitApp',
+      debugShowCheckedModeBanner: false,
       theme: AppTheme.data,
       routerConfig: ref.watch(appRouterProvider),
     );
