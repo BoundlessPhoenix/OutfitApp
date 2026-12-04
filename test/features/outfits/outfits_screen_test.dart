@@ -1,10 +1,13 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/features/outfits/outfit_preview_models.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
 import 'package:outfit_app/features/outfits/sample_outfits.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
+import 'package:outfit_app/features/outfits/widgets/swipe_wash.dart';
 
 Future<void> pumpOutfits(WidgetTester tester) async {
   tester.view.physicalSize = const Size(393, 852);
@@ -14,6 +17,26 @@ Future<void> pumpOutfits(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> pumpOutfitsNoSettle(
+  WidgetTester tester, {
+  bool reduceMotion = false,
+}) async {
+  tester.view.physicalSize = const Size(393, 852);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    CupertinoApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(reduceMotion: reduceMotion),
+        child: child!,
+      ),
+      home: const OutfitsScreen(),
+    ),
+  );
+  // The nudge's ticker starts on the frame after the first.
+  await tester.pump();
+}
+
 final card = find.byType(OutfitCard);
 
 SampleOutfit shownOutfit(WidgetTester tester) =>
@@ -21,7 +44,23 @@ SampleOutfit shownOutfit(WidgetTester tester) =>
 
 final everyday = sampleOccasions.first;
 
+final sheetTitle = find.text('Occasion');
+
+Finder get sheet => find.ancestor(
+  of: sheetTitle,
+  matching: find.byWidgetPredicate(
+    (w) => w is Semantics && w.properties.scopesRoute == true,
+  ),
+);
+
+Finder tile(String label) => find.ancestor(
+  of: find.descendant(of: sheet, matching: find.text(label)),
+  matching: find.byType(CupertinoButton),
+);
+
 void main() {
+  setUp(() => OutfitDeck.nudged = true);
+
   testWidgets('pieces stack head to toe: outerwear, top, bottom, shoes', (
     tester,
   ) async {
@@ -171,7 +210,7 @@ void main() {
     await gesture.moveBy(const Offset(-30, 0));
     await gesture.moveBy(const Offset(-170, 0));
     await tester.pump();
-    expect(find.text('Next'), findsOneWidget);
+    expect(find.text('Skip'), findsOneWidget);
 
     await gesture.up();
     await tester.pumpAndSettle();
@@ -263,7 +302,9 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the occasion sheet switches outfits', (tester) async {
+  testWidgets('the occasion sheet shows a tile per occasion and switches', (
+    tester,
+  ) async {
     await pumpOutfits(tester);
     final interview = sampleOccasions[1];
     expect(
@@ -274,31 +315,206 @@ void main() {
       ),
       findsNothing,
     );
+    final handle = tester.ensureSemantics();
 
     await tester.tap(find.text(everyday.label));
     await tester.pumpAndSettle();
-    expect(find.text('Choose an occasion'), findsOneWidget);
-    for (final o in sampleOccasions.skip(1)) {
-      expect(find.text(o.label), findsOneWidget);
+    expect(sheetTitle, findsOneWidget);
+    for (final o in sampleOccasions) {
+      expect(find.semantics.byLabel(o.label), findsOne, reason: o.label);
+      expect(
+        find.descendant(of: sheet, matching: find.byIcon(o.icon)),
+        findsOneWidget,
+        reason: o.label,
+      );
     }
+    expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsOneWidget);
+    expect(
+      tester.getSemantics(tile(everyday.label)),
+      isSemantics(isButton: true, isSelected: true, hasSelectedState: true),
+    );
+    expect(
+      tester.getSemantics(tile(interview.label)),
+      isSemantics(isButton: true, isSelected: false, hasSelectedState: true),
+    );
+    handle.dispose();
 
-    await tester.tap(find.text(interview.label));
+    await tester.tap(tile(interview.label));
     await tester.pumpAndSettle();
-    expect(find.text('Choose an occasion'), findsNothing);
+    expect(sheetTitle, findsNothing);
     expect(find.text(interview.label), findsOneWidget);
     expect(shownOutfit(tester), interview.outfits[0]);
   });
 
-  testWidgets('cancelling the occasion sheet keeps the outfit', (tester) async {
+  testWidgets('tapping outside the occasion sheet closes it', (tester) async {
     await pumpOutfits(tester);
 
     await tester.tap(find.text(everyday.label));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
+    await tester.tapAt(const Offset(200, 40));
     await tester.pumpAndSettle();
 
-    expect(find.text('Choose an occasion'), findsNothing);
+    expect(sheetTitle, findsNothing);
     expect(shownOutfit(tester), everyday.outfits[0]);
+  });
+
+  for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+    testWidgets('dragging the occasion sheet down closes it (${kind.name})', (
+      tester,
+    ) async {
+      await pumpOutfits(tester);
+      await tester.tap(find.text(everyday.label));
+      await tester.pumpAndSettle();
+      final top = tester.getTopLeft(sheetTitle);
+
+      final nudge = await tester.startGesture(top, kind: kind);
+      for (var i = 0; i < 6; i++) {
+        await nudge.moveBy(const Offset(0, 5));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await nudge.up();
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(sheetTitle), top);
+
+      await tester.dragFrom(top, const Offset(0, 300), kind: kind);
+      await tester.pumpAndSettle();
+      expect(sheetTitle, findsNothing);
+      expect(shownOutfit(tester), everyday.outfits[0]);
+    });
+  }
+
+  group('page wash', () {
+    Color? washColor(WidgetTester tester) {
+      final boxes = find.descendant(
+        of: find.byType(SwipeWash),
+        matching: find.byType(ColoredBox),
+      );
+      return boxes.evaluate().isEmpty
+          ? null
+          : tester.widget<ColoredBox>(boxes.first).color;
+    }
+
+    testWidgets('tints toward save in step with the drag, then fades away', (
+      tester,
+    ) async {
+      await pumpOutfits(tester);
+      expect(washColor(tester), isNull);
+      final full = AppColors.saveWash.color;
+
+      final gesture = await tester.startGesture(tester.getCenter(card));
+      await gesture.moveBy(const Offset(20, 0));
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pump();
+      final part = washColor(tester)!;
+      expect(part.toARGB32() & 0xFFFFFF, full.toARGB32() & 0xFFFFFF);
+      expect(part.a, greaterThan(0));
+      expect(part.a, lessThan(full.a * 0.7));
+
+      await gesture.moveBy(const Offset(200, 0));
+      await tester.pump();
+      expect(washColor(tester)!.a, closeTo(full.a, 0.01));
+      expect(find.text('Save'), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.heart_fill), findsOneWidget);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(washColor(tester), isNull);
+      expect(find.text('Save'), findsNothing);
+    });
+
+    testWidgets('tints toward skip when dragged left and clears on release', (
+      tester,
+    ) async {
+      await pumpOutfits(tester);
+
+      final gesture = await tester.startGesture(tester.getCenter(card));
+      await gesture.moveBy(const Offset(-20, 0));
+      await gesture.moveBy(const Offset(-40, 0));
+      await tester.pump();
+      final color = washColor(tester)!;
+      expect(
+        color.toARGB32() & 0xFFFFFF,
+        AppColors.skipWash.color.toARGB32() & 0xFFFFFF,
+      );
+      expect(find.text('Save'), findsNothing);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(washColor(tester), isNull);
+      expect(shownOutfit(tester), everyday.outfits[0]);
+    });
+
+    testWidgets('the Save and Skip labels sit clear of the dragged card', (
+      tester,
+    ) async {
+      await pumpOutfits(tester);
+      final rest = tester.getRect(card);
+
+      for (final dx in [200.0, -200.0]) {
+        final gesture = await tester.startGesture(tester.getCenter(card));
+        await gesture.moveBy(Offset(dx.sign * 30, 0));
+        await gesture.moveBy(Offset(dx.sign * 110, 0));
+        await tester.pump();
+        final label = tester.getRect(find.text(dx > 0 ? 'Save' : 'Skip'));
+        // The card's edges along its centre line, ignoring the tilt.
+        final shift = tester.getCenter(card).dx - rest.center.dx;
+        if (dx > 0) {
+          expect(label.right, lessThanOrEqualTo(rest.left + shift));
+        } else {
+          expect(label.left, greaterThanOrEqualTo(rest.right + shift));
+        }
+        await gesture.up();
+        await tester.pumpAndSettle();
+      }
+    });
+  });
+
+  group('first-run nudge', () {
+    setUp(() => OutfitDeck.nudged = false);
+
+    testWidgets('leans right, then left, then settles, once per run', (
+      tester,
+    ) async {
+      await pumpOutfitsNoSettle(tester);
+      final rest = tester.getTopLeft(card).dx;
+
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(tester.getTopLeft(card).dx, greaterThan(rest + 20));
+      expect(find.text('Save'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 550));
+      expect(tester.getTopLeft(card).dx, lessThan(rest - 20));
+      expect(find.text('Skip'), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(card).dx, rest);
+      expect(shownOutfit(tester), everyday.outfits[0]);
+      expect(OutfitDeck.nudged, isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+      await pumpOutfitsNoSettle(tester);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(tester.getTopLeft(card).dx, rest);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('is skipped under Reduce Motion', (tester) async {
+      await pumpOutfitsNoSettle(tester, reduceMotion: true);
+      final rest = tester.getTopLeft(card).dx;
+
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(tester.getTopLeft(card).dx, rest);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('a drag during the nudge takes over', (tester) async {
+      await pumpOutfitsNoSettle(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+
+      await tester.fling(card, const Offset(-200, 0), 1500);
+      await tester.pumpAndSettle();
+      expect(shownOutfit(tester), everyday.outfits[1]);
+    });
   });
 
   test('every sample occasion has at least one outfit', () {
