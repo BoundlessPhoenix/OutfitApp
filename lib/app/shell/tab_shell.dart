@@ -114,7 +114,7 @@ class _TabShellState extends State<TabShell> {
   }
 }
 
-/// Keyboard scrolling (Page Up/Down, Ctrl+arrows) scrolls page content but never the tab pages.
+/// Keyboard scrolling (Page Up/Down) scrolls page content but never the tab pages.
 class _PageContentScrollAction extends ScrollAction {
   _PageContentScrollAction(this.pages);
 
