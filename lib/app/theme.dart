@@ -75,4 +75,5 @@ abstract final class AppSizes {
   static const double pieceArtWidth = 112;
   static const double emptyStateIcon = 56;
   static const double chipHeight = 36;
+  static const double stackButtonsTextScale = 1.3;
 }
