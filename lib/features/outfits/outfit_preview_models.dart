@@ -43,10 +43,9 @@ class SamplePiece {
 
 @immutable
 class SampleOutfit {
-  const SampleOutfit({required this.pieces, required this.reasons});
+  const SampleOutfit({required this.pieces});
 
   final List<SamplePiece> pieces;
-  final List<String> reasons;
 
   List<SamplePiece> get piecesInBodyOrder => [...pieces]
     ..sort((a, b) {
