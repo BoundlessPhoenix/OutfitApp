@@ -17,11 +17,12 @@ class SettingsScreen extends StatelessWidget {
             children: [
               CupertinoListSection.insetGrouped(
                 header: const Text('Look'),
-                children: const [
+                children: [
                   CupertinoListTile(
-                    title: Text('Appearance'),
-                    additionalInfo: _Value('Match phone'),
-                    trailing: CupertinoListTileChevron(),
+                    title: const Text('Appearance'),
+                    additionalInfo: const _Value('Match phone'),
+                    trailing: const CupertinoListTileChevron(),
+                    onTap: () {},
                   ),
                 ],
               ),
