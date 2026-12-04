@@ -36,7 +36,7 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
   Future<void> _chooseOccasion() async {
     final picked = await showOccasionSheet(
       context,
-      labels: [for (final o in sampleOccasions) o.label],
+      occasions: sampleOccasions,
       selectedIndex: _occasion,
     );
     if (picked == null || picked == _occasion || !mounted) return;
@@ -68,7 +68,7 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: OccasionSelector(
-                  label: occasion.label,
+                  occasion: occasion,
                   onPressed: _chooseOccasion,
                 ),
               ),

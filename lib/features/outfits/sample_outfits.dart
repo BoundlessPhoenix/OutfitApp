@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/features/outfits/outfit_preview_models.dart';
 
 // Placeholder data only: edit freely to try out looks; keep at least one outfit per occasion.
@@ -23,6 +23,7 @@ abstract final class SampleColors {
 const sampleOccasions = <SampleOccasion>[
   SampleOccasion(
     label: 'Everyday',
+    icon: CupertinoIcons.calendar,
     outfits: [
       SampleOutfit(
         pieces: [
@@ -78,6 +79,7 @@ const sampleOccasions = <SampleOccasion>[
   ),
   SampleOccasion(
     label: 'Job interview',
+    icon: CupertinoIcons.briefcase,
     outfits: [
       SampleOutfit(
         pieces: [
@@ -139,6 +141,7 @@ const sampleOccasions = <SampleOccasion>[
   ),
   SampleOccasion(
     label: 'Date night',
+    icon: CupertinoIcons.moon_stars,
     outfits: [
       SampleOutfit(
         pieces: [
@@ -194,6 +197,7 @@ const sampleOccasions = <SampleOccasion>[
   ),
   SampleOccasion(
     label: 'Rainy day',
+    icon: CupertinoIcons.cloud_rain,
     outfits: [
       SampleOutfit(
         pieces: [
