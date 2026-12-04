@@ -215,4 +215,141 @@ void main() {
       expect(highlighted(tester), 2);
     });
   });
+
+  group('dragging the highlight', () {
+    for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+      testWidgets('moves the pages one page per tab slot (${kind.name})', (
+        tester,
+      ) async {
+        await pumpApp(tester);
+        final slot = highlight(tester).width;
+        final start = highlight(tester).center;
+
+        final gesture = await tester.startGesture(start, kind: kind);
+        for (var i = 0; i < 6; i++) {
+          await gesture.moveBy(Offset(slot / 4, 0));
+          await tester.pump();
+        }
+        expect(pagePixels(tester), closeTo(1.5 * pageWidth, 0.5));
+        expect(highlight(tester).center.dx, closeTo(start.dx + 1.5 * slot, 1));
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(find.byType(OutfitsScreen), findsNothing);
+        expect(pagePixels(tester) % pageWidth, 0);
+        expect(highlighted(tester), (pagePixels(tester) / pageWidth).round());
+      });
+    }
+
+    testWidgets(
+      'a slow release snaps to the nearest tab and syncs the router',
+      (tester) async {
+        await pumpApp(tester);
+        final slot = highlight(tester).width;
+
+        await dragPill(tester, 1.3 * slot);
+        await tester.pumpAndSettle();
+        expect(find.byType(WardrobeScreen), findsOneWidget);
+        expect(pagePixels(tester), pageWidth);
+        expect(highlighted(tester), 1);
+
+        await dragPill(tester, -0.3 * slot);
+        await tester.pumpAndSettle();
+        expect(find.byType(WardrobeScreen), findsOneWidget);
+        expect(pagePixels(tester), pageWidth);
+
+        // The router followed: tapping Outfits still works from here.
+        await tapTab(tester, 'Outfits');
+        expect(find.byType(OutfitsScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets('a fling moves on to the next tab', (tester) async {
+      await pumpApp(tester);
+      await tapTab(tester, 'Wardrobe');
+
+      await flingPill(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(SavedScreen), findsOneWidget);
+      expect(highlighted(tester), 2);
+    });
+
+    testWidgets('stops at the first and last tab', (tester) async {
+      await pumpApp(tester);
+      final slot = highlight(tester).width;
+
+      final gesture = await tester.startGesture(highlight(tester).center);
+      await gesture.moveBy(Offset(-slot / 2, 0));
+      await gesture.moveBy(Offset(-slot / 2, 0));
+      await tester.pump();
+      expect(pagePixels(tester), 0);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(OutfitsScreen), findsOneWidget);
+
+      await tapTab(tester, 'Settings');
+      await dragPill(tester, slot * 2);
+      await tester.pumpAndSettle();
+      expect(pagePixels(tester), 3 * pageWidth);
+      expect(find.byType(SettingsScreen), findsOneWidget);
+    });
+
+    testWidgets('a drag that starts on another tab is ignored', (tester) async {
+      await pumpApp(tester);
+      final slot = highlight(tester).width;
+
+      await dragPill(
+        tester,
+        -slot,
+        from: tester.getCenter(tabBarItem('Saved')),
+      );
+      await tester.pumpAndSettle();
+      expect(pagePixels(tester), 0);
+      expect(find.byType(OutfitsScreen), findsOneWidget);
+    });
+
+    testWidgets('a mouse click that wobbles a few pixels still changes tabs', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      final mouse = await tester.startGesture(
+        tester.getCenter(tabBarItem('Saved')),
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.moveBy(const Offset(4, 0));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(SavedScreen), findsOneWidget);
+    });
+
+    testWidgets('with Reduce Motion the release snaps without animating', (
+      tester,
+    ) async {
+      reduceMotion(tester);
+      await pumpApp(tester);
+      final slot = highlight(tester).width;
+
+      await dragPill(tester, 0.7 * slot);
+      await tester.pump();
+      expect(pagePixels(tester), pageWidth);
+      await tester.pump();
+      expect(find.byType(WardrobeScreen), findsOneWidget);
+      expect(highlighted(tester), 1);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('with Reduce Motion a fling still picks the next tab', (
+      tester,
+    ) async {
+      reduceMotion(tester);
+      await pumpApp(tester);
+      await tapTab(tester, 'Wardrobe');
+
+      await flingPill(tester);
+      await tester.pump();
+      expect(pagePixels(tester), 2 * pageWidth);
+      await tester.pumpAndSettle();
+      expect(find.byType(SavedScreen), findsOneWidget);
+    });
+  });
 }
