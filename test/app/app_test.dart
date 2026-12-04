@@ -1,8 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfit_app/app/app.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
+import 'package:outfit_app/app/widgets/theme_toggle.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
 import 'package:outfit_app/features/outfits/sample_outfits.dart';
 import 'package:outfit_app/features/saved/saved_screen.dart';
@@ -88,18 +90,128 @@ void main() {
     expect(find.text(pieceName), findsOneWidget);
   });
 
-  for (final brightness in Brightness.values) {
-    testWidgets('app follows the system ${brightness.name} mode', (
+  for (final platform in Brightness.values) {
+    testWidgets('app boots light when the phone is ${platform.name}', (
       tester,
     ) async {
-      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      tester.platformDispatcher.platformBrightnessTestValue = platform;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
       await pumpApp(tester);
 
       final context = tester.element(find.byType(OutfitsScreen));
-      expect(CupertinoTheme.brightnessOf(context), brightness);
-      expect(tester.takeException(), isNull);
+      expect(CupertinoTheme.brightnessOf(context), Brightness.light);
     });
   }
+
+  testWidgets('the dark mode pill switches the whole app and back', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(tabBarItem('Settings'));
+    await tester.pumpAndSettle();
+    Brightness brightness() => CupertinoTheme.brightnessOf(
+      tester.element(find.byType(SettingsScreen)),
+    );
+    Matcher pill({required bool on}) => isSemantics(
+      label: 'Dark mode',
+      hasToggledState: true,
+      isToggled: on,
+      hasTapAction: true,
+    );
+    final semantics = tester.ensureSemantics();
+
+    expect(brightness(), Brightness.light);
+    expect(tester.getSemantics(find.byType(ThemeToggle)), pill(on: false));
+
+    await tester.tap(find.byType(ThemeToggle));
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.dark);
+    expect(tester.getSemantics(find.byType(ThemeToggle)), pill(on: true));
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    await tester.tap(find.byType(ThemeToggle));
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.light);
+    semantics.dispose();
+  });
+
+  testWidgets('dragging the pill toggles it instead of changing tabs', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(tabBarItem('Settings'));
+    await tester.pumpAndSettle();
+
+    final pill = tester.getRect(find.byType(ThemeToggle));
+    await tester.dragFrom(
+      pill.centerLeft + const Offset(14, 0),
+      const Offset(60, 0),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(
+      CupertinoTheme.brightnessOf(tester.element(find.byType(SettingsScreen))),
+      Brightness.dark,
+    );
+  });
+
+  testWidgets('Wardrobe has "Add a piece" but no nav-bar plus', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(tabBarItem('Wardrobe'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add a piece'), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.add), findsNothing);
+  });
+
+  for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+    testWidgets('swiping moves between adjacent tabs (${kind.name})', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.tap(tabBarItem('Wardrobe'));
+      await tester.pumpAndSettle();
+      int highlighted() => tester
+          .widget<CupertinoTabBar>(find.byType(CupertinoTabBar))
+          .currentIndex;
+
+      await tester.dragFrom(
+        const Offset(320, 300),
+        const Offset(-250, 0),
+        kind: kind,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SavedScreen), findsOneWidget);
+      expect(find.byType(WardrobeScreen), findsNothing);
+      expect(highlighted(), 2);
+
+      await tester.dragFrom(
+        const Offset(80, 300),
+        const Offset(250, 0),
+        kind: kind,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(WardrobeScreen), findsOneWidget);
+      expect(highlighted(), 1);
+    });
+  }
+
+  testWidgets('tapping a far tab after swiping lands on it', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(tabBarItem('Settings'));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(80, 600), const Offset(250, 0));
+    await tester.pumpAndSettle();
+    expect(find.byType(SavedScreen), findsOneWidget);
+
+    await tester.tap(tabBarItem('Outfits'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OutfitsScreen), findsOneWidget);
+
+    await tester.tap(tabBarItem('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+  });
 }
