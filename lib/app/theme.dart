@@ -337,6 +337,9 @@ abstract final class AppMotion {
   /// The tab highlight's hop when a tab tap jumps the page.
   static const Duration tabHighlightHop = Duration(milliseconds: 180);
   static const Duration themeToggle = Duration(milliseconds: 380);
+
+  /// Light/dark crossfade under Reduce Motion: a quick dissolve, no movement.
+  static const Duration themeFadeReduced = Duration(milliseconds: 200);
   static const Duration labelFade = Duration(milliseconds: 200);
 
   /// Reduce Motion on iOS, or Android's remove-animations setting.

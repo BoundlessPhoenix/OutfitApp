@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/theme_crossfade.dart';
 
 /// Light/dark pill: knob left with a sun for light, right with a moon and stars for dark.
 class ThemeToggle extends StatefulWidget {
@@ -85,9 +86,13 @@ class _ThemeToggleState extends State<ThemeToggle>
           padding: const EdgeInsets.symmetric(
             vertical: (AppSizes.minTapTarget - AppThemeToggle.height) / 2,
           ),
-          child: CustomPaint(
-            size: const Size(AppThemeToggle.width, AppThemeToggle.height),
-            painter: _ToggleScene(_t),
+          // The pill animates itself, so the app's theme crossfade leaves it live.
+          child: ThemeCrossfadeHole(
+            radius: const Radius.circular(AppThemeToggle.height / 2),
+            child: CustomPaint(
+              size: const Size(AppThemeToggle.width, AppThemeToggle.height),
+              painter: _ToggleScene(_t),
+            ),
           ),
         ),
       ),
