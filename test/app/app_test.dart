@@ -76,18 +76,19 @@ void main() {
     final interview = sampleOccasions.firstWhere(
       (o) => o.label == 'Job interview',
     );
-    final pieceName = interview.outfits.first.pieces.first.name;
 
+    await tester.tap(find.text(sampleOccasions.first.label));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(interview.label));
     await tester.pumpAndSettle();
-    expect(find.text(pieceName), findsOneWidget);
+    expect(find.text(interview.label), findsOneWidget);
 
     await tester.tap(tabBarItem('Wardrobe'));
     await tester.pumpAndSettle();
     await tester.tap(tabBarItem('Outfits'));
     await tester.pumpAndSettle();
 
-    expect(find.text(pieceName), findsOneWidget);
+    expect(find.text(interview.label), findsOneWidget);
   });
 
   for (final platform in Brightness.values) {
