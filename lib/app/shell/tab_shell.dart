@@ -91,14 +91,24 @@ class _TabShellState extends State<TabShell> {
           ),
           child: NotificationListener<ScrollNotification>(
             onNotification: _onScroll,
-            child: PageView(
-              controller: _pages,
-              // No bounce past the first or last tab.
-              physics: const ClampingScrollPhysics(),
-              onPageChanged: (index) {
-                if (_userSwiping) setState(() => _highlighted = index);
-              },
-              children: widget.children,
+            child: Actions(
+              actions: {ScrollIntent: _PageContentScrollAction(_pages)},
+              child: PageView(
+                controller: _pages,
+                // No bounce past the first or last tab.
+                physics: const ClampingScrollPhysics(),
+                onPageChanged: (index) {
+                  if (_userSwiping) setState(() => _highlighted = index);
+                },
+                children: [
+                  // Offscreen tabs stay alive; keep focus out so arrow keys and Tab can't scroll to them.
+                  for (var i = 0; i < widget.children.length; i++)
+                    ExcludeFocus(
+                      excluding: i != _branch,
+                      child: widget.children[i],
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -107,5 +117,19 @@ class _TabShellState extends State<TabShell> {
         ),
       ],
     );
+  }
+}
+
+/// Keyboard scrolling (Page Up/Down, Ctrl+arrows) scrolls page content but never the tab pages.
+class _PageContentScrollAction extends ScrollAction {
+  _PageContentScrollAction(this.pages);
+
+  final PageController pages;
+
+  @override
+  void invoke(ScrollIntent intent, [BuildContext? context]) {
+    final scrollable = context == null ? null : Scrollable.maybeOf(context);
+    if (pages.hasClients && scrollable?.position == pages.position) return;
+    super.invoke(intent, context);
   }
 }
