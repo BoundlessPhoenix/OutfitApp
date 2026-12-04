@@ -205,6 +205,34 @@ void main() {
     expect(tester.getTopLeft(card), before);
   });
 
+  testWidgets('a swipe or a new occasion goes back to pictures only', (
+    tester,
+  ) async {
+    await pumpOutfits(tester);
+    String firstName(SampleOutfit o) => o.pieces.first.name;
+
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.text(firstName(everyday.outfits[0])), findsOneWidget);
+
+    await tester.fling(card, const Offset(200, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(shownOutfit(tester), everyday.outfits[1]);
+    expect(find.text(firstName(everyday.outfits[1])), findsNothing);
+
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.text(firstName(everyday.outfits[1])), findsOneWidget);
+
+    final interview = sampleOccasions[1];
+    await tester.tap(find.text(everyday.label));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(interview.label));
+    await tester.pumpAndSettle();
+    expect(shownOutfit(tester), interview.outfits[0]);
+    expect(find.text(firstName(interview.outfits[0])), findsNothing);
+  });
+
   testWidgets('swipes cycle back to the first idea', (tester) async {
     await pumpOutfits(tester);
 

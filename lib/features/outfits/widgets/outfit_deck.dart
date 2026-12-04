@@ -65,6 +65,13 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
       AppMotion.reduced(context) ? Duration.zero : d;
 
   @override
+  void didUpdateWidget(OutfitDeck oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A new outfit (e.g. another occasion) starts as pictures only.
+    if (!identical(oldWidget.outfit, widget.outfit)) _labels.value = 0;
+  }
+
+  @override
   void dispose() {
     _labelCurve.dispose();
     _swipe.dispose();
@@ -128,6 +135,7 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
     if (!mounted) return;
     if (choice == SwipeChoice.save) _toast.forward(from: 0);
     widget.onSwiped(choice);
+    _labels.value = 0;
     _swipe.value = 0;
     _committing = false;
     _pastThreshold = false;
