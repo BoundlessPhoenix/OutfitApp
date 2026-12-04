@@ -39,7 +39,10 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       await tester.pump();
-      expect(text.selection, const TextSelection(baseOffset: 2, extentOffset: 1));
+      expect(
+        text.selection,
+        const TextSelection(baseOffset: 2, extentOffset: 1),
+      );
       expect(focus.hasPrimaryFocus, isTrue);
     },
     variant: const TargetPlatformVariant({
