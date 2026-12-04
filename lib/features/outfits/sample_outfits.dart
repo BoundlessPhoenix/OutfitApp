@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:outfit_app/features/outfits/outfit_preview_models.dart';
 
 // Placeholder data only: edit freely to try out looks; keep at least one outfit per occasion.
-
 abstract final class SampleColors {
   static const navy = Color(0xFF1F2A44);
   static const white = Color(0xFFF7F7F5);
@@ -52,11 +51,6 @@ const sampleOccasions = <SampleOccasion>[
             color: SampleColors.white,
           ),
         ],
-        reasons: [
-          'Navy and white are an easy, classic pair.',
-          'Relaxed pieces suit an everyday plan.',
-          'Sneakers keep it comfy for walking.',
-        ],
       ),
       SampleOutfit(
         pieces: [
@@ -78,10 +72,6 @@ const sampleOccasions = <SampleOccasion>[
             shape: PieceShape.boots,
             color: SampleColors.brown,
           ),
-        ],
-        reasons: [
-          'Grey goes with almost anything.',
-          'Olive and brown share warm, earthy tones.',
         ],
       ),
     ],
@@ -116,11 +106,6 @@ const sampleOccasions = <SampleOccasion>[
             color: SampleColors.black,
           ),
         ],
-        reasons: [
-          'A matching blazer and trousers look sharp.',
-          'Light blue softens the dark suit.',
-          'Every piece is at least smart-casual.',
-        ],
       ),
       SampleOutfit(
         pieces: [
@@ -148,10 +133,6 @@ const sampleOccasions = <SampleOccasion>[
             shape: PieceShape.bag,
             color: SampleColors.tan,
           ),
-        ],
-        reasons: [
-          'Cream and black feel polished.',
-          'A roomy tote fits your papers.',
         ],
       ),
     ],
@@ -186,10 +167,6 @@ const sampleOccasions = <SampleOccasion>[
             color: SampleColors.black,
           ),
         ],
-        reasons: [
-          'Black and white is bold but simple.',
-          'Leather adds an evening edge.',
-        ],
       ),
       SampleOutfit(
         pieces: [
@@ -211,10 +188,6 @@ const sampleOccasions = <SampleOccasion>[
             shape: PieceShape.boots,
             color: SampleColors.brown,
           ),
-        ],
-        reasons: [
-          'Burgundy and camel are a warm match.',
-          'Boots tie the browns together.',
         ],
       ),
     ],
@@ -249,11 +222,6 @@ const sampleOccasions = <SampleOccasion>[
             color: SampleColors.black,
           ),
         ],
-        reasons: [
-          'A raincoat keeps you dry.',
-          'Boots handle puddles.',
-          'A bright coat lifts a grey day.',
-        ],
       ),
       SampleOutfit(
         pieces: [
@@ -287,11 +255,6 @@ const sampleOccasions = <SampleOccasion>[
             shape: PieceShape.bag,
             color: SampleColors.black,
           ),
-        ],
-        reasons: [
-          'Navy and charcoal hide rain spots.',
-          'Boots keep your feet dry.',
-          'A shoulder tote leaves a hand free for an umbrella.',
         ],
       ),
     ],

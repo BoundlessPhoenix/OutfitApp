@@ -73,10 +73,42 @@ abstract final class AppText {
 
 abstract final class AppSizes {
   static const double minTapTarget = 44;
-  static const double pieceArtWidth = 112;
   static const double emptyStateIcon = 56;
   static const double chipHeight = 36;
-  static const double stackButtonsTextScale = 1.3;
+}
+
+// ---- Outfit swipe card ----
+
+abstract final class AppOutfitCard {
+  /// Share of the card width a drag must pass to save or skip.
+  static const double commitFraction = 0.28;
+  static const double flingVelocity = 700;
+  static const double maxRotation = 0.16;
+  static const double flyOffFraction = 1.4;
+  static const double backCardScale = 0.94;
+  static const double tileWidthFraction = 0.5;
+
+  /// Art height per unit of slot weight, clamped so pieces never get tiny or huge.
+  static const double minArtUnit = 0.7;
+  static const double maxArtUnit = 1.8;
+  static const double labelSlide = 24;
+  static const double stampBorder = 2.5;
+  static const double stampTilt = 0.18;
+
+  static const Duration labelToggle = Duration(milliseconds: 280);
+  static const Duration settle = Duration(milliseconds: 260);
+  static const Duration flyOff = Duration(milliseconds: 220);
+  static const Duration toast = Duration(milliseconds: 1400);
+
+  static const CupertinoDynamicColor shadow =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0x1F000000),
+        darkColor: Color(0x00000000),
+      );
+  static const CupertinoDynamicColor skip = CupertinoColors.systemIndigo;
+  static const CupertinoDynamicColor toastBackground = CupertinoColors.label;
+  static const CupertinoDynamicColor toastText =
+      CupertinoColors.systemBackground;
 }
 
 // --- Shell: theme toggle, tab swiping, tab icons ---

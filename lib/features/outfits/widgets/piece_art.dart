@@ -10,17 +10,19 @@ class PieceArt extends StatelessWidget {
     super.key,
     required this.shape,
     required this.color,
+    required this.width,
     required this.height,
   });
 
   final PieceShape shape;
   final Color color;
+  final double width;
   final double height;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: AppSizes.pieceArtWidth,
+      width: width,
       height: height,
       decoration: BoxDecoration(
         color: AppColors.artTile.resolveFrom(context),

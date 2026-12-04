@@ -4,6 +4,7 @@ import 'package:outfit_app/features/outfits/outfit_preview_models.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
 import 'package:outfit_app/features/outfits/sample_outfits.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
+import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 
 Future<void> pumpOutfits(WidgetTester tester) async {
   tester.view.physicalSize = const Size(393, 852);
@@ -12,6 +13,13 @@ Future<void> pumpOutfits(WidgetTester tester) async {
   await tester.pumpWidget(const CupertinoApp(home: OutfitsScreen()));
   await tester.pumpAndSettle();
 }
+
+final card = find.byType(OutfitCard);
+
+SampleOutfit shownOutfit(WidgetTester tester) =>
+    tester.widget<OutfitCard>(card).outfit;
+
+final everyday = sampleOccasions.first;
 
 void main() {
   testWidgets('pieces stack head to toe: outerwear, top, bottom, shoes', (
@@ -51,43 +59,176 @@ void main() {
       shape: PieceShape.tee,
       color: SampleColors.white,
     );
-    const outfit = SampleOutfit(pieces: [shoes, top], reasons: []);
+    const outfit = SampleOutfit(pieces: [shoes, top]);
     expect(outfit.piecesInBodyOrder, [top, shoes]);
   });
 
-  testWidgets('"Another idea" shows the next sample outfit', (tester) async {
+  testWidgets('outfit fills the screen without scrolling at normal text', (
+    tester,
+  ) async {
     await pumpOutfits(tester);
-    final first = sampleOccasions.first.outfits[0].pieces.first.name;
-    final second = sampleOccasions.first.outfits[1].pieces.first.name;
-    expect(find.text(first), findsOneWidget);
 
-    await tester.tap(find.text('Another idea'));
-    await tester.pumpAndSettle();
-
-    expect(find.text(first), findsNothing);
-    expect(find.text(second), findsOneWidget);
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(
+        of: find.byType(OutfitDeck),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(scrollable.position.maxScrollExtent, 0);
+    expect(tester.getSize(card).height, greaterThan(500));
   });
 
-  testWidgets('choosing an occasion shows its outfit', (tester) async {
+  testWidgets('names are hidden until the outfit is tapped', (tester) async {
     await pumpOutfits(tester);
-    final occasion = sampleOccasions[1];
+    final name = everyday.outfits.first.pieces.first.name;
+    expect(find.text(name), findsNothing);
 
-    await tester.tap(find.text(occasion.label));
+    await tester.tap(card);
     await tester.pumpAndSettle();
+    expect(find.text(name), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text(name)).dx,
+      greaterThan(tester.getCenter(card).dx),
+    );
 
-    expect(find.text(occasion.outfits.first.pieces.first.name), findsOneWidget);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.text(name), findsNothing);
   });
 
-  testWidgets('Save toggles to Saved', (tester) async {
+  testWidgets('swiping right past the threshold saves and shows the next', (
+    tester,
+  ) async {
     await pumpOutfits(tester);
+    expect(shownOutfit(tester), everyday.outfits[0]);
 
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
+    final gesture = await tester.startGesture(tester.getCenter(card));
+    await gesture.moveBy(const Offset(30, 0));
+    await gesture.moveBy(const Offset(170, 0));
+    await tester.pump();
+    expect(find.text('Save'), findsOneWidget);
+
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Saved'), findsOneWidget);
 
-    await tester.tap(find.text('Saved'));
     await tester.pumpAndSettle();
-    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Saved'), findsNothing);
+    expect(card, findsOneWidget);
+    expect(shownOutfit(tester), everyday.outfits[1]);
+  });
+
+  testWidgets('swiping left shows the next idea without saving', (
+    tester,
+  ) async {
+    await pumpOutfits(tester);
+
+    final gesture = await tester.startGesture(tester.getCenter(card));
+    await gesture.moveBy(const Offset(-30, 0));
+    await gesture.moveBy(const Offset(-170, 0));
+    await tester.pump();
+    expect(find.text('Next'), findsOneWidget);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsNothing);
+    expect(shownOutfit(tester), everyday.outfits[1]);
+  });
+
+  testWidgets('a quick short fling also counts as a swipe', (tester) async {
+    await pumpOutfits(tester);
+
+    await tester.fling(card, const Offset(-80, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(shownOutfit(tester), everyday.outfits[1]);
+  });
+
+  testWidgets('a short slow drag springs back to the same outfit', (
+    tester,
+  ) async {
+    await pumpOutfits(tester);
+    final before = tester.getTopLeft(card);
+
+    await tester.timedDrag(
+      card,
+      const Offset(60, 0),
+      const Duration(milliseconds: 600),
+    );
+    await tester.pumpAndSettle();
+
+    expect(card, findsOneWidget);
+    expect(shownOutfit(tester), everyday.outfits[0]);
+    expect(tester.getTopLeft(card), before);
+  });
+
+  testWidgets('swipes cycle back to the first idea', (tester) async {
+    await pumpOutfits(tester);
+
+    for (var i = 0; i < everyday.outfits.length; i++) {
+      await tester.fling(card, const Offset(-200, 0), 1500);
+      await tester.pumpAndSettle();
+    }
+    expect(shownOutfit(tester), everyday.outfits[0]);
+  });
+
+  testWidgets('VoiceOver actions save or skip without swiping', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpOutfits(tester);
+
+    tester.semantics.customAction(
+      find.semantics.byLabel('Outfit idea'),
+      OutfitDeck.saveAction,
+    );
+    await tester.pumpAndSettle();
+    expect(shownOutfit(tester), everyday.outfits[1]);
+
+    tester.semantics.customAction(
+      find.semantics.byLabel('Outfit idea'),
+      OutfitDeck.skipAction,
+    );
+    await tester.pumpAndSettle();
+    expect(shownOutfit(tester), everyday.outfits[0]);
+    handle.dispose();
+  });
+
+  testWidgets('the occasion sheet switches outfits', (tester) async {
+    await pumpOutfits(tester);
+    final interview = sampleOccasions[1];
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Scrollable &&
+            axisDirectionToAxis(w.axisDirection) == Axis.horizontal,
+      ),
+      findsNothing,
+    );
+
+    await tester.tap(find.text(everyday.label));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose an occasion'), findsOneWidget);
+    for (final o in sampleOccasions.skip(1)) {
+      expect(find.text(o.label), findsOneWidget);
+    }
+
+    await tester.tap(find.text(interview.label));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose an occasion'), findsNothing);
+    expect(find.text(interview.label), findsOneWidget);
+    expect(shownOutfit(tester), interview.outfits[0]);
+  });
+
+  testWidgets('cancelling the occasion sheet keeps the outfit', (tester) async {
+    await pumpOutfits(tester);
+
+    await tester.tap(find.text(everyday.label));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose an occasion'), findsNothing);
+    expect(shownOutfit(tester), everyday.outfits[0]);
   });
 
   test('every sample occasion has at least one outfit', () {
@@ -96,15 +237,36 @@ void main() {
     }
   });
 
-  testWidgets('action buttons stack at large text sizes', (tester) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 3;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await pumpOutfits(tester);
+  for (final scale in [2.0, 3.0]) {
+    testWidgets('lays out at ${scale}x text, with and without names', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpOutfits(tester);
+      expect(tester.takeException(), isNull);
 
-    expect(tester.takeException(), isNull);
-    expect(
-      tester.getTopLeft(find.text('Another idea')).dy,
-      lessThan(tester.getTopLeft(find.text('Save')).dy),
-    );
-  });
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(everyday.outfits.first.pieces.first.name), findsOne);
+
+      await tester.tap(find.text(everyday.label));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets('builds in ${brightness.name} mode', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await pumpOutfits(tester);
+
+      expect(CupertinoTheme.brightnessOf(tester.element(card)), brightness);
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

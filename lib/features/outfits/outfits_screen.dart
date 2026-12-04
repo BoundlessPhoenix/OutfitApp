@@ -1,11 +1,14 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/features/outfits/sample_outfits.dart';
-import 'package:outfit_app/features/outfits/widgets/occasion_chips.dart';
-import 'package:outfit_app/features/outfits/widgets/outfit_actions.dart';
-import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
-import 'package:outfit_app/features/outfits/widgets/outfit_reasons.dart';
+import 'package:outfit_app/features/outfits/widgets/occasion_selector.dart';
+import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
+
+/// Gesture tip under the card; set to '' to hide it.
+const swipeHint = 'Swipe right to save · left for another';
 
 /// Home tab: placeholder recommender cycling through hard-coded sample outfits.
 class OutfitsScreen extends StatefulWidget {
@@ -18,7 +21,6 @@ class OutfitsScreen extends StatefulWidget {
 class _OutfitsScreenState extends State<OutfitsScreen> {
   int _occasion = 0;
   final Map<int, int> _ideaByOccasion = {};
-  final Set<(int, int)> _saved = {};
 
   int get _idea => _ideaByOccasion[_occasion] ?? 0;
 
@@ -31,75 +33,69 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
     );
   }
 
-  void _selectOccasion(int index) {
-    if (index == _occasion) return;
-    HapticFeedback.selectionClick();
-    setState(() => _occasion = index);
+  Future<void> _chooseOccasion() async {
+    final picked = await showOccasionSheet(
+      context,
+      labels: [for (final o in sampleOccasions) o.label],
+      selectedIndex: _occasion,
+    );
+    if (picked == null || picked == _occasion || !mounted) return;
+    unawaited(HapticFeedback.selectionClick());
+    setState(() => _occasion = picked);
   }
 
-  void _anotherIdea() {
-    HapticFeedback.selectionClick();
+  // Placeholder: nothing is stored yet, so both choices show the next idea.
+  void _onSwiped(SwipeChoice choice) {
     final count = sampleOccasions[_occasion].outfits.length;
     setState(() => _ideaByOccasion[_occasion] = (_idea + 1) % count);
   }
 
-  void _toggleSaved() {
-    HapticFeedback.lightImpact();
-    final key = (_occasion, _idea);
-    setState(() => _saved.contains(key) ? _saved.remove(key) : _saved.add(key));
-  }
-
   @override
   Widget build(BuildContext context) {
-    final outfit = sampleOccasions[_occasion].outfits[_idea];
+    final occasion = sampleOccasions[_occasion];
+    final outfits = occasion.outfits;
     return CupertinoPageScaffold(
       backgroundColor: AppColors.pageBackground,
-      child: Column(
-        children: [
-          Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeBottom: true,
-              child: CustomScrollView(
-                slivers: [
-                  const CupertinoSliverNavigationBar(
-                    largeTitle: Text('Outfits'),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: AppSpacing.sm),
-                      child: OccasionChips(
-                        labels: [for (final o in sampleOccasions) o.label],
-                        selectedIndex: _occasion,
-                        onSelected: _selectOccasion,
-                      ),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      AppSpacing.md,
-                      AppSpacing.lg,
-                      AppSpacing.xl,
-                    ),
-                    sliver: SliverList.list(
-                      children: [
-                        OutfitCard(outfit: outfit),
-                        const SizedBox(height: AppSpacing.xl),
-                        OutfitReasons(reasons: outfit.reasons),
-                      ],
-                    ),
-                  ),
-                ],
+      navigationBar: const CupertinoNavigationBar.large(
+        largeTitle: Text('Outfits'),
+      ),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: OccasionSelector(
+                  label: occasion.label,
+                  onPressed: _chooseOccasion,
+                ),
               ),
             ),
-          ),
-          OutfitActions(
-            saved: _saved.contains((_occasion, _idea)),
-            onAnotherIdea: _anotherIdea,
-            onToggleSaved: _toggleSaved,
-          ),
-        ],
+            Expanded(
+              child: OutfitDeck(
+                outfit: outfits[_idea],
+                nextOutfit: outfits[(_idea + 1) % outfits.length],
+                onSwiped: _onSwiped,
+              ),
+            ),
+            if (swipeHint.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  0,
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                ),
+                child: Text(
+                  swipeHint,
+                  textAlign: TextAlign.center,
+                  style: AppText.footnote(context),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
