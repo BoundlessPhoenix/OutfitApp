@@ -67,6 +67,7 @@ class _ThemeToggleState extends State<ThemeToggle>
       label: widget.semanticLabel,
       onTap: () => _commit(!widget.dark),
       child: GestureDetector(
+        excludeFromSemantics: true,
         behavior: HitTestBehavior.opaque,
         onTap: () => _commit(!widget.dark),
         onHorizontalDragStart: (_) {
