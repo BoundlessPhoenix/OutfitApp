@@ -102,20 +102,49 @@ void main() {
     expect(outfit.piecesInBodyOrder, [top, shoes]);
   });
 
-  testWidgets('outfit fills the screen without scrolling at normal text', (
-    tester,
-  ) async {
-    await pumpOutfits(tester);
+  for (final scale in [1.0, 3.0]) {
+    testWidgets('the card keeps one size for every outfit and occasion '
+        '(${scale}x text)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpOutfits(tester);
+      final rect = tester.getRect(card);
+      final screen = tester.view.physicalSize.width;
 
-    final scrollable = tester.state<ScrollableState>(
-      find.descendant(
-        of: find.byType(OutfitDeck),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    expect(scrollable.position.maxScrollExtent, 0);
-    expect(tester.getSize(card).height, greaterThan(500));
-  });
+      expect(rect.left, AppOutfitCard.sideMargin);
+      expect(screen - rect.right, AppOutfitCard.sideMargin);
+      expect(AppOutfitCard.sideMargin, greaterThanOrEqualTo(32));
+      if (scale == 1) expect(rect.height, greaterThan(500));
+
+      var current = everyday;
+      for (final occasion in sampleOccasions) {
+        if (occasion != current) {
+          await tester.tap(find.text(current.label));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(tile(occasion.label));
+          await tester.pumpAndSettle();
+          await tester.tap(tile(occasion.label));
+          await tester.pumpAndSettle();
+          current = occasion;
+        }
+        for (final outfit in occasion.outfits) {
+          expect(shownOutfit(tester), outfit);
+          expect(tester.getRect(card), rect, reason: occasion.label);
+          // Pictures fit without scrolling inside the card.
+          final inner = tester.state<ScrollableState>(
+            find.descendant(of: card, matching: find.byType(Scrollable)),
+          );
+          expect(
+            inner.position.maxScrollExtent,
+            closeTo(0, 0.01),
+            reason: occasion.label,
+          );
+          await tester.fling(card, const Offset(-200, 0), 1500);
+          await tester.pumpAndSettle();
+        }
+      }
+    });
+  }
 
   testWidgets('names are hidden until the outfit is tapped', (tester) async {
     await pumpOutfits(tester);

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/semantics.dart';
@@ -30,6 +31,12 @@ class OutfitDeck extends StatefulWidget {
 
   static const saveAction = CustomSemanticsAction(label: 'Save Outfit');
   static const skipAction = CustomSemanticsAction(label: 'Another Idea');
+
+  /// The card's fixed size in a deck area of [area].
+  static Size cardSizeFor(Size area) => Size(
+    math.max(0, area.width - AppOutfitCard.sideMargin * 2),
+    math.max(0, area.height - AppOutfitCard.verticalMargin * 2),
+  );
 
   @override
   State<OutfitDeck> createState() => _OutfitDeckState();
@@ -187,85 +194,70 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        _cardWidth = constraints.maxWidth - AppSpacing.lg * 2;
-        final cardHeight = constraints.maxHeight - AppSpacing.sm * 2;
+        // Sized by the screen alone, never the outfit; drags in the margins reach the tabs.
+        final card = OutfitDeck.cardSizeFor(constraints.biggest);
+        _cardWidth = math.max(1, card.width);
         return AnimatedBuilder(
           animation: Listenable.merge([_swipe, _labelCurve, _toast, _enter]),
-          builder: (context, _) => _buildDeck(context, cardHeight),
+          builder: (context, _) => _buildDeck(context, card),
         );
       },
     );
   }
 
-  Widget _buildDeck(BuildContext context, double cardHeight) {
+  Widget _buildDeck(BuildContext context, Size cardSize) {
     final dx = _swipe.value;
-    final moving = dx != 0;
     final enter = Curves.easeOut.transform(_enter.value);
     final labels = _labelCurve.value;
     final shown = _labels.isForwardOrCompleted;
-    return SingleChildScrollView(
-      // Unclipped while swiping so the tilted card can leave the screen.
-      clipBehavior: moving ? Clip.none : Clip.hardEdge,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.sm,
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: cardHeight),
-        child: Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            Semantics(
-              container: true,
-              label: 'Outfit idea',
-              onTap: _toggleLabels,
-              onTapHint: shown ? 'Hide names' : 'Show names',
-              customSemanticsActions: {
-                OutfitDeck.saveAction: () => _commit(SwipeChoice.save),
-                OutfitDeck.skipAction: () => _commit(SwipeChoice.skip),
-              },
-              child: GestureDetector(
-                excludeFromSemantics: true,
-                behavior: HitTestBehavior.opaque,
-                onTap: _toggleLabels,
-                onHorizontalDragStart: _onDragStart,
-                onHorizontalDragUpdate: _onDragUpdate,
-                onHorizontalDragEnd: _onDragEnd,
-                onHorizontalDragCancel: _settle,
-                child: Transform.translate(
-                  offset: Offset(dx, 0),
-                  child: Transform.rotate(
-                    angle: dx / _cardWidth * AppOutfitCard.maxRotation,
-                    child: Opacity(
-                      opacity: enter,
-                      child: Transform.scale(
-                        scale:
-                            AppOutfitCard.backCardScale +
-                            (1 - AppOutfitCard.backCardScale) * enter,
-                        child: OutfitCard(
-                          outfit: widget.outfit,
-                          width: _cardWidth,
-                          artUnit: OutfitCard.artUnitFor(
-                            widget.outfit,
-                            cardHeight,
-                          ),
-                          labels: labels,
-                        ),
-                      ),
+    return Stack(
+      alignment: Alignment.center,
+      clipBehavior: Clip.none,
+      children: [
+        Semantics(
+          container: true,
+          label: 'Outfit idea',
+          onTap: _toggleLabels,
+          onTapHint: shown ? 'Hide names' : 'Show names',
+          customSemanticsActions: {
+            OutfitDeck.saveAction: () => _commit(SwipeChoice.save),
+            OutfitDeck.skipAction: () => _commit(SwipeChoice.skip),
+          },
+          child: GestureDetector(
+            excludeFromSemantics: true,
+            behavior: HitTestBehavior.opaque,
+            onTap: _toggleLabels,
+            onHorizontalDragStart: _onDragStart,
+            onHorizontalDragUpdate: _onDragUpdate,
+            onHorizontalDragEnd: _onDragEnd,
+            onHorizontalDragCancel: _settle,
+            child: Transform.translate(
+              offset: Offset(dx, 0),
+              child: Transform.rotate(
+                angle: dx / _cardWidth * AppOutfitCard.maxRotation,
+                child: Opacity(
+                  opacity: enter,
+                  child: Transform.scale(
+                    scale:
+                        AppOutfitCard.backCardScale +
+                        (1 - AppOutfitCard.backCardScale) * enter,
+                    child: OutfitCard(
+                      outfit: widget.outfit,
+                      size: cardSize,
+                      labels: labels,
                     ),
                   ),
                 ),
               ),
             ),
-            if (_toast.isAnimating)
-              Positioned(
-                top: AppSpacing.lg,
-                child: _SavedToast(opacity: _toastOpacity.value),
-              ),
-          ],
+          ),
         ),
-      ),
+        if (_toast.isAnimating)
+          Positioned(
+            top: AppSpacing.lg,
+            child: _SavedToast(opacity: _toastOpacity.value),
+          ),
+      ],
     );
   }
 }

@@ -84,9 +84,17 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
                   ),
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: OccasionSelector(
-                      occasion: occasion,
-                      onPressed: _chooseOccasion,
+                    // As tall as the tallest occasion's pill, so the card never resizes.
+                    child: IndexedStack(
+                      index: _occasion,
+                      alignment: AlignmentDirectional.centerStart,
+                      children: [
+                        for (final o in sampleOccasions)
+                          OccasionSelector(
+                            occasion: o,
+                            onPressed: _chooseOccasion,
+                          ),
+                      ],
                     ),
                   ),
                 ),

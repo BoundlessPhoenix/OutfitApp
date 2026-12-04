@@ -1,21 +1,22 @@
+import 'dart:math' as math;
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/features/outfits/outfit_preview_models.dart';
 import 'package:outfit_app/features/outfits/widgets/piece_art.dart';
 
 /// The outfit as a head-to-toe stack, so it reads like someone wearing it.
+/// Always [size], whatever the outfit: the art scales to fit and stays centred.
 class OutfitCard extends StatelessWidget {
   const OutfitCard({
     super.key,
     required this.outfit,
-    required this.width,
-    required this.artUnit,
+    required this.size,
     this.labels = 0,
   });
 
   final SampleOutfit outfit;
-  final double width;
-  final double artUnit;
+  final Size size;
 
   /// 0 shows pictures only; 1 slides them left and shows each piece's name.
   final double labels;
@@ -23,7 +24,7 @@ class OutfitCard extends StatelessWidget {
   static const double padding = AppSpacing.md;
   static const double gap = AppSpacing.sm;
 
-  /// Art scale that makes [outfit] fill [height], within the token limits.
+  /// Art scale that fits [outfit] into [height], capped by the token limit.
   static double artUnitFor(SampleOutfit outfit, double height) {
     final pieces = outfit.pieces;
     final weight = pieces.fold<double>(
@@ -31,18 +32,17 @@ class OutfitCard extends StatelessWidget {
       (sum, p) => sum + PieceRow.weightFor(p.slot),
     );
     final free = height - padding * 2 - gap * (pieces.length - 1);
-    return (free / weight).clamp(
-      AppOutfitCard.minArtUnit,
-      AppOutfitCard.maxArtUnit,
-    );
+    return math.max(0, math.min(free / weight, AppOutfitCard.maxArtUnit));
   }
 
   @override
   Widget build(BuildContext context) {
     final pieces = outfit.piecesInBodyOrder;
-    final inner = width - padding * 2;
+    final inner = size.width - padding * 2;
+    final artUnit = artUnitFor(outfit, size.height);
     return Container(
-      width: width,
+      width: size.width,
+      height: size.height,
       padding: const EdgeInsets.all(padding),
       decoration: BoxDecoration(
         color: AppColors.cardBackground.resolveFrom(context),
@@ -55,19 +55,28 @@ class OutfitCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < pieces.length; i++) ...[
-            if (i > 0) const SizedBox(height: gap),
-            PieceRow(
-              piece: pieces[i],
-              innerWidth: inner,
-              artUnit: artUnit,
-              labels: labels,
-            ),
-          ],
-        ],
+      // Pictures always fit; only names at very large text can scroll inside the card.
+      child: SingleChildScrollView(
+        primary: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: math.max(0, size.height - padding * 2),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < pieces.length; i++) ...[
+                if (i > 0) const SizedBox(height: gap),
+                PieceRow(
+                  piece: pieces[i],
+                  innerWidth: inner,
+                  artUnit: artUnit,
+                  labels: labels,
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
