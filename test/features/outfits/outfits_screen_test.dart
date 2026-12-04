@@ -96,6 +96,48 @@ void main() {
     expect(find.text(name), findsNothing);
   });
 
+  testWidgets('with Reduce Motion, names and swipes snap without animating', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      CupertinoApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(reduceMotion: true),
+          child: child!,
+        ),
+        home: const OutfitsScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final name = everyday.outfits.first.pieces.first.name;
+    final before = tester.getTopLeft(card);
+
+    await tester.tap(card);
+    await tester.pump();
+    final shownAt = tester.getTopLeft(find.text(name));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text(name)), shownAt);
+
+    await tester.timedDrag(
+      card,
+      const Offset(60, 0),
+      const Duration(milliseconds: 600),
+    );
+    await tester.pump();
+    expect(tester.getTopLeft(card), before);
+
+    await tester.fling(card, const Offset(-200, 0), 1500);
+    await tester.pump();
+    await tester.pump();
+    expect(shownOutfit(tester), everyday.outfits[1]);
+    final landedAt = tester.getTopLeft(card);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(card), landedAt);
+  });
+
   testWidgets('swiping right past the threshold saves and shows the next', (
     tester,
   ) async {

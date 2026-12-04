@@ -62,7 +62,7 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
   double get _threshold => _cardWidth * AppOutfitCard.commitFraction;
 
   Duration _motion(Duration d) =>
-      MediaQuery.disableAnimationsOf(context) ? Duration.zero : d;
+      AppMotion.reduced(context) ? Duration.zero : d;
 
   @override
   void dispose() {

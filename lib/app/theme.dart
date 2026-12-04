@@ -125,6 +125,11 @@ abstract final class AppOutfitCard {
 abstract final class AppMotion {
   static const Duration tabSwitch = Duration(milliseconds: 320);
   static const Duration themeToggle = Duration(milliseconds: 380);
+
+  /// Reduce Motion on iOS, or Android's remove-animations setting.
+  static bool reduced(BuildContext context) =>
+      MediaQuery.reduceMotionOf(context) ||
+      MediaQuery.disableAnimationsOf(context);
 }
 
 /// The light/dark pill. Fixed scene colours: the pill looks the same in both modes.

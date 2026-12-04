@@ -34,7 +34,10 @@ class _TabShellState extends State<TabShell> {
     super.didUpdateWidget(oldWidget);
     if (_userSwiping) return;
     _highlighted = _branch;
-    if (_pages.hasClients && _pages.page != _branch.toDouble()) {
+    if (!_pages.hasClients || _pages.page == _branch.toDouble()) return;
+    if (AppMotion.reduced(context)) {
+      _pages.jumpToPage(_branch);
+    } else {
       _pages.animateToPage(
         _branch,
         duration: AppMotion.tabSwitch,

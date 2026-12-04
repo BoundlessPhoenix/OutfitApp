@@ -270,4 +270,20 @@ void main() {
       },
     );
   }
+
+  testWidgets('with Reduce Motion, tab taps jump straight to the tab', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(reduceMotion: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pumpApp(tester);
+
+    await tester.tap(tabBarItem('Settings'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.byType(OutfitsScreen), findsNothing);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
 }
