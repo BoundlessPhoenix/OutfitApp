@@ -242,7 +242,6 @@ abstract final class AppIconSize {
   static const double chevron = 14;
   static const double inline = 16;
   static const double tick = 18;
-  static const double stamp = 20;
   static const double standard = 24;
   static const double tile = 26;
   static const double wash = 48;
@@ -275,13 +274,6 @@ abstract final class AppOutfitCard {
   static const Duration nudgeDelay = Duration(milliseconds: 250);
   static const Duration nudgeLeg = Duration(milliseconds: 350);
   static const Duration nudgeSwing = Duration(milliseconds: 550);
-
-  // Swipe stamps, until the page wash replaces them.
-  static const double stampBorder = 2.5;
-  static const double stampTilt = 0.18;
-  static const CupertinoDynamicColor skip = AppColors.skip;
-  static const CupertinoDynamicColor toastBackground = AppColors.primaryText;
-  static const CupertinoDynamicColor toastText = AppColors.pageBackground;
 }
 
 /// The Save / Skip wash behind a swiped card.
