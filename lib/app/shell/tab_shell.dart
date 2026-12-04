@@ -2,7 +2,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
-import 'package:outfit_app/app/theme.dart';
 
 /// Swipeable tab pages under a floating tab bar, kept in sync with go_router's branches.
 class TabShell extends StatefulWidget {
@@ -35,15 +34,9 @@ class _TabShellState extends State<TabShell> {
     super.didUpdateWidget(oldWidget);
     if (_userSwiping) return;
     _highlighted = _branch;
-    if (!_pages.hasClients || _pages.page == _branch.toDouble()) return;
-    if (AppMotion.reduced(context)) {
+    // Taps, deep links and goBranch jump straight to the tab; only swipes slide.
+    if (_pages.hasClients && _pages.page != _branch.toDouble()) {
       _pages.jumpToPage(_branch);
-    } else {
-      _pages.animateToPage(
-        _branch,
-        duration: AppMotion.tabSwitch,
-        curve: Curves.easeOutCubic,
-      );
     }
   }
 

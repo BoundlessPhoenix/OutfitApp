@@ -1,12 +1,12 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter, SemanticsRole;
+import 'dart:ui' show ImageFilter, SemanticsRole, lerpDouble;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/theme.dart';
 
 /// Blurred capsule tab bar floating above the home indicator; its highlight follows the page swipe.
-class FloatingTabBar extends StatelessWidget {
+class FloatingTabBar extends StatefulWidget {
   const FloatingTabBar({
     super.key,
     required this.tabs,
@@ -33,15 +33,56 @@ class FloatingTabBar extends StatelessWidget {
       bottomGap(padding) + AppTabBar.height + AppTabBar.contentGap;
 
   @override
+  State<FloatingTabBar> createState() => _FloatingTabBarState();
+}
+
+class _FloatingTabBarState extends State<FloatingTabBar>
+    with SingleTickerProviderStateMixin {
+  // Hops the highlight across when a tap jumps the page; idle at 1.
+  late final AnimationController _hop = AnimationController(
+    vsync: this,
+    duration: AppMotion.tabHighlightHop,
+    value: 1,
+  );
+  double _hopFrom = 0;
+
+  // Where the highlight was last drawn, in pages.
+  late double _shown = widget.currentIndex.toDouble();
+  bool _reduced = false;
+
+  List<AppTab> get tabs => widget.tabs;
+  PageController get pages => widget.pages;
+
+  @override
+  void didUpdateWidget(FloatingTabBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A tap jumps the pages: idle at the new tab, far from where the highlight was drawn.
+    final jumped =
+        pages.hasClients &&
+        !pages.position.isScrollingNotifier.value &&
+        (_pagePosition() - _shown).abs() > 0.5;
+    if (!_reduced && oldWidget.currentIndex != widget.currentIndex && jumped) {
+      _hopFrom = _shown;
+      _hop.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _hop.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.paddingOf(context);
-    final reduced = AppMotion.reduced(context);
+    final reduced = _reduced = AppMotion.reduced(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         AppTabBar.sideInset + padding.left,
         0,
         AppTabBar.sideInset + padding.right,
-        bottomGap(padding),
+        FloatingTabBar.bottomGap(padding),
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -73,12 +114,9 @@ class FloatingTabBar extends StatelessWidget {
                 ),
               ),
               child: AnimatedBuilder(
-                animation: pages,
-                builder: (context, _) => _buildItems(
-                  context,
-                  // Under Reduce Motion the highlight jumps between tabs.
-                  reduced ? currentIndex.toDouble() : _pagePosition(),
-                ),
+                animation: Listenable.merge([pages, _hop]),
+                builder: (context, _) =>
+                    _buildItems(context, _shown = _highlightPosition(reduced)),
               ),
             ),
           ),
@@ -89,7 +127,19 @@ class FloatingTabBar extends StatelessWidget {
 
   double _pagePosition() {
     final page = pages.hasClients ? pages.page : null;
-    return (page ?? currentIndex.toDouble()).clamp(0, tabs.length - 1);
+    return (page ?? widget.currentIndex.toDouble()).clamp(0, tabs.length - 1);
+  }
+
+  double _highlightPosition(bool reduced) {
+    // Under Reduce Motion the highlight jumps between tabs.
+    if (reduced) return widget.currentIndex.toDouble();
+    final page = _pagePosition();
+    if (_hop.value == 1) return page;
+    return lerpDouble(
+      _hopFrom,
+      page,
+      Curves.easeOutCubic.transform(_hop.value),
+    )!;
   }
 
   Widget _buildItems(BuildContext context, double page) {
@@ -97,6 +147,7 @@ class FloatingTabBar extends StatelessWidget {
     final accent = AppColors.accent.resolveFrom(context);
     final inactive = AppColors.secondaryText.resolveFrom(context);
     final nearest = page.round();
+    final currentIndex = widget.currentIndex;
     return LayoutBuilder(
       builder: (context, constraints) {
         final itemWidth = constraints.maxWidth / tabs.length;
@@ -134,7 +185,7 @@ class FloatingTabBar extends StatelessWidget {
                           tabIndex: i + 1,
                           tabCount: tabs.length,
                         ),
-                        onTap: () => onTap(i),
+                        onTap: () => widget.onTap(i),
                       ),
                     ),
                 ],

@@ -1,12 +1,17 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:outfit_app/app/app.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
+import 'package:outfit_app/app/shell/tab_shell.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
+import 'package:outfit_app/features/saved/saved_screen.dart';
+import 'package:outfit_app/features/settings/settings_screen.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
 
 const pageWidth = 393.0;
@@ -44,6 +49,15 @@ double pagePixels(WidgetTester tester) => tester
 int highlighted(WidgetTester tester) =>
     tester.widget<FloatingTabBar>(find.byType(FloatingTabBar)).currentIndex;
 
+Rect highlight(WidgetTester tester) => tester.getRect(
+  find
+      .descendant(
+        of: find.byType(FloatingTabBar),
+        matching: find.byType(Positioned),
+      )
+      .first,
+);
+
 bool focusInside(Type screen) {
   var found = false;
   FocusManager.instance.primaryFocus?.context?.visitAncestorElements((e) {
@@ -51,6 +65,46 @@ bool focusInside(Type screen) {
     return !found;
   });
   return found;
+}
+
+/// A slow pill drag: moves in small steps, then pauses so the release carries no fling.
+Future<void> dragPill(
+  WidgetTester tester,
+  double dx, {
+  Offset? from,
+  PointerDeviceKind kind = PointerDeviceKind.touch,
+}) async {
+  final gesture = await tester.startGesture(
+    from ?? highlight(tester).center,
+    kind: kind,
+  );
+  const steps = 10;
+  var time = Duration.zero;
+  for (var i = 0; i < steps; i++) {
+    time += const Duration(milliseconds: 16);
+    await gesture.moveBy(Offset(dx / steps, 0), timeStamp: time);
+    await tester.pump();
+  }
+  time += const Duration(milliseconds: 400);
+  await gesture.moveBy(const Offset(0.01, 0), timeStamp: time);
+  await gesture.up(timeStamp: time);
+}
+
+/// Eases the pill back half a slot, then flicks it 0.9 on: it ends nearer the start tab, so only the fling reaches the next.
+Future<void> flingPill(WidgetTester tester) async {
+  final slot = highlight(tester).width;
+  await tester.flingFrom(
+    highlight(tester).center,
+    Offset(0.9 * slot, 0),
+    1000,
+    initialOffset: Offset(-0.5 * slot, 0),
+  );
+}
+
+void reduceMotion(WidgetTester tester) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(reduceMotion: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 }
 
 void main() {
@@ -111,5 +165,54 @@ void main() {
         variant: TargetPlatformVariant.only(TargetPlatform.windows),
       );
     }
+  });
+
+  group('tapping a tab jumps to it', () {
+    for (final (label, index) in [('Wardrobe', 1), ('Settings', 3)]) {
+      testWidgets('with no slide through the tabs between ($label)', (
+        tester,
+      ) async {
+        await pumpApp(tester);
+
+        await tester.tap(tabBarItem(label));
+        await tester.pump();
+        expect(pagePixels(tester), index * pageWidth);
+        expect(highlighted(tester), index);
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(pagePixels(tester), index * pageWidth);
+        await tester.pumpAndSettle();
+        expect(pagePixels(tester), index * pageWidth);
+      });
+    }
+
+    testWidgets('while the highlight hops quickly across', (tester) async {
+      await pumpApp(tester);
+      final outfits = tester.getCenter(tabBarItem('Outfits')).dx;
+      final settings = tester.getCenter(tabBarItem('Settings')).dx;
+
+      await tester.tap(tabBarItem('Settings'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      final mid = highlight(tester).center.dx;
+      expect(mid, greaterThan(outfits + 10));
+      expect(mid, lessThan(settings - 10));
+
+      await tester.pumpAndSettle();
+      expect(highlight(tester).center.dx, closeTo(settings, 1));
+      expect(find.byType(SettingsScreen), findsOneWidget);
+    });
+
+    testWidgets('router changes (deep links, goBranch) jump too', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+
+      GoRouter.of(tester.element(find.byType(TabShell))).go(AppRoutes.saved);
+      await tester.pump();
+      expect(pagePixels(tester), 2 * pageWidth);
+      await tester.pumpAndSettle();
+      expect(find.byType(SavedScreen), findsOneWidget);
+      expect(highlighted(tester), 2);
+    });
   });
 }
