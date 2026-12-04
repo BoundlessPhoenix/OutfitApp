@@ -168,6 +168,36 @@ void main() {
       );
     }
 
+    testWidgets('Page Down still scrolls a page that can scroll', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(tester);
+      tester.view.physicalSize = const Size(pageWidth, 600);
+      await tapTab(tester, 'Wardrobe');
+      final wardrobe = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(WardrobeScreen),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(wardrobe.position.maxScrollExtent, greaterThan(0));
+
+      // Focus "Add a Piece", then start from the top.
+      for (var i = 0; i < 6 && !focusInside(WardrobeScreen); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+      expect(focusInside(WardrobeScreen), isTrue);
+      wardrobe.position.jumpTo(0);
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await tester.pumpAndSettle();
+      expect(wardrobe.position.pixels, greaterThan(0));
+      expect(pagePixels(tester), pageWidth);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   });
 
   group('tapping a tab jumps to it', () {
