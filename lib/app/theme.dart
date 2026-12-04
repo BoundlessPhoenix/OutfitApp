@@ -328,7 +328,8 @@ abstract final class AppTabBar {
 // --- Shell: theme toggle, tab swiping, tab icons ---
 
 abstract final class AppMotion {
-  static const Duration tabSwitch = Duration(milliseconds: 320);
+  /// The tab highlight's hop when a tab tap jumps the page.
+  static const Duration tabHighlightHop = Duration(milliseconds: 180);
   static const Duration themeToggle = Duration(milliseconds: 380);
   static const Duration labelFade = Duration(milliseconds: 200);
 

@@ -1,12 +1,13 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter, SemanticsRole;
+import 'dart:ui' show ImageFilter, SemanticsRole, lerpDouble;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/gestures.dart' show Drag, DragStartBehavior;
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/theme.dart';
 
 /// Blurred capsule tab bar floating above the home indicator; its highlight follows the page swipe.
-class FloatingTabBar extends StatelessWidget {
+class FloatingTabBar extends StatefulWidget {
   const FloatingTabBar({
     super.key,
     required this.tabs,
@@ -33,15 +34,116 @@ class FloatingTabBar extends StatelessWidget {
       bottomGap(padding) + AppTabBar.height + AppTabBar.contentGap;
 
   @override
+  State<FloatingTabBar> createState() => _FloatingTabBarState();
+}
+
+class _FloatingTabBarState extends State<FloatingTabBar>
+    with SingleTickerProviderStateMixin {
+  // Hops the highlight across when a tap jumps the page; idle at 1.
+  late final AnimationController _hop = AnimationController(
+    vsync: this,
+    duration: AppMotion.tabHighlightHop,
+    value: 1,
+  );
+  double _hopFrom = 0;
+
+  // Where the highlight was last drawn, in pages.
+  late double _shown = widget.currentIndex.toDouble();
+  bool _reduced = false;
+  Drag? _drag;
+
+  List<AppTab> get tabs => widget.tabs;
+  PageController get pages => widget.pages;
+
+  @override
+  void didUpdateWidget(FloatingTabBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A tap jumps the pages: idle at the new tab, far from where the highlight was drawn.
+    final jumped =
+        pages.hasClients &&
+        !pages.position.isScrollingNotifier.value &&
+        (_pagePosition() - _shown).abs() > 0.5;
+    if (!_reduced &&
+        _drag == null &&
+        oldWidget.currentIndex != widget.currentIndex &&
+        jumped) {
+      _hopFrom = _shown;
+      _hop.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _hop.dispose();
+    super.dispose();
+  }
+
+  // Page pixels per pixel of pill travel: one tab slot moves one page.
+  double _dragScale(double itemWidth) =>
+      pages.position.viewportDimension / itemWidth;
+
+  void _onDragStart(DragStartDetails details) {
+    if (!pages.hasClients) return;
+    _hop.value = 1;
+    _drag = pages.position.drag(details, () => _drag = null);
+  }
+
+  void _onDragUpdate(DragUpdateDetails details, double itemWidth) {
+    // Pill right means next page, which is a leftward drag on the pages.
+    final delta = -details.delta.dx * _dragScale(itemWidth);
+    _drag?.update(
+      DragUpdateDetails(
+        sourceTimeStamp: details.sourceTimeStamp,
+        delta: Offset(delta, 0),
+        primaryDelta: delta,
+        globalPosition: details.globalPosition,
+        localPosition: details.localPosition,
+      ),
+    );
+  }
+
+  void _onDragEnd(DragEndDetails details, double itemWidth) {
+    final drag = _drag;
+    if (drag == null) return;
+    final scale = _dragScale(itemWidth);
+    var velocity = -(details.primaryVelocity ?? 0) * scale;
+    if (_reduced) {
+      // Land exactly on the target tab so the release snaps without a settle animation.
+      final position = pages.position;
+      final page = pages.page!;
+      final nudge = velocity == 0 ? 0.0 : (velocity < 0 ? 0.5 : -0.5);
+      final target = (page + nudge).round().clamp(0, tabs.length - 1);
+      final remaining = position.pixels - target * position.viewportDimension;
+      drag.update(
+        DragUpdateDetails(
+          delta: Offset(remaining, 0),
+          primaryDelta: remaining,
+          globalPosition: details.globalPosition,
+        ),
+      );
+      velocity = 0;
+    }
+    drag.end(
+      DragEndDetails(
+        velocity: Velocity(pixelsPerSecond: Offset(velocity, 0)),
+        primaryVelocity: velocity,
+        globalPosition: details.globalPosition,
+      ),
+    );
+  }
+
+  void _onDragCancel() => _drag?.cancel();
+
+  @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.paddingOf(context);
-    final reduced = AppMotion.reduced(context);
+    final reduced = _reduced = AppMotion.reduced(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         AppTabBar.sideInset + padding.left,
         0,
         AppTabBar.sideInset + padding.right,
-        bottomGap(padding),
+        FloatingTabBar.bottomGap(padding),
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -73,12 +175,9 @@ class FloatingTabBar extends StatelessWidget {
                 ),
               ),
               child: AnimatedBuilder(
-                animation: pages,
-                builder: (context, _) => _buildItems(
-                  context,
-                  // Under Reduce Motion the highlight jumps between tabs.
-                  reduced ? currentIndex.toDouble() : _pagePosition(),
-                ),
+                animation: Listenable.merge([pages, _hop]),
+                builder: (context, _) =>
+                    _buildItems(context, _shown = _highlightPosition(reduced)),
               ),
             ),
           ),
@@ -89,7 +188,19 @@ class FloatingTabBar extends StatelessWidget {
 
   double _pagePosition() {
     final page = pages.hasClients ? pages.page : null;
-    return (page ?? currentIndex.toDouble()).clamp(0, tabs.length - 1);
+    return (page ?? widget.currentIndex.toDouble()).clamp(0, tabs.length - 1);
+  }
+
+  double _highlightPosition(bool reduced) {
+    // Under Reduce Motion the highlight jumps between tabs.
+    if (reduced) return widget.currentIndex.toDouble();
+    final page = _pagePosition();
+    if (_hop.value == 1) return page;
+    return lerpDouble(
+      _hopFrom,
+      page,
+      Curves.easeOutCubic.transform(_hop.value),
+    )!;
   }
 
   Widget _buildItems(BuildContext context, double page) {
@@ -97,6 +208,7 @@ class FloatingTabBar extends StatelessWidget {
     final accent = AppColors.accent.resolveFrom(context);
     final inactive = AppColors.secondaryText.resolveFrom(context);
     final nearest = page.round();
+    final currentIndex = widget.currentIndex;
     return LayoutBuilder(
       builder: (context, constraints) {
         final itemWidth = constraints.maxWidth / tabs.length;
@@ -134,10 +246,26 @@ class FloatingTabBar extends StatelessWidget {
                           tabIndex: i + 1,
                           tabCount: tabs.length,
                         ),
-                        onTap: () => onTap(i),
+                        onTap: () => widget.onTap(i),
                       ),
                     ),
                 ],
+              ),
+              // Dragging the highlight swipes the pages; only over the pill, so clicks on other tabs never turn into drags.
+              Positioned(
+                left: page * itemWidth,
+                width: itemWidth,
+                top: 0,
+                bottom: 0,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  excludeFromSemantics: true,
+                  dragStartBehavior: DragStartBehavior.down,
+                  onHorizontalDragStart: _onDragStart,
+                  onHorizontalDragUpdate: (d) => _onDragUpdate(d, itemWidth),
+                  onHorizontalDragEnd: (d) => _onDragEnd(d, itemWidth),
+                  onHorizontalDragCancel: _onDragCancel,
+                ),
               ),
             ],
           ),
