@@ -10,7 +10,10 @@ import 'package:outfit_app/app/app.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/shell/tab_shell.dart';
+import 'package:outfit_app/app/widgets/theme_toggle.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
+import 'package:outfit_app/features/outfits/sample_outfits.dart';
+import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/saved/saved_screen.dart';
 import 'package:outfit_app/features/settings/settings_screen.dart';
@@ -166,6 +169,117 @@ void main() {
         },
         variant: TargetPlatformVariant.only(TargetPlatform.windows),
       );
+    }
+
+    for (final (start, screen, landmarks) in [
+      (
+        'Outfits',
+        OutfitsScreen,
+        [find.text(sampleOccasions.first.label), find.byType(OutfitCard)],
+      ),
+      ('Wardrobe', WardrobeScreen, [find.text('Add a Piece')]),
+      ('Settings', SettingsScreen, [find.byType(ThemeToggle)]),
+    ]) {
+      testWidgets(
+        'arrow keys, with any modifiers, do nothing on $start',
+        (tester) async {
+          await pumpApp(tester);
+          for (final tab in appTabs) {
+            await tapTab(tester, tab.label);
+          }
+          await tapTab(tester, start);
+          final index = appTabs.indexWhere((t) => t.label == start);
+          final scrollables = find.descendant(
+            of: find.byType(screen),
+            matching: find.byType(Scrollable),
+          );
+          List<double> scrolls() => [
+            for (final s in tester.stateList<ScrollableState>(scrollables))
+              s.position.pixels,
+          ];
+          List<Rect> places() => [
+            for (final f in landmarks) tester.getRect(f.first),
+          ];
+          final focus = FocusManager.instance.primaryFocus;
+          final scrolled = scrolls();
+          final placed = places();
+
+          const modifiers = [
+            <LogicalKeyboardKey>[],
+            [LogicalKeyboardKey.controlLeft],
+            [LogicalKeyboardKey.altLeft],
+            [LogicalKeyboardKey.shiftLeft],
+            [LogicalKeyboardKey.metaLeft],
+            [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.shiftLeft],
+            [LogicalKeyboardKey.altLeft, LogicalKeyboardKey.shiftLeft],
+          ];
+          for (final held in modifiers) {
+            for (final key in [
+              LogicalKeyboardKey.arrowDown,
+              LogicalKeyboardKey.arrowRight,
+              LogicalKeyboardKey.arrowUp,
+              LogicalKeyboardKey.arrowLeft,
+            ]) {
+              for (final m in held) {
+                await tester.sendKeyDownEvent(m);
+              }
+              await tester.sendKeyEvent(key);
+              for (final m in held.reversed) {
+                await tester.sendKeyUpEvent(m);
+              }
+              final reason =
+                  '${[for (final m in held) m.keyLabel, key.keyLabel].join('+')}';
+              await tester.pump();
+              await tester.pump(const Duration(milliseconds: 50));
+              expect(pagePixels(tester), index * pageWidth, reason: reason);
+              await tester.pumpAndSettle();
+              expect(
+                FocusManager.instance.primaryFocus,
+                same(focus),
+                reason: reason,
+              );
+              expect(pagePixels(tester), index * pageWidth, reason: reason);
+              expect(highlighted(tester), index, reason: reason);
+              expect(scrolls(), scrolled, reason: reason);
+              expect(places(), placed, reason: reason);
+            }
+          }
+          // Nothing took keyboard focus, so no focus highlight shows.
+          expect(focusInside(screen), isFalse);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      );
+    }
+
+    for (final (start, screen) in [
+      ('Outfits', OutfitsScreen),
+      ('Wardrobe', WardrobeScreen),
+    ]) {
+      testWidgets('after Tab focuses a button on $start, arrows keep it there', (
+        tester,
+      ) async {
+        await pumpApp(tester);
+        await tapTab(tester, start);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        expect(focusInside(screen), isTrue);
+        final focus = FocusManager.instance.primaryFocus;
+
+        for (final key in [
+          LogicalKeyboardKey.arrowDown,
+          LogicalKeyboardKey.arrowUp,
+          LogicalKeyboardKey.arrowLeft,
+          LogicalKeyboardKey.arrowRight,
+        ]) {
+          await tester.sendKeyEvent(key);
+          await tester.pumpAndSettle();
+          expect(
+            FocusManager.instance.primaryFocus,
+            same(focus),
+            reason: key.keyLabel,
+          );
+        }
+      }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
     }
 
     testWidgets('Page Down still scrolls a page that can scroll', (
