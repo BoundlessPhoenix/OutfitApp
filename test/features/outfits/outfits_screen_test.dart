@@ -89,4 +89,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Save'), findsOneWidget);
   });
+
+  test('every sample occasion has at least one outfit', () {
+    for (final occasion in sampleOccasions) {
+      expect(occasion.outfits, isNotEmpty, reason: occasion.label);
+    }
+  });
+
+  testWidgets('action buttons stack at large text sizes', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpOutfits(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getTopLeft(find.text('Another idea')).dy,
+      lessThan(tester.getTopLeft(find.text('Save')).dy),
+    );
+  });
 }

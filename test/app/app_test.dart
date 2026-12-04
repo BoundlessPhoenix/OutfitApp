@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:outfit_app/app/app.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
+import 'package:outfit_app/features/outfits/sample_outfits.dart';
 import 'package:outfit_app/features/saved/saved_screen.dart';
 import 'package:outfit_app/features/settings/settings_screen.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
@@ -50,18 +51,41 @@ void main() {
     }
   });
 
-  testWidgets('every tab lays out with large text without overflow', (
+  for (final scale in [2.0, 3.0]) {
+    testWidgets('every tab lays out at ${scale}x text without overflow', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(tester);
+
+      for (final tab in [...appTabs.skip(1), appTabs.first]) {
+        await tester.tap(tabBarItem(tab.label));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: tab.label);
+      }
+    });
+  }
+
+  testWidgets('each tab keeps its state when switching away and back', (
     tester,
   ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpApp(tester);
+    final interview = sampleOccasions.firstWhere(
+      (o) => o.label == 'Job interview',
+    );
+    final pieceName = interview.outfits.first.pieces.first.name;
 
-    for (final tab in [...appTabs.skip(1), appTabs.first]) {
-      await tester.tap(tabBarItem(tab.label));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: tab.label);
-    }
+    await tester.tap(find.text(interview.label));
+    await tester.pumpAndSettle();
+    expect(find.text(pieceName), findsOneWidget);
+
+    await tester.tap(tabBarItem('Wardrobe'));
+    await tester.pumpAndSettle();
+    await tester.tap(tabBarItem('Outfits'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(pieceName), findsOneWidget);
   });
 
   for (final brightness in Brightness.values) {
