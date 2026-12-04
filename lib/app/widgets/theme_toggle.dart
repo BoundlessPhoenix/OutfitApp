@@ -63,6 +63,7 @@ class _ThemeToggleState extends State<ThemeToggle>
   @override
   Widget build(BuildContext context) {
     return Semantics(
+      container: true,
       toggled: widget.dark,
       label: widget.semanticLabel,
       onTap: () => _commit(!widget.dark),
