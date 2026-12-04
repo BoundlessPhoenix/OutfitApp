@@ -1,0 +1,162 @@
+import 'dart:ui' as ui;
+
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:outfit_app/app/app.dart';
+import 'package:outfit_app/app/app_brightness.dart';
+import 'package:outfit_app/app/shell/floating_tab_bar.dart';
+import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/theme_crossfade.dart';
+import 'package:outfit_app/app/widgets/theme_toggle.dart';
+import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
+import 'package:outfit_app/features/settings/settings_screen.dart';
+
+Future<void> pumpSettings(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(393, 852);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(const ProviderScope(child: OutfitApp()));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(FloatingTabBar),
+      matching: find.text('Settings'),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+final overlay = find.descendant(
+  of: find.byType(ThemeCrossfade),
+  matching: find.byType(RawImage),
+);
+
+Brightness brightness(WidgetTester tester) =>
+    CupertinoTheme.brightnessOf(tester.element(find.byType(SettingsScreen)));
+
+ui.Image snapshot(WidgetTester tester) =>
+    tester.widget<RawImage>(overlay).image!;
+
+double opacity(WidgetTester tester) => tester
+    .widget<FadeTransition>(
+      find.ancestor(of: overlay, matching: find.byType(FadeTransition)).first,
+    )
+    .opacity
+    .value;
+
+/// Tap, then the frame that snapshots the old look, then the first frame of the new one.
+Future<void> toggle(WidgetTester tester) async {
+  await tester.tap(find.byType(ThemeToggle));
+  await tester.pump();
+  await tester.pump();
+}
+
+void main() {
+  setUp(() => OutfitDeck.nudged = true);
+
+  testWidgets('the whole app crossfades to dark, with the pill left live', (
+    tester,
+  ) async {
+    await pumpSettings(tester);
+    expect(overlay, findsNothing);
+
+    await toggle(tester);
+    // New look underneath, fully covered by the old one: no flash.
+    expect(brightness(tester), Brightness.dark);
+    expect(overlay, findsOneWidget);
+    expect(opacity(tester), 1);
+    final image = snapshot(tester);
+
+    // The pill shows through a hole, so its own animation stays smooth.
+    final clip = tester.widget<ClipPath>(
+      find.ancestor(of: overlay, matching: find.byType(ClipPath)).first,
+    );
+    final area = clip.clipper!.getClip(tester.view.physicalSize);
+    final pill = tester.getRect(
+      find.descendant(
+        of: find.byType(ThemeToggle),
+        matching: find.byType(CustomPaint),
+      ),
+    );
+    expect(area.contains(pill.center), isFalse);
+    expect(area.contains(pill.centerLeft - const Offset(20, 0)), isTrue);
+
+    await tester.pump(AppMotion.themeToggle ~/ 2);
+    expect(opacity(tester), inExclusiveRange(0.05, 0.95));
+    expect(brightness(tester), Brightness.dark);
+
+    await tester.pumpAndSettle();
+    expect(overlay, findsNothing);
+    expect(brightness(tester), Brightness.dark);
+    expect(image.debugDisposed, isTrue);
+  });
+
+  testWidgets('a second toggle mid-fade fades back from what is on screen', (
+    tester,
+  ) async {
+    await pumpSettings(tester);
+    await toggle(tester);
+    await tester.pump(AppMotion.themeToggle ~/ 3);
+    final first = snapshot(tester);
+
+    await toggle(tester);
+    expect(brightness(tester), Brightness.light);
+    expect(overlay, findsOneWidget);
+    expect(snapshot(tester), isNot(same(first)));
+    expect(first.debugDisposed, isTrue);
+    expect(opacity(tester), 1);
+    final second = snapshot(tester);
+
+    await tester.pumpAndSettle();
+    expect(overlay, findsNothing);
+    expect(brightness(tester), Brightness.light);
+    expect(second.debugDisposed, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('flipping back before the next frame changes nothing', (
+    tester,
+  ) async {
+    await pumpSettings(tester);
+    final modes = ProviderScope.containerOf(
+      tester.element(find.byType(SettingsScreen)),
+    ).read(appBrightnessProvider.notifier);
+
+    modes.setDark(true);
+    modes.setDark(false);
+    await tester.pump();
+    await tester.pump();
+    expect(overlay, findsNothing);
+    expect(brightness(tester), Brightness.light);
+  });
+
+  testWidgets('Reduce Motion gets a shorter plain crossfade', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(reduceMotion: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pumpSettings(tester);
+
+    await toggle(tester);
+    expect(brightness(tester), Brightness.dark);
+    expect(opacity(tester), 1);
+    await tester.pump(AppMotion.themeFadeReduced ~/ 2);
+    expect(opacity(tester), inExclusiveRange(0.05, 0.95));
+    await tester.pump(
+      AppMotion.themeFadeReduced ~/ 2 + const Duration(milliseconds: 1),
+    );
+    await tester.pump();
+    expect(overlay, findsNothing);
+    expect(brightness(tester), Brightness.dark);
+  });
+
+  testWidgets('leaving mid-fade disposes the snapshot', (tester) async {
+    await pumpSettings(tester);
+    await toggle(tester);
+    final image = snapshot(tester);
+
+    await tester.pumpWidget(const SizedBox());
+    expect(image.debugDisposed, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+}
