@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:outfit_app/app/app_brightness.dart';
 import 'package:outfit_app/app/router.dart';
 import 'package:outfit_app/app/theme.dart';
 
@@ -11,7 +12,7 @@ class OutfitApp extends ConsumerWidget {
     return CupertinoApp.router(
       title: 'OutfitApp',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.data,
+      theme: AppTheme.of(ref.watch(appBrightnessProvider)),
       routerConfig: ref.watch(appRouterProvider),
     );
   }

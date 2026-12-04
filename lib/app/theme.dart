@@ -1,8 +1,9 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
-/// App-wide theme. Brightness is unset so it follows the system.
+/// App-wide theme; brightness comes from the in-app light/dark toggle.
 abstract final class AppTheme {
-  static const CupertinoThemeData data = CupertinoThemeData();
+  static CupertinoThemeData of(Brightness brightness) =>
+      CupertinoThemeData(brightness: brightness);
 }
 
 abstract final class AppSpacing {
@@ -76,4 +77,28 @@ abstract final class AppSizes {
   static const double emptyStateIcon = 56;
   static const double chipHeight = 36;
   static const double stackButtonsTextScale = 1.3;
+}
+
+// --- Shell: theme toggle, tab swiping, tab icons ---
+
+abstract final class AppMotion {
+  static const Duration tabSwitch = Duration(milliseconds: 320);
+  static const Duration themeToggle = Duration(milliseconds: 380);
+}
+
+/// The light/dark pill. Fixed scene colours: the pill looks the same in both modes.
+abstract final class AppThemeToggle {
+  static const double width = 68;
+  static const double height = 36;
+  static const double knobInset = 3;
+
+  static const Color sky = Color(0xFF63B8F2);
+  static const Color night = Color(0xFF1B2547);
+  static const Color nightBorder = Color(0x33FFFFFF);
+  static const Color sun = Color(0xFFFFC53D);
+  static const Color sunGlow = Color(0x59FFFFFF);
+  static const Color moon = Color(0xFFE9ECF5);
+  static const Color crater = Color(0x1F1B2547);
+  static const Color star = Color(0xFFFFFFFF);
+  static const Color cloud = Color(0xE6FFFFFF);
 }

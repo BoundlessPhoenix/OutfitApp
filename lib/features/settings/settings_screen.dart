@@ -1,13 +1,17 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:outfit_app/app/app_brightness.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/tab_page.dart';
+import 'package:outfit_app/app/widgets/theme_toggle.dart';
 
-/// Placeholder rows only; nothing is wired up yet.
-class SettingsScreen extends StatelessWidget {
+/// Dark mode works; the other rows are placeholders.
+class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dark = ref.watch(appBrightnessProvider) == Brightness.dark;
     return TabPage(
       title: 'Settings',
       slivers: [
@@ -18,11 +22,16 @@ class SettingsScreen extends StatelessWidget {
               CupertinoListSection.insetGrouped(
                 header: const Text('Look'),
                 children: [
-                  CupertinoListTile(
-                    title: const Text('Appearance'),
-                    additionalInfo: const _Value('Match phone'),
-                    trailing: const CupertinoListTileChevron(),
-                    onTap: () {},
+                  MergeSemantics(
+                    child: CupertinoListTile(
+                      title: const Text('Dark mode'),
+                      trailing: ThemeToggle(
+                        dark: dark,
+                        onChanged: ref
+                            .read(appBrightnessProvider.notifier)
+                            .setDark,
+                      ),
+                    ),
                   ),
                 ],
               ),
