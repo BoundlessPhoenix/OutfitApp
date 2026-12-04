@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:outfit_app/features/outfits/outfit_preview_models.dart';
 
-// Placeholder data only: edit freely to try out looks. No engine or database yet.
+// Placeholder data only: edit freely to try out looks; keep at least one outfit per occasion.
 
 abstract final class SampleColors {
   static const navy = Color(0xFF1F2A44);
@@ -253,6 +253,45 @@ const sampleOccasions = <SampleOccasion>[
           'A raincoat keeps you dry.',
           'Boots handle puddles.',
           'A bright coat lifts a grey day.',
+        ],
+      ),
+      SampleOutfit(
+        pieces: [
+          SamplePiece(
+            name: 'Navy raincoat',
+            slot: PieceSlot.outerwear,
+            shape: PieceShape.jacket,
+            color: SampleColors.navy,
+          ),
+          SamplePiece(
+            name: 'White tee',
+            slot: PieceSlot.top,
+            shape: PieceShape.tee,
+            color: SampleColors.white,
+          ),
+          SamplePiece(
+            name: 'Charcoal trousers',
+            slot: PieceSlot.bottom,
+            shape: PieceShape.trousers,
+            color: SampleColors.charcoal,
+          ),
+          SamplePiece(
+            name: 'Brown boots',
+            slot: PieceSlot.shoes,
+            shape: PieceShape.boots,
+            color: SampleColors.brown,
+          ),
+          SamplePiece(
+            name: 'Black tote',
+            slot: PieceSlot.accessory,
+            shape: PieceShape.bag,
+            color: SampleColors.black,
+          ),
+        ],
+        reasons: [
+          'Navy and charcoal hide rain spots.',
+          'Boots keep your feet dry.',
+          'A shoulder tote leaves a hand free for an umbrella.',
         ],
       ),
     ],
