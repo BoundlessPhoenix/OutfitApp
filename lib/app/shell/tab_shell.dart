@@ -22,6 +22,7 @@ class _TabShellState extends State<TabShell> {
   late final PageController _pages = PageController(
     initialPage: widget.navigationShell.currentIndex,
   );
+  late final _scrollAction = _PageContentScrollAction(_pages);
 
   // Follows the finger mid-swipe; otherwise equals the router's branch.
   late int _highlighted = widget.navigationShell.currentIndex;
@@ -85,7 +86,7 @@ class _TabShellState extends State<TabShell> {
           child: NotificationListener<ScrollNotification>(
             onNotification: _onScroll,
             child: Actions(
-              actions: {ScrollIntent: _PageContentScrollAction(_pages)},
+              actions: {ScrollIntent: _scrollAction},
               child: PageView(
                 controller: _pages,
                 // No bounce past the first or last tab.
