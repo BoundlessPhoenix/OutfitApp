@@ -98,6 +98,8 @@ class _TabShellState extends State<TabShell> {
             onNotification: _onScroll,
             child: PageView(
               controller: _pages,
+              // No bounce past the first or last tab.
+              physics: const ClampingScrollPhysics(),
               onPageChanged: (index) {
                 if (_userSwiping) setState(() => _highlighted = index);
               },
