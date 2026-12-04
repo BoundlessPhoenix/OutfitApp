@@ -1,31 +1,81 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
+import 'package:outfit_app/app/theme.dart';
 
-/// Bottom tab bar around the go_router branches; content scrolls behind the translucent bar.
-class TabShell extends StatelessWidget {
-  const TabShell({super.key, required this.navigationShell});
+/// Swipeable tab pages under a translucent bottom tab bar, kept in sync with go_router's branches.
+class TabShell extends StatefulWidget {
+  const TabShell({
+    super.key,
+    required this.navigationShell,
+    required this.children,
+  });
 
   final StatefulNavigationShell navigationShell;
+  final List<Widget> children;
+
+  @override
+  State<TabShell> createState() => _TabShellState();
+}
+
+class _TabShellState extends State<TabShell> {
+  late final PageController _pages = PageController(
+    initialPage: widget.navigationShell.currentIndex,
+  );
+
+  // Follows the finger mid-swipe; otherwise equals the router's branch.
+  late int _highlighted = widget.navigationShell.currentIndex;
+  bool _userSwiping = false;
+
+  int get _branch => widget.navigationShell.currentIndex;
+
+  @override
+  void didUpdateWidget(TabShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_userSwiping) return;
+    _highlighted = _branch;
+    if (_pages.hasClients && _pages.page != _branch.toDouble()) {
+      _pages.animateToPage(
+        _branch,
+        duration: AppMotion.tabSwitch,
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
 
   void _onTap(int index) {
     // Tapping the current tab returns to its root, as on iOS.
-    navigationShell.goBranch(
-      index,
-      initialLocation: index == navigationShell.currentIndex,
-    );
+    widget.navigationShell.goBranch(index, initialLocation: index == _branch);
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0) return false;
+    if (n is ScrollStartNotification && n.dragDetails != null) {
+      _userSwiping = true;
+    } else if (n is ScrollEndNotification && _userSwiping) {
+      _userSwiping = false;
+      final settled = _pages.page!.round();
+      if (settled != _branch) widget.navigationShell.goBranch(settled);
+    }
+    return false;
   }
 
   @override
   Widget build(BuildContext context) {
     final tabBar = CupertinoTabBar(
-      currentIndex: navigationShell.currentIndex,
+      currentIndex: _highlighted,
       onTap: _onTap,
       items: [
         for (final tab in appTabs)
           BottomNavigationBarItem(
-            icon: Icon(tab.icon),
-            activeIcon: Icon(tab.activeIcon),
+            icon: tab.icon,
+            activeIcon: tab.activeIcon,
             label: tab.label,
           ),
       ],
@@ -40,7 +90,16 @@ class TabShell extends StatelessWidget {
               bottom: tabBar.preferredSize.height + media.padding.bottom,
             ),
           ),
-          child: navigationShell,
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            child: PageView(
+              controller: _pages,
+              onPageChanged: (index) {
+                if (_userSwiping) setState(() => _highlighted = index);
+              },
+              children: widget.children,
+            ),
+          ),
         ),
         MediaQuery.withNoTextScaling(
           child: Align(alignment: Alignment.bottomCenter, child: tabBar),

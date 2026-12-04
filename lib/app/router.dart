@@ -7,12 +7,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: AppRoutes.outfits,
     routes: [
-      // One branch per tab, so each tab keeps its own navigation stack.
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => TabShell(navigationShell: shell),
+      // One branch per tab, each with its own stack; preloaded so swipes reveal real pages.
+      StatefulShellRoute(
+        builder: (context, state, shell) => shell,
+        navigatorContainerBuilder: (context, shell, children) =>
+            TabShell(navigationShell: shell, children: children),
         branches: [
           for (final tab in appTabs)
             StatefulShellBranch(
+              preload: true,
               routes: [
                 GoRoute(
                   path: tab.path,
