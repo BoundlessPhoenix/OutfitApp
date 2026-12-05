@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfit_app/app/app.dart';
@@ -113,6 +114,28 @@ void main() {
     expect(brightness(tester), Brightness.light);
     expect(second.debugDisposed, isTrue);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the status bar keeps the old look until the fade is halfway', (
+    tester,
+  ) async {
+    await pumpSettings(tester);
+    Brightness? icons() => SystemChrome.latestStyle?.statusBarIconBrightness;
+    expect(icons(), Brightness.dark);
+
+    await toggle(tester);
+    await tester.pump();
+    expect(icons(), Brightness.dark);
+    await tester.pump(AppMotion.themeToggle * 0.4);
+    expect(opacity(tester), greaterThan(0.5));
+    expect(icons(), Brightness.dark);
+
+    await tester.pump(AppMotion.themeToggle * 0.2);
+    await tester.pump();
+    expect(opacity(tester), lessThan(0.5));
+    expect(icons(), Brightness.light);
+    await tester.pumpAndSettle();
+    expect(icons(), Brightness.light);
   });
 
   testWidgets('flipping back before the next frame changes nothing', (

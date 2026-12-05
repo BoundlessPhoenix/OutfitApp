@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:outfit_app/app/theme.dart';
 
@@ -28,8 +29,10 @@ class _ThemeCrossfadeState extends State<ThemeCrossfade>
     ..addStatusListener(_onFadeStatus);
   late final Animation<double> _opacity = ReverseAnimation(
     CurvedAnimation(parent: _fade, curve: Curves.easeInOutCubic),
-  );
+  )..addListener(_onFadeTick);
   ui.Image? _snapshot;
+  // The old look's status bar, kept while the old snapshot still dominates.
+  SystemUiOverlayStyle? _oldStatusBar;
   List<RRect> _holeShapes = const [];
   bool _swapScheduled = false;
 
@@ -77,6 +80,8 @@ class _ThemeCrossfadeState extends State<ThemeCrossfade>
     final image = boundary.toImageSync(pixelRatio: media.devicePixelRatio);
     final previous = _snapshot;
     setState(() {
+      // Mid-fade, keep whichever status bar is on screen now.
+      _oldStatusBar ??= _statusBarFor(_shown);
       _shown = widget.brightness;
       _snapshot = image;
       _holeShapes = [for (final hole in _holes) ?hole.shapeIn(boundary)];
@@ -89,6 +94,25 @@ class _ThemeCrossfadeState extends State<ThemeCrossfade>
       ..forward(from: 0);
   }
 
+  // Same status bar fields cupertino_ui's nav bars set.
+  static SystemUiOverlayStyle _statusBarFor(Brightness brightness) {
+    final style = brightness == Brightness.dark
+        ? SystemUiOverlayStyle.light
+        : SystemUiOverlayStyle.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: style.statusBarColor,
+      statusBarBrightness: style.statusBarBrightness,
+      statusBarIconBrightness: style.statusBarIconBrightness,
+      systemStatusBarContrastEnforced: style.systemStatusBarContrastEnforced,
+    );
+  }
+
+  void _onFadeTick() {
+    if (_oldStatusBar != null && _opacity.value < 0.5) {
+      setState(() => _oldStatusBar = null);
+    }
+  }
+
   void _onFadeStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed) return;
     final done = _snapshot;
@@ -99,6 +123,7 @@ class _ThemeCrossfadeState extends State<ThemeCrossfade>
   @override
   Widget build(BuildContext context) {
     final snapshot = _snapshot;
+    final oldStatusBar = _oldStatusBar;
     return RepaintBoundary(
       key: _boundary,
       child: Stack(
@@ -118,6 +143,11 @@ class _ThemeCrossfadeState extends State<ThemeCrossfade>
                   ),
                 ),
               ),
+            ),
+          if (oldStatusBar != null)
+            AnnotatedRegion<SystemUiOverlayStyle>(
+              value: oldStatusBar,
+              child: const SizedBox.expand(),
             ),
         ],
       ),
