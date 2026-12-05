@@ -133,7 +133,8 @@ class _ThemeCrossfadeState extends State<ThemeCrossfade>
         children: [
           widget.builder(context, _shown),
           if (snapshot != null)
-            IgnorePointer(
+            // Input waits for the fade, so nothing moves under the frozen snapshot.
+            AbsorbPointer(
               child: ExcludeSemantics(
                 child: FadeTransition(
                   opacity: _opacity,

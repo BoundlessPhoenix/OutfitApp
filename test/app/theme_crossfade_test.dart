@@ -46,6 +46,10 @@ double opacity(WidgetTester tester) => tester
     .opacity
     .value;
 
+AppBrightness modes(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(SettingsScreen)))
+        .read(appBrightnessProvider.notifier);
+
 /// Tap, then the frame that snapshots the old look, then the first frame of the new one.
 Future<void> toggle(WidgetTester tester) async {
   await tester.tap(find.byType(ThemeToggle));
@@ -93,27 +97,45 @@ void main() {
     expect(image.debugDisposed, isTrue);
   });
 
-  testWidgets('a second toggle mid-fade fades back from what is on screen', (
-    tester,
-  ) async {
+  testWidgets(
+    'a second toggle mid-fade restarts the fade with a fresh snapshot',
+    (tester) async {
+      await pumpSettings(tester);
+      await toggle(tester);
+      await tester.pump(AppMotion.themeToggle ~/ 3);
+      final first = snapshot(tester);
+
+      // Taps wait for the fade, but VoiceOver or code can still flip it back.
+      modes(tester).setDark(false);
+      await tester.pump();
+      await tester.pump();
+      expect(brightness(tester), Brightness.light);
+      expect(overlay, findsOneWidget);
+      expect(snapshot(tester), isNot(same(first)));
+      expect(first.debugDisposed, isTrue);
+      expect(opacity(tester), 1);
+      final second = snapshot(tester);
+
+      await tester.pumpAndSettle();
+      expect(overlay, findsNothing);
+      expect(brightness(tester), Brightness.light);
+      expect(second.debugDisposed, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('taps wait until the fade ends', (tester) async {
     await pumpSettings(tester);
     await toggle(tester);
-    await tester.pump(AppMotion.themeToggle ~/ 3);
-    final first = snapshot(tester);
 
-    await toggle(tester);
-    expect(brightness(tester), Brightness.light);
-    expect(overlay, findsOneWidget);
-    expect(snapshot(tester), isNot(same(first)));
-    expect(first.debugDisposed, isTrue);
-    expect(opacity(tester), 1);
-    final second = snapshot(tester);
-
+    await tester.pump(AppMotion.themeToggle ~/ 2);
+    await tester.tap(find.byType(ThemeToggle), warnIfMissed: false);
     await tester.pumpAndSettle();
-    expect(overlay, findsNothing);
+    expect(brightness(tester), Brightness.dark);
+
+    await tester.tap(find.byType(ThemeToggle));
+    await tester.pumpAndSettle();
     expect(brightness(tester), Brightness.light);
-    expect(second.debugDisposed, isTrue);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the status bar keeps the old look until the fade is halfway', (
