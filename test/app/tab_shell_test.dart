@@ -180,75 +180,80 @@ void main() {
       ('Wardrobe', WardrobeScreen, [find.text('Add a Piece')]),
       ('Settings', SettingsScreen, [find.byType(ThemeToggle)]),
     ]) {
-      testWidgets('arrow keys, with any modifiers, do nothing on $start', (
-        tester,
-      ) async {
-        await pumpApp(tester);
-        for (final tab in appTabs) {
-          await tapTab(tester, tab.label);
-        }
-        await tapTab(tester, start);
-        final index = appTabs.indexWhere((t) => t.label == start);
-        final scrollables = find.descendant(
-          of: find.byType(screen),
-          matching: find.byType(Scrollable),
-        );
-        List<double> scrolls() => [
-          for (final s in tester.stateList<ScrollableState>(scrollables))
-            s.position.pixels,
-        ];
-        List<Rect> places() => [
-          for (final f in landmarks) tester.getRect(f.first),
-        ];
-        final focus = FocusManager.instance.primaryFocus;
-        final scrolled = scrolls();
-        final placed = places();
-
-        const modifiers = [
-          <LogicalKeyboardKey>[],
-          [LogicalKeyboardKey.controlLeft],
-          [LogicalKeyboardKey.altLeft],
-          [LogicalKeyboardKey.shiftLeft],
-          [LogicalKeyboardKey.metaLeft],
-          [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.shiftLeft],
-          [LogicalKeyboardKey.altLeft, LogicalKeyboardKey.shiftLeft],
-        ];
-        for (final held in modifiers) {
-          for (final key in [
-            LogicalKeyboardKey.arrowDown,
-            LogicalKeyboardKey.arrowRight,
-            LogicalKeyboardKey.arrowUp,
-            LogicalKeyboardKey.arrowLeft,
-          ]) {
-            for (final m in held) {
-              await tester.sendKeyDownEvent(m);
-            }
-            await tester.sendKeyEvent(key);
-            for (final m in held.reversed) {
-              await tester.sendKeyUpEvent(m);
-            }
-            final reason = [
-              for (final m in held) m.keyLabel,
-              key.keyLabel,
-            ].join('+');
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 50));
-            expect(pagePixels(tester), index * pageWidth, reason: reason);
-            await tester.pumpAndSettle();
-            expect(
-              FocusManager.instance.primaryFocus,
-              same(focus),
-              reason: reason,
-            );
-            expect(pagePixels(tester), index * pageWidth, reason: reason);
-            expect(highlighted(tester), index, reason: reason);
-            expect(scrolls(), scrolled, reason: reason);
-            expect(places(), placed, reason: reason);
+      testWidgets(
+        'arrow keys, with any modifiers, do nothing on $start',
+        (tester) async {
+          await pumpApp(tester);
+          for (final tab in appTabs) {
+            await tapTab(tester, tab.label);
           }
-        }
-        // Nothing took keyboard focus, so no focus highlight shows.
-        expect(focusInside(screen), isFalse);
-      }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+          await tapTab(tester, start);
+          final index = appTabs.indexWhere((t) => t.label == start);
+          final scrollables = find.descendant(
+            of: find.byType(screen),
+            matching: find.byType(Scrollable),
+          );
+          List<double> scrolls() => [
+            for (final s in tester.stateList<ScrollableState>(scrollables))
+              s.position.pixels,
+          ];
+          List<Rect> places() => [
+            for (final f in landmarks) tester.getRect(f.first),
+          ];
+          final focus = FocusManager.instance.primaryFocus;
+          final scrolled = scrolls();
+          final placed = places();
+
+          const modifiers = [
+            <LogicalKeyboardKey>[],
+            [LogicalKeyboardKey.controlLeft],
+            [LogicalKeyboardKey.altLeft],
+            [LogicalKeyboardKey.shiftLeft],
+            [LogicalKeyboardKey.metaLeft],
+            [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.shiftLeft],
+            [LogicalKeyboardKey.altLeft, LogicalKeyboardKey.shiftLeft],
+          ];
+          for (final held in modifiers) {
+            for (final key in [
+              LogicalKeyboardKey.arrowDown,
+              LogicalKeyboardKey.arrowRight,
+              LogicalKeyboardKey.arrowUp,
+              LogicalKeyboardKey.arrowLeft,
+            ]) {
+              for (final m in held) {
+                await tester.sendKeyDownEvent(m);
+              }
+              await tester.sendKeyEvent(key);
+              for (final m in held.reversed) {
+                await tester.sendKeyUpEvent(m);
+              }
+              final reason = [
+                for (final m in held) m.keyLabel,
+                key.keyLabel,
+              ].join('+');
+              await tester.pump();
+              await tester.pump(const Duration(milliseconds: 50));
+              expect(pagePixels(tester), index * pageWidth, reason: reason);
+              await tester.pumpAndSettle();
+              expect(
+                FocusManager.instance.primaryFocus,
+                same(focus),
+                reason: reason,
+              );
+              expect(pagePixels(tester), index * pageWidth, reason: reason);
+              expect(highlighted(tester), index, reason: reason);
+              expect(scrolls(), scrolled, reason: reason);
+              expect(places(), placed, reason: reason);
+            }
+          }
+          // Nothing took keyboard focus, so no focus highlight shows.
+          expect(focusInside(screen), isFalse);
+        },
+        variant: const TargetPlatformVariant({
+          TargetPlatform.windows,
+          TargetPlatform.iOS,
+        }),
+      );
     }
 
     for (final (start, screen) in [
@@ -280,7 +285,10 @@ void main() {
             );
           }
         },
-        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+        variant: const TargetPlatformVariant({
+          TargetPlatform.windows,
+          TargetPlatform.iOS,
+        }),
       );
     }
 
