@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -36,6 +37,9 @@ class _ThemeCrossfadeState extends State<ThemeCrossfade>
   List<RRect> _holeShapes = const [];
   bool _swapScheduled = false;
 
+  // Caps snapshot memory on 3x screens; it's only on screen briefly, fading.
+  static const double _maxSnapshotRatio = 2;
+
   @override
   void didUpdateWidget(ThemeCrossfade oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -62,7 +66,9 @@ class _ThemeCrossfadeState extends State<ThemeCrossfade>
     _swapScheduled = false;
     if (!mounted || widget.brightness == _shown) return;
     final boundary = _boundary.currentContext?.findRenderObject();
-    if (boundary is! RenderRepaintBoundary || !boundary.hasSize) {
+    if (boundary is! RenderRepaintBoundary ||
+        !boundary.hasSize ||
+        boundary.size.isEmpty) {
       setState(() => _shown = widget.brightness);
       return;
     }
@@ -77,7 +83,9 @@ class _ThemeCrossfadeState extends State<ThemeCrossfade>
     }
 
     final media = MediaQueryData.fromView(View.of(context));
-    final image = boundary.toImageSync(pixelRatio: media.devicePixelRatio);
+    final image = boundary.toImageSync(
+      pixelRatio: math.min(media.devicePixelRatio, _maxSnapshotRatio),
+    );
     final previous = _snapshot;
     setState(() {
       // Mid-fade, keep whichever status bar is on screen now.
