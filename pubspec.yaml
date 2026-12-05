@@ -11,6 +11,7 @@ workspace:
   - packages/outfit_engine
 
 dependencies:
+  cupertino_icons: ^2.0.0
   cupertino_ui: ^1.1.7
   flutter:
     sdk: flutter
