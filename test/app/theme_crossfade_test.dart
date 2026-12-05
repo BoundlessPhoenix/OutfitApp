@@ -160,21 +160,32 @@ void main() {
     expect(icons(), Brightness.light);
   });
 
-  testWidgets('flipping back before the next frame changes nothing', (
-    tester,
-  ) async {
-    await pumpSettings(tester);
-    final modes = ProviderScope.containerOf(
-      tester.element(find.byType(SettingsScreen)),
-    ).read(appBrightnessProvider.notifier);
+  testWidgets(
+    'a toggle undone while waiting for a clean frame changes nothing',
+    (tester) async {
+      await pumpSettings(tester);
+      final content = tester.renderObject(
+        find
+            .descendant(
+              of: find.byType(ThemeCrossfade),
+              matching: find.byType(Stack),
+            )
+            .first,
+      );
 
-    modes.setDark(true);
-    modes.setDark(false);
-    await tester.pump();
-    await tester.pump();
-    expect(overlay, findsNothing);
-    expect(brightness(tester), Brightness.light);
-  });
+      // Dirty the app before the snapshot runs, so it waits a frame.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => content.markNeedsPaint(),
+      );
+      modes(tester).setDark(true);
+      await tester.pump();
+      modes(tester).setDark(false);
+      await tester.pump();
+      await tester.pump();
+      expect(overlay, findsNothing);
+      expect(brightness(tester), Brightness.light);
+    },
+  );
 
   testWidgets('Reduce Motion gets a shorter plain crossfade', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
