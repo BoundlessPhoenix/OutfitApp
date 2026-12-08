@@ -231,12 +231,18 @@ class FakePhotoSource implements PhotoSource {
 
 /// A tiny in-memory PNG that remembers which stored path it stands for.
 class FakePieceImage extends MemoryImage {
-  FakePieceImage(this.path) : super(_png);
+  FakePieceImage(this.path) : super(tallPaths.contains(path) ? _tall : _png);
 
   final String path;
 
+  /// Paths that decode to a tall, narrow picture, like a long dress.
+  static final tallPaths = <String>{};
+
   static final Uint8List _png = img.encodePng(
     img.Image(width: 2, height: 2, numChannels: 4),
+  );
+  static final Uint8List _tall = img.encodePng(
+    img.Image(width: 40, height: 400, numChannels: 4),
   );
 
   @override

@@ -92,11 +92,10 @@ class AddPieceScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          // The fixed height is only the intrinsic size: a tall photo can't push the tiles down.
                           Expanded(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                minHeight: AppWardrobe.previewMinHeight,
-                              ),
+                            child: SizedBox(
+                              height: AppWardrobe.previewMinHeight,
                               child: _Preview(state: state),
                             ),
                           ),
@@ -204,7 +203,10 @@ class _Preview extends ConsumerWidget {
       AddPiecePhase.processing => Semantics(
         label: 'Cutting out the piece',
         liveRegion: true,
-        child: const CupertinoActivityIndicator(radius: AppSpacing.lg),
+        child: CupertinoActivityIndicator(
+          radius: AppSpacing.lg,
+          color: AppColors.secondaryText.resolveFrom(context),
+        ),
       ),
       _ when path == null => ExcludeSemantics(
         child: Icon(

@@ -158,6 +158,36 @@ void main() {
     expect(await app.items(), isEmpty);
   });
 
+  testWidgets('a tall cutout leaves the category tiles and Save in view', (
+    tester,
+  ) async {
+    const path = 'staging/staged-1/display.png';
+    FakePieceImage.tallPaths.add(path);
+    addTearDown(FakePieceImage.tallPaths.clear);
+    await openNewPiece(tester);
+    await tester.runAsync(
+      () => precacheImage(
+        FakePieceImage(path),
+        tester.element(find.byType(AddPieceScreen)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final scroll = tester.state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(AddPieceScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(scroll.position.maxScrollExtent, 0);
+    expect(
+      tester.getRect(find.text('Accessory')).bottom,
+      lessThan(tester.getRect(find.widgetWithText(AppButton, 'Save')).top),
+    );
+  });
+
   for (final status in [
     CutoutStatus.lowContrast,
     CutoutStatus.noItem,
