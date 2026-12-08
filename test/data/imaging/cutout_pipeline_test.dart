@@ -53,6 +53,33 @@ int _fnv1a(Uint8List bytes) {
 
 bool _isJpeg(Uint8List bytes) => bytes[0] == 0xff && bytes[1] == 0xd8;
 
+/// Markers of the JPEG's segments up to its first scan.
+List<int> _jpegMarkers(Uint8List jpeg) {
+  final markers = <int>[];
+  var p = 2;
+  while (p + 4 <= jpeg.length && jpeg[p] == 0xff) {
+    final marker = jpeg[p + 1];
+    markers.add(marker);
+    if (marker == 0xda) break;
+    p += 2 + (jpeg[p + 2] << 8 | jpeg[p + 3]);
+  }
+  return markers;
+}
+
+/// [jpeg] with an extra segment right after its start marker.
+Uint8List _withSegment(Uint8List jpeg, int marker, List<int> payload) {
+  final length = payload.length + 2;
+  return Uint8List.fromList([
+    ...jpeg.sublist(0, 2),
+    0xff,
+    marker,
+    length >> 8,
+    length & 0xff,
+    ...payload,
+    ...jpeg.sublist(2),
+  ]);
+}
+
 void main() {
   final cache = <SceneSpec Function(), (Scene, CutoutResult)>{};
   (Scene, CutoutResult) cut(SceneSpec Function() spec) =>
@@ -321,11 +348,45 @@ void main() {
       expect((thumbnail.width, thumbnail.height), (400, 351));
     });
 
-    test('an upright JPEG within the cap is kept as the original', () {
-      final jpeg = renderScene(whiteOnDark()).jpeg();
+    test('the original drops Exif, GPS, XMP and IPTC but keeps the ICC', () {
+      final icc = Uint8List.fromList([for (var i = 0; i < 200; i++) i]);
+      final photo = renderScene(whiteOnDark()).toImage()
+        ..iccProfile = img.IccProfile(
+          'ICC_PROFILE',
+          img.IccProfileCompression.none,
+          icc,
+        );
+      photo.exif.gpsIfd['GPSLatitudeRef'] = img.IfdValueAscii('N');
+      photo.exif.gpsIfd['GPSLatitude'] = img.IfdValueRational.list([
+        img.Rational(51, 1),
+        img.Rational(30, 1),
+        img.Rational(0, 1),
+      ]);
+      var jpeg = img.encodeJpg(photo);
+      jpeg = _withSegment(jpeg, 0xe1, [
+        ...utf8.encode('http://ns.adobe.com/xap/1.0/'),
+        0,
+        ...utf8.encode('<x:xmpmeta/>'),
+      ]);
+      jpeg = _withSegment(jpeg, 0xed, [...utf8.encode('Photoshop 3.0'), 0]);
+      expect(img.decodeJpgExif(jpeg)!.gpsIfd.isEmpty, isFalse);
+      expect(_jpegMarkers(jpeg), containsAll(<int>[0xe1, 0xed]));
+
       final result = runCutout(jpeg);
       expect(result.status, CutoutStatus.ok);
-      expect(result.original, same(jpeg));
+      final markers = _jpegMarkers(result.original!);
+      expect(markers, isNot(contains(0xe1)));
+      expect(markers, isNot(contains(0xed)));
+      expect(img.decodeJpgExif(result.original!)?.gpsIfd.isEmpty ?? true, true);
+      expect(img.decodeJpg(result.original!)!.iccProfile!.data, icc);
+    });
+
+    test('a failed run also gives a clean original', () {
+      final photo = renderScene(emptyFloor()).toImage();
+      photo.exif.gpsIfd['GPSLatitudeRef'] = img.IfdValueAscii('N');
+      final result = runCutout(img.encodeJpg(photo));
+      expect(result.status, CutoutStatus.noItem);
+      expect(_jpegMarkers(result.original!), isNot(contains(0xe1)));
     });
 
     test('a PNG photo gets a JPEG original', () {
@@ -355,7 +416,7 @@ void main() {
         ])
           name: _fnv1a(
             cutCoarse(
-              decodeSource(renderScene(spec()).png(), _params)!.image,
+              decodeSource(renderScene(spec()).png(), _params)!,
               _params,
             ).mask,
           ),
@@ -383,19 +444,18 @@ void main() {
             format: format,
           ),
         );
-        final source = decodeSource(png, _params)!.image;
+        final source = decodeSource(png, _params)!;
         expect(source.numChannels, expected);
         expect(source.format, img.Format.uint8);
         expect(source.hasPalette, isFalse);
       }
     });
 
-    test('a big JPEG is capped and not kept as the original', () {
+    test('a big JPEG is capped to the source long edge', () {
       const small = CutoutParams(sourceLongEdge: 512);
       final jpeg = renderScene(whiteOnDark(width: 1200, height: 900)).jpeg();
       final source = decodeSource(jpeg, small)!;
-      expect((source.image.width, source.image.height), (512, 384));
-      expect(source.inputIsUprightJpeg, isFalse);
+      expect((source.width, source.height), (512, 384));
     });
   });
 

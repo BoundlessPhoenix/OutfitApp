@@ -68,19 +68,10 @@ final class CutoutResult {
   /// A smaller RGBA PNG of [display]; only when [status] is ok.
   final Uint8List? thumbnail;
 
-  /// The upright photo as a JPEG, for the preview; null when unreadable.
+  /// The upright photo re-encoded as a JPEG without metadata (no Exif,
+  /// GPS, XMP or IPTC); null when unreadable.
   final Uint8List? original;
   final CutoutMetrics metrics;
-}
-
-/// The decoded photo: upright, 8-bit RGB or RGBA, long edge capped.
-final class SourceImage {
-  const SourceImage(this.image, {required this.inputIsUprightJpeg});
-
-  final img.Image image;
-
-  /// The input bytes already are a JPEG of [image], so they can be kept.
-  final bool inputIsUprightJpeg;
 }
 
 /// The background model and coarse mask at working resolution.
@@ -121,13 +112,11 @@ CutoutResult runCutout(
   Uint8List bytes, {
   CutoutParams params = const CutoutParams(),
 }) {
-  final source = decodeSource(bytes, params);
-  if (source == null) {
+  final image = decodeSource(bytes, params);
+  if (image == null) {
     return const CutoutResult(status: CutoutStatus.unreadable);
   }
-  final image = source.image;
-  Uint8List original() =>
-      source.inputIsUprightJpeg ? bytes : encodeOriginal(image, params);
+  Uint8List original() => encodeOriginal(image, params);
   CutoutResult failed(CutoutStatus status, CutoutMetrics metrics) =>
       CutoutResult(status: status, original: original(), metrics: metrics);
 
@@ -183,8 +172,9 @@ CutoutResult runCutout(
   );
 }
 
-/// Decodes, uprights and caps the photo; null when it can't be read.
-SourceImage? decodeSource(Uint8List bytes, CutoutParams params) {
+/// Decodes, uprights and caps the photo as 8-bit RGB(A); null when it can't
+/// be read.
+img.Image? decodeSource(Uint8List bytes, CutoutParams params) {
   try {
     final isJpeg = img.JpegDecoder().isValidFile(bytes);
     var decoded = isJpeg
@@ -203,22 +193,13 @@ SourceImage? decodeSource(Uint8List bytes, CutoutParams params) {
     final height = turned ? decoded.width : decoded.height;
     final (w, h) = fitLongEdge(width, height, params.sourceLongEdge);
     final resized = w != width || h != height;
-    final img.Image upright;
-    if (resized) {
-      upright = img.copyResize(
-        decoded,
-        width: w,
-        height: h,
-        interpolation: img.Interpolation.average,
-      );
-    } else if (orientation != 1) {
-      upright = img.bakeOrientation(decoded);
-    } else {
-      upright = decoded;
-    }
-    return SourceImage(
-      upright,
-      inputIsUprightJpeg: isJpeg && !resized && orientation == 1,
+    final turnedUp = orientation == 1 ? decoded : img.bakeOrientation(decoded);
+    if (!resized) return turnedUp;
+    return img.copyResize(
+      turnedUp,
+      width: w,
+      height: h,
+      interpolation: img.Interpolation.average,
     );
   } on Object {
     return null;

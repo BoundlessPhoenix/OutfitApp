@@ -32,13 +32,13 @@ void main(List<String> args) {
 
       final source = decodeSource(jpeg, params)!;
       stages['decode']!.add(lap());
-      final coarse = cutCoarse(source.image, params);
+      final coarse = cutCoarse(source, params);
       stages['mask']!.add(lap());
-      final cut = refineCutout(source.image, coarse, params);
+      final cut = refineCutout(source, coarse, params);
       stages['refine']!.add(lap());
       encodeCutout(cut.image, params);
       stages['png']!.add(lap());
-      if (!source.inputIsUprightJpeg) encodeOriginal(source.image, params);
+      encodeOriginal(source, params);
       stages['original']!.add(lap());
 
       final result = runCutout(jpeg);
