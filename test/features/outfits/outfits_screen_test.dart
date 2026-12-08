@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/data/database/app_database.dart';
+import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/data/settings_repository.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/outfits/occasions.dart';
+import 'package:outfit_app/features/outfits/outfit_deck_controller.dart';
 import 'package:outfit_app/features/outfits/outfit_view.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
 import 'package:outfit_app/features/outfits/widgets/occasion_selector.dart';
@@ -43,6 +48,7 @@ Future<AppDatabase> pumpOutfitsNoSettle(
   WidgetTester tester, {
   AppDatabase? db,
   bool reduceMotion = false,
+  List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
@@ -50,7 +56,7 @@ Future<AppDatabase> pumpOutfitsNoSettle(
   final database = db ?? await fixtureDatabase(tester);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: testOverrides(database),
+      overrides: [...testOverrides(database), ...overrides],
       child: CupertinoApp(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(reduceMotion: reduceMotion),
@@ -73,17 +79,58 @@ Future<AppDatabase> pumpOutfits(
   WidgetTester tester, {
   AppDatabase? db,
   bool reduceMotion = false,
+  List<Override> overrides = const [],
 }) async {
   final database = await pumpOutfitsNoSettle(
     tester,
     db: db,
     reduceMotion: reduceMotion,
+    overrides: overrides,
   );
   await tester.pumpAndSettle();
   return database;
 }
 
 final card = find.byType(OutfitCard);
+
+/// Real settings whose seed reads and position writes a test can hold or fail.
+class ControlledSettings extends SettingsRepository {
+  ControlledSettings(super.db);
+
+  Completer<void>? holdSeed;
+  Completer<void>? holdWrite;
+  Exception? failWrite;
+
+  @override
+  Future<int> getOrCreateOutfitSeed() async {
+    await holdSeed?.future;
+    return super.getOrCreateOutfitSeed();
+  }
+
+  @override
+  Future<void> setOutfitIndex(int index) async {
+    await holdWrite?.future;
+    if (failWrite case final error?) throw error;
+    return super.setOutfitIndex(index);
+  }
+
+  Override get asOverride => settingsRepositoryProvider.overrideWithValue(this);
+}
+
+OutfitDeckState deckState(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(card))
+        .read(outfitDeckProvider)
+        .requireValue;
+
+Future<void> skip(WidgetTester tester) async {
+  await tester.fling(card, const Offset(-200, 0), 1500);
+  await tester.pumpAndSettle();
+}
+
+final skirt = testItem('skirt-plaid', ClothingCategory.bottom, minute: 12);
+
+/// The fixture wardrobe's sequence once [skirt] is added.
+final grown = fixtureGenerator(wardrobe: [...fixtureWardrobe, skirt]);
 
 OutfitView shownOutfit(WidgetTester tester) =>
     tester.widget<OutfitCard>(card).outfit;
@@ -449,6 +496,90 @@ void main() {
       final key = await provider.obtainKey(ImageConfiguration.empty);
       expect(imageCache.statusForKey(key).tracked, isTrue, reason: item.id);
     }
+  });
+
+  testWidgets('a new piece keeps the position even before it is saved', (
+    tester,
+  ) async {
+    final db = await fixtureDatabase(tester);
+    final settings = ControlledSettings(db);
+    await pumpOutfits(tester, db: db, overrides: [settings.asOverride]);
+    await skip(tester);
+    settings.holdWrite = Completer();
+    await skip(tester);
+    expect(deckState(tester).index, 2);
+    expect(await SettingsRepository(db).outfitIndex(), 1);
+    expect(grown.ideaAt(2)!.ids, isNot(fixtureIdea(2)));
+
+    await FakeWardrobeRepository(db).seed([skirt]);
+    await tester.pumpAndSettle();
+    expect(deckState(tester).index, 2);
+    expect(shownIds(tester), grown.ideaAt(2)!.ids);
+
+    settings.holdWrite!.complete();
+    await tester.pumpAndSettle();
+    expect(await SettingsRepository(db).outfitIndex(), 2);
+    await skip(tester);
+    expect(shownIds(tester), grown.ideaAt(3)!.ids);
+    expect(await SettingsRepository(db).outfitIndex(), 3);
+  });
+
+  testWidgets('deleting a piece on the card moves to a valid idea', (
+    tester,
+  ) async {
+    final db = await pumpOutfits(tester);
+    await skip(tester);
+    final gone = shownIds(tester).first;
+    final left = fixtureGenerator(
+      wardrobe: [
+        for (final item in fixtureWardrobe)
+          if (item.id != gone) item,
+      ],
+    );
+
+    await FakeWardrobeRepository(db).deleteItem(gone);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(deckState(tester).index, 1);
+    expect(shownIds(tester), left.ideaAt(1)!.ids);
+    expect(shownIds(tester), isNot(contains(gone)));
+
+    await skip(tester);
+    expect(shownIds(tester), left.ideaAt(2)!.ids);
+  });
+
+  testWidgets('a wardrobe change during the first load shows the newer one', (
+    tester,
+  ) async {
+    final db = await fixtureDatabase(tester);
+    final settings = ControlledSettings(db)..holdSeed = Completer();
+    await pumpOutfitsNoSettle(tester, db: db, overrides: [settings.asOverride]);
+    expect(card, findsNothing);
+
+    await FakeWardrobeRepository(db).seed([skirt]);
+    await tester.pump();
+    settings.holdSeed!.complete();
+    await tester.pumpAndSettle();
+    expect(shownIds(tester), grown.ideaAt(0)!.ids);
+
+    await skip(tester);
+    expect(shownIds(tester), grown.ideaAt(1)!.ids);
+  });
+
+  testWidgets('a failed position save keeps swiping without an error', (
+    tester,
+  ) async {
+    final db = await fixtureDatabase(tester);
+    final settings = ControlledSettings(db)..failWrite = Exception('disk full');
+    await pumpOutfits(tester, db: db, overrides: [settings.asOverride]);
+
+    for (var i = 1; i <= 2; i++) {
+      await skip(tester);
+      expect(shownIds(tester), fixtureIdea(i));
+      expect(deckState(tester).index, i);
+    }
+    expect(tester.takeException(), isNull);
+    expect(await SettingsRepository(db).outfitIndex(), 0);
   });
 
   testWidgets('VoiceOver actions save or skip without swiping', (tester) async {
