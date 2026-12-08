@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/piece_art.dart';
 import 'package:outfit_app/features/outfits/outfit_preview_models.dart';
-import 'package:outfit_app/features/outfits/widgets/piece_art.dart';
 
 /// The outfit as a head-to-toe stack, always [size], with the art scaled to fit.
 class OutfitCard extends StatelessWidget {

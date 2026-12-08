@@ -1,4 +1,7 @@
 import 'package:flutter/widgets.dart';
+import 'package:outfit_app/app/widgets/piece_art.dart';
+
+export 'package:outfit_app/app/widgets/piece_art.dart' show PieceShape;
 
 /// Where a piece sits on the body; declaration order is top-to-bottom display order.
 enum PieceSlot {
@@ -10,20 +13,6 @@ enum PieceSlot {
 
   const PieceSlot(this.label);
   final String label;
-}
-
-/// Placeholder silhouette drawn for a piece until real photos exist.
-enum PieceShape {
-  jacket,
-  tee,
-  shirt,
-  sweater,
-  trousers,
-  skirt,
-  sneakers,
-  boots,
-  dressShoes,
-  bag,
 }
 
 @immutable

@@ -2,7 +2,20 @@ import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/theme.dart';
-import 'package:outfit_app/features/outfits/outfit_preview_models.dart';
+
+/// Clothing silhouette drawn for a piece that has no photo.
+enum PieceShape {
+  jacket,
+  tee,
+  shirt,
+  sweater,
+  trousers,
+  skirt,
+  sneakers,
+  boots,
+  dressShoes,
+  bag,
+}
 
 /// Placeholder clothing silhouette on a soft tile; stands in for a photo.
 class PieceArt extends StatelessWidget {
