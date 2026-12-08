@@ -32,7 +32,9 @@ class TestApp {
   final FakeCutoutRunner runner;
   final FakePhotoSource photos;
 
-  Future<List<ClothingItem>> items() => repository.watchItems().first;
+  /// One-shot read; a stream's first value waits on a timer fake async never fires.
+  Future<List<ClothingItem>> items() async =>
+      (await db.select(db.clothingItems).get())..sort(compareClothingItems);
 }
 
 /// Pumps the whole app on an in-memory database, with no files, camera or isolates.
@@ -48,12 +50,7 @@ Future<TestApp> pumpTestApp(
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
   }
-  final db = AppDatabase(
-    DatabaseConnection(
-      NativeDatabase.memory(),
-      closeStreamsSynchronously: true,
-    ),
-  );
+  final db = openTestDatabase();
   final repository = FakeWardrobeRepository(db);
   await repository.seed(items);
   final app = TestApp(
@@ -83,6 +80,11 @@ Future<TestApp> pumpTestApp(
   });
   return app;
 }
+
+/// An empty in-memory database whose streams close with it.
+AppDatabase openTestDatabase() => AppDatabase(
+  DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true),
+);
 
 /// A saved piece with fake paths; [minute] orders pieces by creation time.
 ClothingItem testItem(String id, ClothingCategory category, {int minute = 0}) {

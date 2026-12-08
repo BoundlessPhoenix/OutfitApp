@@ -1,0 +1,133 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:outfit_app/data/database/app_database.dart';
+import 'package:outfit_app/data/imaging/cutout_status.dart';
+import 'package:outfit_app/data/providers.dart';
+import 'package:outfit_app/features/wardrobe/add_piece/add_piece_controller.dart';
+import 'package:outfit_app/features/wardrobe/add_piece/add_piece_screen.dart';
+import 'package:outfit_app/platform/photo_source.dart';
+import 'package:outfit_engine/outfit_engine.dart';
+
+import '../../helpers/test_app.dart';
+
+void main() {
+  const photo = PickedPhoto('photos/shirt.jpg');
+  late AppDatabase db;
+  late FakeWardrobeRepository repository;
+  late FakeCutoutRunner runner;
+  late ProviderContainer container;
+  late ProviderSubscription<AddPieceState> sub;
+
+  AddPieceState state() => container.read(addPieceProvider(photo));
+  AddPieceController controller() =>
+      container.read(addPieceProvider(photo).notifier);
+
+  setUp(() {
+    db = openTestDatabase();
+    repository = FakeWardrobeRepository(db);
+    runner = FakeCutoutRunner(autoStatus: null);
+    container = ProviderContainer(
+      overrides: [
+        wardrobeRepositoryProvider.overrideWithValue(repository),
+        cutoutRunnerProvider.overrideWithValue(runner),
+      ],
+    );
+    sub = container.listen(addPieceProvider(photo), (_, _) {});
+  });
+
+  tearDown(() async {
+    container.dispose();
+    await db.close();
+  });
+
+  test('processes the photo, then is ready with the cutout', () async {
+    expect(state().phase, AddPiecePhase.processing);
+    expect(runner.sources, [photo.path]);
+
+    runner.finish(CutoutStatus.ok);
+    await pumpEventQueue();
+    expect(state().phase, AddPiecePhase.ready);
+    expect(state().staged?.previewPath, 'staging/staged-1/display.png');
+    expect(state().canSave, isFalse, reason: 'no category yet');
+
+    controller().selectCategory(ClothingCategory.top);
+    expect(state().canSave, isTrue);
+  });
+
+  test('a failed cutout and a crash are failed and unreadable', () async {
+    runner.finish(CutoutStatus.lowContrast);
+    await pumpEventQueue();
+    expect(state().phase, AddPiecePhase.failed);
+    controller().selectCategory(ClothingCategory.top);
+    expect(state().canSave, isFalse);
+
+    controller().retake(const PickedPhoto('photos/again.jpg'));
+    runner.crash();
+    await pumpEventQueue();
+    expect(state().phase, AddPiecePhase.unreadable);
+    expect(state().category, ClothingCategory.top, reason: 'kept on retake');
+  });
+
+  test(
+    'retake discards the old files and ignores a late earlier run',
+    () async {
+      controller().retake(const PickedPhoto('photos/again.jpg'));
+      expect(runner.pending, 2);
+
+      runner.finish(CutoutStatus.ok);
+      await pumpEventQueue();
+      expect(state().phase, AddPiecePhase.processing, reason: 'stale run');
+      expect(runner.discarded.map((s) => s.id), ['staged-1']);
+
+      runner.finish(CutoutStatus.ok);
+      await pumpEventQueue();
+      expect(state().staged?.id, 'staged-2');
+
+      controller().retake(const PickedPhoto('photos/third.jpg'));
+      expect(runner.discarded.map((s) => s.id), ['staged-1', 'staged-2']);
+    },
+  );
+
+  test('save adds the piece and keeps its files', () async {
+    runner.finish(CutoutStatus.ok);
+    await pumpEventQueue();
+    controller().selectCategory(ClothingCategory.dress);
+
+    expect(await controller().save(), isTrue);
+    expect(state().phase, AddPiecePhase.saved);
+    final items = await repository.watchItems().first;
+    expect(items.single.id, 'staged-1');
+    expect(items.single.category, ClothingCategory.dress);
+
+    sub.close();
+    container.dispose();
+    expect(runner.discarded, isEmpty);
+  });
+
+  test('leaving without saving discards the staged files', () async {
+    runner.finish(CutoutStatus.ok);
+    await pumpEventQueue();
+    sub.close();
+    await pumpEventQueue();
+    expect(runner.discarded.map((s) => s.id), ['staged-1']);
+  });
+
+  test('a run that finishes after leaving is discarded too', () async {
+    sub.close();
+    await pumpEventQueue();
+    runner.finish(CutoutStatus.ok);
+    await pumpEventQueue();
+    expect(runner.discarded.map((s) => s.id), ['staged-1']);
+  });
+
+  test('every failure has its own tip, and no tip once it works', () {
+    expect(cutoutTip(CutoutStatus.ok), isNull);
+    final tips = {
+      for (final s in CutoutStatus.values)
+        if (s != CutoutStatus.ok) s: cutoutTip(s),
+    };
+    expect(tips.values, everyElement(isNotNull));
+    expect(tips.values.toSet(), hasLength(tips.length));
+    expect(tips[CutoutStatus.noItem], contains('Move closer'));
+  });
+}

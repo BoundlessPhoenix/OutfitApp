@@ -1,0 +1,278 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:outfit_app/app/shell/floating_tab_bar.dart';
+import 'package:outfit_app/app/widgets/app_button.dart';
+import 'package:outfit_app/data/imaging/cutout_status.dart';
+import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
+import 'package:outfit_app/features/wardrobe/add_piece/add_piece_screen.dart';
+import 'package:outfit_app/features/wardrobe/add_piece/photo_source_sheet.dart';
+import 'package:outfit_app/platform/photo_source.dart';
+import 'package:outfit_engine/outfit_engine.dart';
+
+import '../../helpers/test_app.dart';
+
+const _phone = Size(393, 852);
+const _shirt = PickedPhoto('photos/shirt.jpg');
+
+Future<void> openWardrobe(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(FloatingTabBar),
+      matching: find.text('Wardrobe'),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> tapAddAPiece(WidgetTester tester) async {
+  final button = find.text('Add a Piece').first;
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+}
+
+AppButton saveButton(WidgetTester tester) =>
+    tester.widget<AppButton>(find.widgetWithText(AppButton, 'Save'));
+
+/// Wardrobe, Add a Piece, then Choose Photo with [photo] queued.
+Future<TestApp> openNewPiece(
+  WidgetTester tester, {
+  FakeCutoutRunner? runner,
+  bool canTakePhoto = true,
+}) async {
+  final photos = FakePhotoSource(canTakePhoto: canTakePhoto)
+    ..chosen.add(_shirt);
+  final app = await pumpTestApp(
+    tester,
+    size: _phone,
+    photos: photos,
+    runner: runner,
+  );
+  await openWardrobe(tester);
+  await tapAddAPiece(tester);
+  await tester.ensureVisible(find.text('Choose Photo'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Choose Photo'));
+  // A held run spins forever, so settle by time instead.
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  if (app.runner.pending == 0) await tester.pumpAndSettle();
+  return app;
+}
+
+void main() {
+  setUp(() => OutfitDeck.nudged = true);
+
+  testWidgets('the empty wardrobe opens the source sheet with the tip', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, size: _phone);
+    await openWardrobe(tester);
+    expect(find.text('Your wardrobe is empty'), findsOneWidget);
+
+    await tapAddAPiece(tester);
+    expect(find.text(backgroundTip), findsOneWidget);
+    expect(find.text('Take Photo'), findsOneWidget);
+    expect(find.text('Choose Photo'), findsOneWidget);
+  });
+
+  testWidgets('without a camera the sheet offers only Choose Photo', (
+    tester,
+  ) async {
+    await pumpTestApp(
+      tester,
+      size: _phone,
+      photos: FakePhotoSource(canTakePhoto: false),
+    );
+    await openWardrobe(tester);
+    await tapAddAPiece(tester);
+    expect(find.text('Take Photo'), findsNothing);
+    expect(find.text('Choose Photo'), findsOneWidget);
+  });
+
+  testWidgets('cancelling the picker stays on the wardrobe', (tester) async {
+    final app = await pumpTestApp(tester, size: _phone);
+    await openWardrobe(tester);
+    await tapAddAPiece(tester);
+    await tester.tap(find.text('Take Photo'));
+    await tester.pumpAndSettle();
+
+    expect(app.photos.takeCalls, 1);
+    expect(find.byType(AddPieceScreen), findsNothing);
+    expect(app.runner.sources, isEmpty);
+  });
+
+  testWidgets(
+    'a pick shows a spinner, then the cutout; Save needs a category',
+    (tester) async {
+      final runner = FakeCutoutRunner(autoStatus: null);
+      final app = await openNewPiece(tester, runner: runner);
+
+      expect(find.byType(AddPieceScreen), findsOneWidget);
+      expect(find.text('New Piece'), findsOneWidget);
+      expect(find.byType(FloatingTabBar), findsNothing, reason: 'covered');
+      expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
+      expect(app.runner.sources, [_shirt.path]);
+      expect(saveButton(tester).onPressed, isNull);
+
+      runner.finish(CutoutStatus.ok);
+      await tester.pumpAndSettle();
+      expect(find.byType(CupertinoActivityIndicator), findsNothing);
+      expect(findPieceImage('staging/staged-1/display.png'), findsOneWidget);
+      expect(find.bySemanticsLabel('Cutout of the piece'), findsOneWidget);
+      expect(saveButton(tester).onPressed, isNull);
+
+      await tester.tap(find.text('Bottoms'));
+      await tester.pump();
+      expect(saveButton(tester).onPressed, isNotNull);
+    },
+  );
+
+  testWidgets('Save adds the piece and returns to the grid', (tester) async {
+    final app = await openNewPiece(tester);
+    await tester.tap(find.text('Shoes'));
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AddPieceScreen), findsNothing);
+    expect(app.repository.added.single.id, 'staged-1');
+    expect((await app.items()).single.category, ClothingCategory.shoes);
+    expect(findPieceImage('wardrobe/staged-1/thumb.png'), findsOneWidget);
+    expect(find.byType(FloatingTabBar), findsOneWidget);
+    expect(app.runner.discarded, isEmpty);
+  });
+
+  testWidgets('Cancel discards the staged files and saves nothing', (
+    tester,
+  ) async {
+    final app = await openNewPiece(tester);
+    await tester.tap(find.text('Top'));
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AddPieceScreen), findsNothing);
+    expect(app.runner.discarded.map((s) => s.id), ['staged-1']);
+    expect(await app.items(), isEmpty);
+  });
+
+  for (final status in [
+    CutoutStatus.lowContrast,
+    CutoutStatus.noItem,
+    CutoutStatus.fillsFrame,
+    CutoutStatus.clutteredBackground,
+    CutoutStatus.cutOff,
+  ]) {
+    testWidgets(
+      'a ${status.name} cutout shows the photo, its tip and retakes',
+      (tester) async {
+        final app = await openNewPiece(
+          tester,
+          runner: FakeCutoutRunner(autoStatus: status),
+        );
+        expect(findPieceImage('staging/staged-1/original.jpg'), findsOneWidget);
+        expect(find.text(cutoutTip(status)!), findsOneWidget);
+        expect(find.text('Retake'), findsOneWidget);
+        expect(find.text('Choose Another'), findsOneWidget);
+        expect(find.text('Use Photo As Is'), findsNothing);
+
+        await tester.tap(find.text('Top'));
+        await tester.pump();
+        expect(saveButton(tester).onPressed, isNull);
+
+        app.runner.autoStatus = CutoutStatus.ok;
+        app.photos.taken.add(const PickedPhoto('photos/retake.jpg'));
+        await tester.tap(find.text('Retake'));
+        await tester.pumpAndSettle();
+        expect(app.runner.sources.last, 'photos/retake.jpg');
+        expect(app.runner.discarded.map((s) => s.id), ['staged-1']);
+        expect(findPieceImage('staging/staged-2/display.png'), findsOneWidget);
+        expect(saveButton(tester).onPressed, isNotNull, reason: 'Top kept');
+      },
+    );
+  }
+
+  testWidgets('an unreadable photo has its own message and no image', (
+    tester,
+  ) async {
+    final app = await openNewPiece(
+      tester,
+      runner: FakeCutoutRunner(autoStatus: CutoutStatus.unreadable),
+    );
+    expect(find.text(cutoutTip(CutoutStatus.unreadable)!), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+
+    app.photos.chosen.add(const PickedPhoto('photos/other.png'));
+    app.runner.autoStatus = CutoutStatus.ok;
+    await tester.tap(find.text('Choose Another'));
+    await tester.pumpAndSettle();
+    expect(app.photos.chooseCalls, 2);
+    expect(findPieceImage('staging/staged-2/display.png'), findsOneWidget);
+  });
+
+  testWidgets('without a camera only Choose Another is offered', (
+    tester,
+  ) async {
+    await openNewPiece(
+      tester,
+      canTakePhoto: false,
+      runner: FakeCutoutRunner(autoStatus: CutoutStatus.lowContrast),
+    );
+    expect(find.text('Retake'), findsNothing);
+    expect(find.text('Choose Another'), findsOneWidget);
+  });
+
+  testWidgets('a denied camera explains how to turn it on', (tester) async {
+    await pumpTestApp(
+      tester,
+      size: _phone,
+      photos: FakePhotoSource(cameraDenied: true),
+    );
+    await openWardrobe(tester);
+    await tapAddAPiece(tester);
+    await tester.tap(find.text('Take Photo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Camera Is Off'), findsOneWidget);
+    expect(find.text('Turn it on in Settings to take photos.'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Camera Is Off'), findsNothing);
+    expect(find.byType(AddPieceScreen), findsNothing);
+  });
+
+  for (final scale in [2.0, 3.0]) {
+    testWidgets('New Piece lays out at ${scale}x text without overflow', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openNewPiece(
+        tester,
+        runner: FakeCutoutRunner(autoStatus: CutoutStatus.noItem),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.text('Accessory'),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(AddPieceScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('tap targets on New Piece are at least 44 pt', (tester) async {
+    await openNewPiece(
+      tester,
+      runner: FakeCutoutRunner(autoStatus: CutoutStatus.lowContrast),
+    );
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+  });
+}
