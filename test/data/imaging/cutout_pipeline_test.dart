@@ -1,0 +1,355 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:outfit_app/data/imaging/cutout_pipeline.dart';
+
+import 'scenes.dart';
+
+const _params = CutoutParams();
+
+/// Mask IoU of the cutout's alpha (>= 128) against the scene's truth.
+double _iou(Scene scene, CutoutResult result) {
+  final display = img.decodePng(result.display!)!;
+  final crop = result.metrics.crop!;
+  expect((display.width, display.height), (crop.width, crop.height));
+  var both = 0;
+  var either = 0;
+  for (var y = 0; y < scene.height; y++) {
+    for (var x = 0; x < scene.width; x++) {
+      final truth = scene.truth[y * scene.width + x] == 1;
+      final cx = x - crop.left;
+      final cy = y - crop.top;
+      final cut =
+          cx >= 0 &&
+          cy >= 0 &&
+          cx < crop.width &&
+          cy < crop.height &&
+          display.getPixel(cx, cy).a >= 128;
+      if (truth && cut) both++;
+      if (truth || cut) either++;
+    }
+  }
+  return both / either;
+}
+
+int _alphaAt(CutoutResult result, int x, int y) {
+  final crop = result.metrics.crop!;
+  return img
+      .decodePng(result.display!)!
+      .getPixel(x - crop.left, y - crop.top)
+      .a
+      .toInt();
+}
+
+int _fnv1a(Uint8List bytes) {
+  var hash = 0x811c9dc5;
+  for (final b in bytes) {
+    hash = ((hash ^ b) * 0x01000193) & 0xffffffff;
+  }
+  return hash;
+}
+
+bool _isJpeg(Uint8List bytes) => bytes[0] == 0xff && bytes[1] == 0xd8;
+
+void main() {
+  final cache = <SceneSpec Function(), (Scene, CutoutResult)>{};
+  (Scene, CutoutResult) cut(SceneSpec Function() spec) =>
+      cache.putIfAbsent(spec, () {
+        final scene = renderScene(spec());
+        return (scene, runCutout(scene.png()));
+      });
+
+  group('clean scenes', () {
+    for (final (name, spec) in [
+      ('white garment on a dark floor', whiteOnDark),
+      ('navy garment on a light sheet', navyOnLight),
+      ('red garment on a green floor', redOnGreen),
+      ('garment against a wall and floor', wallAndFloor),
+    ]) {
+      test('$name has IoU >= 0.95', () {
+        final (scene, result) = cut(spec);
+        expect(result.status, CutoutStatus.ok);
+        expect(_iou(scene, result), greaterThanOrEqualTo(0.95));
+      });
+    }
+  });
+
+  test('gradient, noise and a soft shadow keep IoU >= 0.92', () {
+    final (scene, result) = cut(harshLight);
+    expect(result.status, CutoutStatus.ok);
+    expect(_iou(scene, result), greaterThanOrEqualTo(0.92));
+  });
+
+  group('shapes', () {
+    test('a pair of shoes keeps both shoes', () {
+      final (scene, result) = cut(shoePair);
+      expect(result.status, CutoutStatus.ok);
+      expect(_alphaAt(result, 360, 380), 255);
+      expect(_alphaAt(result, 600, 370), 255);
+      expect(_alphaAt(result, 480, 380), 0);
+      expect(_iou(scene, result), greaterThanOrEqualTo(0.95));
+    });
+
+    test('floor inside a handle loop becomes transparent', () {
+      final (scene, result) = cut(bagWithHandle);
+      expect(result.status, CutoutStatus.ok);
+      expect(_alphaAt(result, 480, 280), 0);
+      expect(_alphaAt(result, 480, 200), 255);
+      expect(_iou(scene, result), greaterThanOrEqualTo(0.95));
+    });
+
+    test('a small dark print on a white dress stays opaque', () {
+      final (scene, result) = cut(printedDress);
+      expect(result.status, CutoutStatus.ok);
+      expect(_alphaAt(result, 480, 420), 255);
+      expect(_iou(scene, result), greaterThanOrEqualTo(0.95));
+    });
+
+    test('a piece touching the bottom edge is still ok', () {
+      final (scene, result) = cut(touchingBottom);
+      expect(result.status, CutoutStatus.ok);
+      expect(result.metrics.borderForegroundBp, greaterThan(0));
+      expect(_iou(scene, result), greaterThanOrEqualTo(0.95));
+    });
+  });
+
+  group('failures', () {
+    for (final (name, spec, status) in [
+      ('grey on near-grey', greyOnGrey, CutoutStatus.lowContrast),
+      ('an empty floor', emptyFloor, CutoutStatus.noItem),
+      ('a piece filling the frame', fillsFrame, CutoutStatus.fillsFrame),
+      ('random blocks', clutteredFloor, CutoutStatus.clutteredBackground),
+    ]) {
+      test('$name gives ${status.name} with only a preview', () {
+        final (scene, result) = cut(spec);
+        expect(result.status, status);
+        expect(result.display, isNull);
+        expect(result.thumbnail, isNull);
+        final preview = img.decodeJpg(result.original!)!;
+        expect((preview.width, preview.height), (scene.width, scene.height));
+      });
+    }
+
+    final lcg = Lcg(99);
+    for (final (name, bytes) in [
+      (
+        'junk',
+        Uint8List.fromList([for (var i = 0; i < 4096; i++) lcg.below(256)]),
+      ),
+      ('text', Uint8List.fromList(utf8.encode('not a photo at all'))),
+      ('nothing', Uint8List(0)),
+      (
+        'a HEIC header',
+        Uint8List.fromList([
+          0,
+          0,
+          0,
+          24,
+          ...utf8.encode('ftypheic'),
+          ...List.filled(64, 0),
+        ]),
+      ),
+      (
+        'a cut-off PNG',
+        () {
+          final png = renderScene(whiteOnDark()).png();
+          return Uint8List.sublistView(png, 0, png.length ~/ 3);
+        }(),
+      ),
+    ]) {
+      test('$name is unreadable', () {
+        final result = runCutout(bytes);
+        expect(result.status, CutoutStatus.unreadable);
+        expect(result.original, isNull);
+      });
+    }
+
+    test('a 150 px photo is tooSmall', () {
+      final scene = renderScene(whiteOnDark(width: 150, height: 112));
+      final result = runCutout(scene.png());
+      expect(result.status, CutoutStatus.tooSmall);
+      expect(_isJpeg(result.original!), isTrue);
+    });
+  });
+
+  test('a JPEG with EXIF orientation 6 comes out upright', () {
+    final scene = renderScene(navyOnLight());
+    final stored = img.copyRotate(scene.toImage(), angle: -90);
+    stored.exif.imageIfd.orientation = 6;
+    final jpeg = img.encodeJpg(stored, quality: 95);
+    expect(img.decodeJpgExif(jpeg)!.imageIfd.orientation, 6);
+    expect((stored.width, stored.height), (720, 960));
+
+    final result = runCutout(jpeg);
+    expect(result.status, CutoutStatus.ok);
+    expect(
+      (result.metrics.sourceWidth, result.metrics.sourceHeight),
+      (960, 720),
+    );
+    expect(_iou(scene, result), greaterThanOrEqualTo(0.95));
+    final original = img.decodeJpg(result.original!)!;
+    expect((original.width, original.height), (960, 720));
+  });
+
+  test('a PNG that is already cut out keeps its own alpha', () {
+    final scene = renderScene(precutPiece());
+    final result = runCutout(scene.png());
+    expect(result.status, CutoutStatus.ok);
+    expect(result.metrics.precut, isTrue);
+    final crop = result.metrics.crop!;
+    final display = img.decodePng(result.display!)!;
+    for (var y = 0; y < crop.height; y++) {
+      for (var x = 0; x < crop.width; x++) {
+        final p = ((crop.top + y) * scene.width + crop.left + x) * 4;
+        final pixel = display.getPixel(x, y);
+        expect(pixel.a.toInt(), scene.pixels[p + 3]);
+        if (pixel.a == 0) expect([pixel.r, pixel.g, pixel.b], [0, 0, 0]);
+      }
+    }
+  });
+
+  group('output', () {
+    test('a large photo gives capped display, thumbnail and original', () {
+      final scene = renderScene(
+        whiteOnDark(width: 2400, height: 1800, share: 80),
+      );
+      final result = runCutout(scene.png());
+      expect(result.status, CutoutStatus.ok);
+      final display = img.decodePng(result.display!)!;
+      expect(display.numChannels, 4);
+      expect((display.width, display.height), (1200, 1048));
+      final thumbnail = img.decodePng(result.thumbnail!)!;
+      expect(thumbnail.numChannels, 4);
+      expect((thumbnail.width, thumbnail.height), (400, 349));
+      expect(_isJpeg(result.original!), isTrue);
+      final original = img.decodeJpg(result.original!)!;
+      expect((original.width, original.height), (2048, 1536));
+    });
+
+    test('the display is cropped to the piece plus margin', () {
+      final (scene, result) = cut(whiteOnDark);
+      var left = scene.width;
+      var top = scene.height;
+      var right = 0;
+      var bottom = 0;
+      for (var y = 0; y < scene.height; y++) {
+        for (var x = 0; x < scene.width; x++) {
+          if (scene.truth[y * scene.width + x] == 0) continue;
+          if (x < left) left = x;
+          if (x >= right) right = x + 1;
+          if (y < top) top = y;
+          if (y >= bottom) bottom = y + 1;
+        }
+      }
+      const margin = 960 * 300 ~/ 10000;
+      final crop = result.metrics.crop!;
+      expect(crop.left, inInclusiveRange(left - margin - 4, left - margin));
+      expect(crop.top, inInclusiveRange(top - margin - 4, top - margin));
+      expect(
+        crop.left + crop.width,
+        inInclusiveRange(right + margin, right + margin + 4),
+      );
+      expect(
+        crop.top + crop.height,
+        inInclusiveRange(bottom + margin, bottom + margin + 4),
+      );
+
+      final display = img.decodePng(result.display!)!;
+      final w = display.width - 1;
+      final h = display.height - 1;
+      for (final (x, y) in [(0, 0), (w, 0), (0, h), (w, h)]) {
+        expect(display.getPixel(x, y).a, 0);
+      }
+      final thumbnail = img.decodePng(result.thumbnail!)!;
+      expect((thumbnail.width, thumbnail.height), (400, 351));
+    });
+
+    test('an upright JPEG within the cap is kept as the original', () {
+      final jpeg = renderScene(whiteOnDark()).jpeg();
+      final result = runCutout(jpeg);
+      expect(result.status, CutoutStatus.ok);
+      expect(result.original, same(jpeg));
+    });
+
+    test('a PNG photo gets a JPEG original', () {
+      final (_, result) = cut(navyOnLight);
+      expect(_isJpeg(result.original!), isTrue);
+    });
+  });
+
+  group('determinism', () {
+    test('two runs give identical bytes', () {
+      for (final spec in [whiteOnDark, harshLight, precutPiece]) {
+        final input = renderScene(spec()).png();
+        final a = runCutout(input);
+        final b = runCutout(input);
+        expect(a.display, b.display);
+        expect(a.thumbnail, b.thumbnail);
+        expect(a.original, b.original);
+      }
+    });
+
+    test('core mask hashes are pinned', () {
+      final hashes = {
+        for (final (name, spec) in [
+          ('whiteOnDark', whiteOnDark),
+          ('harshLight', harshLight),
+          ('bagWithHandle', bagWithHandle),
+        ])
+          name: _fnv1a(
+            cutCoarse(
+              decodeSource(renderScene(spec()).png(), _params)!.image,
+              _params,
+            ).mask,
+          ),
+      };
+      expect(hashes, {
+        'whiteOnDark': 2861780706,
+        'harshLight': 1782883020,
+        'bagWithHandle': 3005762453,
+      });
+    });
+  });
+
+  group('decodeSource', () {
+    test('converts grey, grey-alpha and 16-bit PNGs to 8-bit RGB(A)', () {
+      for (final (channels, format, expected) in [
+        (1, img.Format.uint8, 3),
+        (2, img.Format.uint8, 4),
+        (3, img.Format.uint16, 3),
+      ]) {
+        final png = img.encodePng(
+          img.Image(
+            width: 300,
+            height: 200,
+            numChannels: channels,
+            format: format,
+          ),
+        );
+        final source = decodeSource(png, _params)!.image;
+        expect(source.numChannels, expected);
+        expect(source.format, img.Format.uint8);
+        expect(source.hasPalette, isFalse);
+      }
+    });
+
+    test('a big JPEG is capped and not kept as the original', () {
+      const small = CutoutParams(sourceLongEdge: 512);
+      final jpeg = renderScene(whiteOnDark(width: 1200, height: 900)).jpeg();
+      final source = decodeSource(jpeg, small)!;
+      expect((source.image.width, source.image.height), (512, 384));
+      expect(source.inputIsUprightJpeg, isFalse);
+    });
+  });
+
+  test('boxBlur3 averages a 3x3 window with replicated edges', () {
+    final rgb = Uint8List(27)..fillRange(0, 3, 90);
+    final blurred = boxBlur3(rgb, 3, 3);
+    expect(
+      [for (var i = 0; i < 27; i += 3) blurred[i]],
+      [40, 20, 0, 20, 10, 0, 0, 0, 0],
+    );
+  });
+}
