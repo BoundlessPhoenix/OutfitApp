@@ -104,6 +104,13 @@ abstract final class AppColors {
         darkColor: Color(0xFF181715),
       );
 
+  /// Soft outline around a cutout: shadow in light mode, a faint glow in dark.
+  static const CupertinoDynamicColor cutoutHalo =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0x4D1F1E1B),
+        darkColor: Color(0x40F1EEE8),
+      );
+
   /// Labels on disabled buttons.
   static const CupertinoDynamicColor disabledText =
       CupertinoDynamicColor.withBrightness(
@@ -206,6 +213,7 @@ abstract final class AppColors {
     accentTint,
     destructive,
     onDestructive,
+    cutoutHalo,
     disabledText,
     separator,
     chipBackground,
@@ -280,6 +288,7 @@ abstract final class AppWardrobe {
   /// Share of the screen height the detail photo may take.
   static const double detailImageFraction = 0.5;
   static const Duration previewSwap = Duration(milliseconds: 220);
+  static const double cutoutHaloBlur = 3;
 }
 
 /// Icon sizes before text scaling.

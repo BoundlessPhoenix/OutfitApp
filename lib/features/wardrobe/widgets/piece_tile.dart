@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/cutout_image.dart';
 import 'package:outfit_app/app/widgets/piece_art.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
@@ -18,10 +19,8 @@ class PieceTile extends ConsumerWidget {
     return _GridButton(
       label: item.category.label,
       onPressed: onPressed,
-      child: Image(
+      child: CutoutImage(
         image: ref.watch(pieceImageProvider)(item.thumbnailPath),
-        fit: BoxFit.contain,
-        gaplessPlayback: true,
         errorBuilder: (context, error, stack) => PieceArt(
           shape: item.category.shape,
           color: AppColors.secondaryText.resolveFrom(context),

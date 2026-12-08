@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/app_button.dart';
+import 'package:outfit_app/app/widgets/cutout_image.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_controller.dart';
@@ -217,16 +218,17 @@ class _Preview extends ConsumerWidget {
         label: shown == AddPiecePhase.ready
             ? 'Cutout of the piece'
             : 'Your photo',
-        child: Image(
-          image: ref.watch(pieceImageProvider)(path),
-          fit: BoxFit.contain,
-          gaplessPlayback: true,
-          errorBuilder: (context, error, stack) => Icon(
-            CupertinoIcons.photo,
-            size: AppSizes.emptyStateIcon,
-            color: AppColors.secondaryText.resolveFrom(context),
-          ),
-        ),
+        child: shown == AddPiecePhase.ready
+            ? CutoutImage(
+                image: ref.watch(pieceImageProvider)(path),
+                errorBuilder: _brokenImage,
+              )
+            : Image(
+                image: ref.watch(pieceImageProvider)(path),
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                errorBuilder: _brokenImage,
+              ),
       ),
     };
     return Container(
@@ -247,6 +249,13 @@ class _Preview extends ConsumerWidget {
     );
   }
 }
+
+Widget _brokenImage(BuildContext context, Object error, StackTrace? stack) =>
+    Icon(
+      CupertinoIcons.photo,
+      size: AppSizes.emptyStateIcon,
+      color: AppColors.secondaryText.resolveFrom(context),
+    );
 
 /// Retake (where there's a camera) and Choose Another; side by side unless text is large.
 class _RedoButtons extends StatelessWidget {

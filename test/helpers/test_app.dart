@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:outfit_app/app/app.dart';
+import 'package:outfit_app/app/widgets/cutout_image.dart';
 import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
 import 'package:outfit_app/data/providers.dart';
@@ -246,10 +247,15 @@ class FakePieceImage extends MemoryImage {
   int get hashCode => path.hashCode;
 }
 
-/// Images on screen that show the stored [path].
-Finder findPieceImage(String path) => find.byWidgetPredicate(
-  (w) =>
-      w is Image &&
-      w.image is FakePieceImage &&
-      (w.image as FakePieceImage).path == path,
-);
+/// Pictures on screen of the stored [path]; a cutout and its halo count once.
+Finder findPieceImage(String path) => find.byElementPredicate((element) {
+  bool shows(ImageProvider<Object> image) =>
+      image is FakePieceImage && image.path == path;
+  return switch (element.widget) {
+    CutoutImage(:final image) => shows(image),
+    Image(:final image) =>
+      shows(image) &&
+          element.findAncestorWidgetOfExactType<CutoutImage>() == null,
+    _ => false,
+  };
+});

@@ -8,6 +8,7 @@ import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/app_button.dart';
 import 'package:outfit_app/app/widgets/app_list_section.dart';
 import 'package:outfit_app/app/widgets/app_sheet.dart';
+import 'package:outfit_app/app/widgets/cutout_image.dart';
 import 'package:outfit_app/app/widgets/piece_art.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
@@ -112,10 +113,8 @@ class _Details extends ConsumerWidget {
             child: Semantics(
               image: true,
               label: item.category.label,
-              child: Image(
+              child: CutoutImage(
                 image: ref.watch(pieceImageProvider)(item.imagePath),
-                fit: BoxFit.contain,
-                gaplessPlayback: true,
                 errorBuilder: (context, error, stack) => PieceArt(
                   shape: item.category.shape,
                   color: secondary,
