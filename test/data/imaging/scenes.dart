@@ -594,6 +594,16 @@ SceneSpec _logoTee(Rgb floor, Rgb garment, Rgb ink, Shape logo, int seed) =>
       ],
     );
 
+/// A sock-sized piece, about 1% of the frame.
+SceneSpec smallPiece() => const SceneSpec(
+  width: 960,
+  height: 720,
+  floor: SolidFloor(darkFloor),
+  noise: 6,
+  seed: 22,
+  pieces: [Piece(Ellipse(480, 360, 60, 40), white)],
+);
+
 SceneSpec touchingBottom() => SceneSpec(
   width: 960,
   height: 720,
@@ -619,6 +629,15 @@ SceneSpec emptyFloor() => const SceneSpec(
   noise: 8,
   gradient: 6,
   seed: 10,
+);
+
+SceneSpec noisyEmptySheet() => const SceneSpec(
+  width: 960,
+  height: 720,
+  floor: SolidFloor(lightSheet),
+  noise: 16,
+  gradient: 10,
+  seed: 23,
 );
 
 SceneSpec fillsFrame() => const SceneSpec(

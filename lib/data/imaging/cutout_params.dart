@@ -24,7 +24,7 @@ final class CutoutParams {
     this.closeRadius = 2,
     this.keepComponentBp = 1500,
     this.minComponentBp = 20,
-    this.minCoverageBp = 200,
+    this.minCoverageBp = 50,
     this.maxCoverageBp = 8500,
     this.maxBorderForegroundBp = 4000,
     this.cropMarginBp = 300,

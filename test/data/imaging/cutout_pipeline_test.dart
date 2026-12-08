@@ -107,6 +107,12 @@ void main() {
       expect(_iou(scene, result), greaterThanOrEqualTo(0.95));
     });
 
+    test('a sock-sized piece is still found', () {
+      final (scene, result) = cut(smallPiece);
+      expect(result.status, CutoutStatus.ok);
+      expect(_iou(scene, result), greaterThanOrEqualTo(0.95));
+    });
+
     test('a piece touching the bottom edge is still ok', () {
       final (scene, result) = cut(touchingBottom);
       expect(result.status, CutoutStatus.ok);
@@ -167,6 +173,7 @@ void main() {
     for (final (name, spec, status) in [
       ('grey on near-grey', greyOnGrey, CutoutStatus.lowContrast),
       ('an empty floor', emptyFloor, CutoutStatus.noItem),
+      ('a noisy empty sheet', noisyEmptySheet, CutoutStatus.noItem),
       ('a piece filling the frame', fillsFrame, CutoutStatus.fillsFrame),
       ('random blocks', clutteredFloor, CutoutStatus.clutteredBackground),
     ]) {
