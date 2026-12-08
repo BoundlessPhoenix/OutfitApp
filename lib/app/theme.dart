@@ -92,6 +92,18 @@ abstract final class AppColors {
         darkColor: Color(0x296FC2BC),
       );
 
+  /// Delete and other actions that can't be undone.
+  static const CupertinoDynamicColor destructive =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0xFFB3261E),
+        darkColor: Color(0xFFFF8A80),
+      );
+  static const CupertinoDynamicColor onDestructive =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0xFFFBFAF8),
+        darkColor: Color(0xFF181715),
+      );
+
   static const CupertinoDynamicColor separator =
       CupertinoDynamicColor.withBrightness(
         color: Color(0x2E1F1E1B),
@@ -185,6 +197,8 @@ abstract final class AppColors {
     accent,
     onAccent,
     accentTint,
+    destructive,
+    onDestructive,
     separator,
     chipBackground,
     artTile,
@@ -289,12 +303,13 @@ abstract final class AppSwipeWash {
   static const double maxTextScale = 1.4;
 }
 
-// ---- Occasion sheet ----
+// ---- Bottom sheets ----
 
 abstract final class AppSheet {
   static const double grabberWidth = 36;
   static const double grabberHeight = 5;
   static const double tileMinHeight = 88;
+  static const double buttonMinHeight = 50;
   static const double selectedBorder = 1.5;
   static const double maxHeightFraction = 0.85;
 
