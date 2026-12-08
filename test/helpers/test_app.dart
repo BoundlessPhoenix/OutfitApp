@@ -285,12 +285,24 @@ class FakePhotoSource implements PhotoSource {
 
 /// A tiny in-memory PNG that remembers which stored path it stands for.
 class FakePieceImage extends MemoryImage {
-  FakePieceImage(this.path) : super(tallPaths.contains(path) ? _tall : _png);
+  FakePieceImage(this.path)
+    : super(
+        brokenPaths.contains(path)
+            ? _broken
+            : tallPaths.contains(path)
+            ? _tall
+            : _png,
+      );
 
   final String path;
 
   /// Paths that decode to a tall, narrow picture, like a long dress.
   static final tallPaths = <String>{};
+
+  /// Paths whose bytes fail to decode, as a missing or corrupt file would.
+  static final brokenPaths = <String>{};
+
+  static final Uint8List _broken = Uint8List.fromList([0, 1, 2, 3]);
 
   static final Uint8List _png = img.encodePng(
     img.Image(width: 2, height: 2, numChannels: 4),
