@@ -18,6 +18,12 @@ enum AddPiecePhase {
   failed,
   unreadable,
   saving,
+
+  /// Save failed but the files are still staged, so Save can be tried again.
+  saveFailed,
+
+  /// Save failed and took the staged files with it: only a new photo helps.
+  saveLost,
   saved,
 }
 
@@ -31,7 +37,9 @@ class AddPieceState {
   final StagedPiece? staged;
   final ClothingCategory? category;
 
-  bool get canSave => phase == AddPiecePhase.ready && category != null;
+  bool get canSave =>
+      (phase == AddPiecePhase.ready || phase == AddPiecePhase.saveFailed) &&
+      category != null;
 
   /// Saving or saved: nothing on the screen changes any more.
   bool get isFinishing =>
@@ -111,14 +119,29 @@ class AddPieceController extends Notifier<AddPieceState> {
     final staged = _staged;
     final category = state.category;
     if (!state.canSave || staged == null || category == null) return false;
+    // Not ours while it moves, so leaving mid-save can't discard it.
+    _staged = null;
     state = _withPhase(AddPiecePhase.saving);
     try {
       await _repository.addFromStaged(staged, category: category);
     } catch (_) {
-      if (!_disposed) state = _withPhase(AddPiecePhase.ready);
+      final intact = await _runner.hasFiles(staged);
+      if (_disposed) {
+        if (intact) await _runner.discard(staged);
+        return false;
+      }
+      if (intact) {
+        _staged = staged;
+        state = _withPhase(AddPiecePhase.saveFailed);
+      } else {
+        await _runner.discard(staged);
+        state = AddPieceState(
+          phase: AddPiecePhase.saveLost,
+          category: state.category,
+        );
+      }
       return false;
     }
-    _staged = null;
     if (!_disposed) state = _withPhase(AddPiecePhase.saved);
     return true;
   }

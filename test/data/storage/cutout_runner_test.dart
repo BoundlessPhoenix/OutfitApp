@@ -115,6 +115,21 @@ void main() {
     expect(source.lastModifiedSync(), before);
   });
 
+  test('hasFiles is true only while every file Save needs is staged', () async {
+    final source = await photo('shirt.jpg', renderScene(navyOnLight()).jpeg());
+    final staged = await runner.stage(source.path);
+    expect(await runner.hasFiles(staged), isTrue);
+
+    await File(p.join(storage.stagingDir(staged.id), PieceFiles.thumbnail))
+        .delete();
+    expect(await runner.hasFiles(staged), isFalse);
+
+    final failed = await runner.stage(
+      (await photo('grey.jpg', renderScene(greyOnGrey()).jpeg())).path,
+    );
+    expect(await runner.hasFiles(failed), isFalse, reason: 'preview only');
+  });
+
   test('discard removes the staging folder', () async {
     final source = await photo('grey.jpg', renderScene(greyOnGrey()).jpeg());
     final staged = await runner.stage(source.path);

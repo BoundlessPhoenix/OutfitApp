@@ -39,6 +39,16 @@ class CutoutRunner {
 
   Future<void> discard(StagedPiece staged) =>
       _storage.discardStaging(staged.id);
+
+  /// Whether every file Save needs is still in the piece's staging folder.
+  Future<bool> hasFiles(StagedPiece staged) async {
+    for (final name in PieceFiles.all) {
+      if (!await File(p.join(_storage.stagingDir(staged.id), name)).exists()) {
+        return false;
+      }
+    }
+    return true;
+  }
 }
 
 // Runs in the worker isolate; only paths go in and a status and file name come out.

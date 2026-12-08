@@ -109,6 +109,12 @@ class FakeWardrobeRepository extends WardrobeRepository {
   final added = <StagedPiece>[];
   final deleted = <String>[];
 
+  /// When set, adds, updates and deletes throw it, as a full disk would.
+  Exception? failWith;
+
+  /// When set, adds wait for it, so a test can act mid-save.
+  Completer<void>? holdAdd;
+
   /// Never touched: no fake path is ever read from disk.
   static final storage = AppStorage('unused-test-root');
 
@@ -127,6 +133,8 @@ class FakeWardrobeRepository extends WardrobeRepository {
     StagedPiece staged, {
     required ClothingCategory category,
   }) async {
+    await holdAdd?.future;
+    if (failWith case final error?) throw error;
     added.add(staged);
     final now = _tick();
     final item = testItem(
@@ -139,8 +147,18 @@ class FakeWardrobeRepository extends WardrobeRepository {
 
   @override
   Future<void> deleteItem(String id) async {
+    if (failWith case final error?) throw error;
     deleted.add(id);
     await (db.delete(db.clothingItems)..where((t) => t.id.equals(id))).go();
+  }
+
+  @override
+  Future<ClothingItem?> updateItem(
+    String id, {
+    required ClothingCategory category,
+  }) async {
+    if (failWith case final error?) throw error;
+    return super.updateItem(id, category: category);
   }
 
   Future<void> _insert(ClothingItem item) => db
@@ -201,6 +219,12 @@ class FakeCutoutRunner implements CutoutRunner {
 
   @override
   Future<void> discard(StagedPiece staged) async => discarded.add(staged);
+
+  /// What [hasFiles] reports, as if the files were checked on disk.
+  bool filesIntact = true;
+
+  @override
+  Future<bool> hasFiles(StagedPiece staged) async => filesIntact;
 }
 
 /// Hands out queued photos; an empty queue means the user cancelled.

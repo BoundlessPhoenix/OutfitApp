@@ -145,6 +145,26 @@ void main() {
     expect(app.runner.discarded, isEmpty);
   });
 
+  testWidgets('a failed save says so and leaves Save on to try again', (
+    tester,
+  ) async {
+    final app = await openNewPiece(tester);
+    app.repository.failWith = Exception('disk full');
+    await tester.tap(find.text('Top'));
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AddPieceScreen), findsOneWidget);
+    expect(find.text("Couldn't save this piece. Try again."), findsOneWidget);
+    expect(saveButton(tester).onPressed, isNotNull);
+
+    app.repository.failWith = null;
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AddPieceScreen), findsNothing);
+  });
+
   testWidgets('Cancel discards the staged files and saves nothing', (
     tester,
   ) async {

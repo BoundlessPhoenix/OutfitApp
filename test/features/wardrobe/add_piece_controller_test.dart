@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfit_app/data/database/app_database.dart';
@@ -102,6 +104,59 @@ void main() {
     sub.close();
     container.dispose();
     expect(runner.discarded, isEmpty);
+  });
+
+  Future<void> readyAsTop() async {
+    runner.finish(CutoutStatus.ok);
+    await pumpEventQueue();
+    controller().selectCategory(ClothingCategory.top);
+  }
+
+  test('a failed save keeps the files and lets Save try again', () async {
+    await readyAsTop();
+    repository.failWith = Exception('disk full');
+
+    expect(await controller().save(), isFalse);
+    expect(state().phase, AddPiecePhase.saveFailed);
+    expect(state().canSave, isTrue);
+    expect(runner.discarded, isEmpty);
+
+    repository.failWith = null;
+    expect(await controller().save(), isTrue);
+    expect(state().phase, AddPiecePhase.saved);
+  });
+
+  test('a failed save that lost the files offers only a new photo', () async {
+    await readyAsTop();
+    repository.failWith = Exception('disk full');
+    runner.filesIntact = false;
+
+    expect(await controller().save(), isFalse);
+    expect(state().phase, AddPiecePhase.saveLost);
+    expect(state().staged, isNull);
+    expect(state().canSave, isFalse);
+    expect(runner.discarded.map((s) => s.id), ['staged-1']);
+
+    controller().retake(const PickedPhoto('photos/again.jpg'));
+    runner.finish(CutoutStatus.ok);
+    await pumpEventQueue();
+    expect(state().canSave, isTrue, reason: 'category kept');
+  });
+
+  test('leaving mid-save never discards the folder being moved', () async {
+    await readyAsTop();
+    repository.holdAdd = Completer<void>();
+    final saving = controller().save();
+    await pumpEventQueue();
+
+    sub.close();
+    await pumpEventQueue();
+    expect(runner.discarded, isEmpty);
+
+    repository.holdAdd!.complete();
+    expect(await saving, isTrue);
+    expect(runner.discarded, isEmpty);
+    expect((await repository.watchItems().first).single.id, 'staged-1');
   });
 
   test('leaving without saving discards the staged files', () async {

@@ -42,11 +42,17 @@ class AddPieceScreen extends ConsumerWidget {
     final tip = switch (state.phase) {
       AddPiecePhase.unreadable => cutoutTip(CutoutStatus.unreadable),
       AddPiecePhase.failed => cutoutTip(state.staged!.status),
+      AddPiecePhase.saveFailed => "Couldn't save this piece. Try again.",
+      AddPiecePhase.saveLost =>
+        "Couldn't save this piece. Take or choose the photo again.",
       _ => null,
     };
-    final retry =
-        state.phase == AddPiecePhase.failed ||
-        state.phase == AddPiecePhase.unreadable;
+    final retry = switch (state.phase) {
+      AddPiecePhase.failed ||
+      AddPiecePhase.unreadable ||
+      AddPiecePhase.saveLost => true,
+      _ => false,
+    };
 
     return CupertinoPageScaffold(
       backgroundColor: AppColors.pageBackground,
@@ -196,7 +202,9 @@ class _Preview extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final path = state.staged?.previewPath;
     final shown = switch (state.phase) {
-      AddPiecePhase.saving || AddPiecePhase.saved => AddPiecePhase.ready,
+      AddPiecePhase.saving ||
+      AddPiecePhase.saved ||
+      AddPiecePhase.saveFailed => AddPiecePhase.ready,
       final phase => phase,
     };
     final Widget child = switch (shown) {
