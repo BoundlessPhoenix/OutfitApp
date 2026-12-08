@@ -104,6 +104,13 @@ abstract final class AppColors {
         darkColor: Color(0xFF181715),
       );
 
+  /// Labels on disabled buttons.
+  static const CupertinoDynamicColor disabledText =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0x611F1E1B),
+        darkColor: Color(0x61F1EEE8),
+      );
+
   static const CupertinoDynamicColor separator =
       CupertinoDynamicColor.withBrightness(
         color: Color(0x2E1F1E1B),
@@ -199,6 +206,7 @@ abstract final class AppColors {
     accentTint,
     destructive,
     onDestructive,
+    disabledText,
     separator,
     chipBackground,
     artTile,
@@ -249,6 +257,26 @@ abstract final class AppSizes {
   static const double minTapTarget = 44;
   static const double emptyStateIcon = 56;
   static const double chipHeight = 36;
+}
+
+// ---- Wardrobe: grid, add flow, piece detail ----
+
+abstract final class AppWardrobe {
+  static const int gridColumns = 3;
+
+  /// Fewer, wider tiles once text is this large, so labels still fit.
+  static const int largeTextGridColumns = 2;
+  static const double largeTextScale = 1.6;
+
+  /// The photo shrinks to this before the New Piece screen starts scrolling.
+  static const double previewMinHeight = 200;
+  static const double categoryTileMinHeight = 76;
+  static const double categoryArt = 36;
+  static const int categoryColumns = 3;
+
+  /// Share of the screen height the detail photo may take.
+  static const double detailImageFraction = 0.5;
+  static const Duration previewSwap = Duration(milliseconds: 220);
 }
 
 /// Icon sizes before text scaling.

@@ -26,6 +26,7 @@ class PieceArt extends StatelessWidget {
     required this.color,
     required this.width,
     required this.height,
+    this.tile = true,
   });
 
   final PieceShape shape;
@@ -33,16 +34,21 @@ class PieceArt extends StatelessWidget {
   final double width;
   final double height;
 
+  /// False draws the bare silhouette, for use as an icon.
+  final bool tile;
+
   @override
   Widget build(BuildContext context) {
     return Container(
       width: width,
       height: height,
-      decoration: BoxDecoration(
-        color: AppColors.artTile.resolveFrom(context),
-        borderRadius: BorderRadius.circular(AppRadius.tile),
-      ),
-      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: tile
+          ? BoxDecoration(
+              color: AppColors.artTile.resolveFrom(context),
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+            )
+          : null,
+      padding: tile ? const EdgeInsets.all(AppSpacing.sm) : null,
       child: CustomPaint(
         painter: _SilhouettePainter(
           shape: shape,
