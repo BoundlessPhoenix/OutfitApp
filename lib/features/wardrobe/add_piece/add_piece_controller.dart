@@ -1,0 +1,167 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:outfit_app/data/imaging/cutout_status.dart';
+import 'package:outfit_app/data/providers.dart';
+import 'package:outfit_app/data/storage/cutout_runner.dart';
+import 'package:outfit_app/data/storage/staged_piece.dart';
+import 'package:outfit_app/data/wardrobe_repository.dart';
+import 'package:outfit_app/platform/photo_source.dart';
+import 'package:outfit_engine/outfit_engine.dart';
+
+enum AddPiecePhase {
+  processing,
+  ready,
+
+  /// The photo opened but no clean cutout came out of it.
+  failed,
+  unreadable,
+  saving,
+  saved,
+}
+
+@immutable
+class AddPieceState {
+  const AddPieceState({required this.phase, this.staged, this.category});
+
+  final AddPiecePhase phase;
+
+  /// The staged files; null while processing or when the photo couldn't be read.
+  final StagedPiece? staged;
+  final ClothingCategory? category;
+
+  bool get canSave => phase == AddPiecePhase.ready && category != null;
+
+  /// Saving or saved: nothing on the screen changes any more.
+  bool get isFinishing =>
+      phase == AddPiecePhase.saving || phase == AddPiecePhase.saved;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AddPieceState &&
+      other.phase == phase &&
+      other.staged == staged &&
+      other.category == category;
+
+  @override
+  int get hashCode => Object.hash(phase, staged, category);
+
+  @override
+  String toString() => 'AddPieceState(${phase.name}, $staged, $category)';
+}
+
+/// One New Piece screen, keyed by the photo it opened with.
+final addPieceProvider = NotifierProvider.autoDispose
+    .family<AddPieceController, AddPieceState, PickedPhoto>(
+      AddPieceController.new,
+    );
+
+/// Cuts the photo out, holds the category, saves; staged files it doesn't save are discarded.
+class AddPieceController extends Notifier<AddPieceState> {
+  AddPieceController(this._photo);
+
+  final PickedPhoto _photo;
+  late CutoutRunner _runner;
+  late WardrobeRepository _repository;
+
+  // Staged files this screen still owns.
+  StagedPiece? _staged;
+
+  // Bumped per photo, so a slow earlier run can't overwrite a retake.
+  int _run = 0;
+  bool _disposed = false;
+
+  @override
+  AddPieceState build() {
+    _runner = ref.watch(cutoutRunnerProvider);
+    _repository = ref.watch(wardrobeRepositoryProvider);
+    _disposed = false;
+    ref.onDispose(() {
+      _disposed = true;
+      _run++;
+      _discardStaged();
+    });
+    unawaited(_stage(_photo));
+    return const AddPieceState(phase: AddPiecePhase.processing);
+  }
+
+  /// Swaps in a new photo and keeps the chosen category.
+  void retake(PickedPhoto photo) {
+    if (state.isFinishing) return;
+    _discardStaged();
+    state = AddPieceState(
+      phase: AddPiecePhase.processing,
+      category: state.category,
+    );
+    unawaited(_stage(photo));
+  }
+
+  void selectCategory(ClothingCategory category) {
+    if (state.isFinishing) return;
+    state = AddPieceState(
+      phase: state.phase,
+      staged: state.staged,
+      category: category,
+    );
+  }
+
+  /// Moves the piece into the wardrobe; false if it couldn't be saved.
+  Future<bool> save() async {
+    final staged = _staged;
+    final category = state.category;
+    if (!state.canSave || staged == null || category == null) return false;
+    state = _withPhase(AddPiecePhase.saving);
+    try {
+      await _repository.addFromStaged(staged, category: category);
+    } catch (_) {
+      if (!_disposed) state = _withPhase(AddPiecePhase.ready);
+      return false;
+    }
+    _staged = null;
+    if (!_disposed) state = _withPhase(AddPiecePhase.saved);
+    return true;
+  }
+
+  Future<void> _stage(PickedPhoto photo) async {
+    final run = ++_run;
+    final StagedPiece staged;
+    try {
+      staged = await _runner.stage(photo.path);
+    } catch (_) {
+      if (run == _run) {
+        state = AddPieceState(
+          phase: AddPiecePhase.unreadable,
+          category: state.category,
+        );
+      }
+      return;
+    }
+    if (run != _run) {
+      await _runner.discard(staged);
+      return;
+    }
+    _staged = staged;
+    state = AddPieceState(
+      phase: switch (staged.status) {
+        CutoutStatus.ok => AddPiecePhase.ready,
+        CutoutStatus.unreadable => AddPiecePhase.unreadable,
+        _ => AddPiecePhase.failed,
+      },
+      staged: staged,
+      category: state.category,
+    );
+  }
+
+  AddPieceState _withPhase(AddPiecePhase phase) => AddPieceState(
+    phase: phase,
+    staged: state.staged,
+    category: state.category,
+  );
+
+  void _discardStaged() {
+    final staged = _staged;
+    _staged = null;
+    if (staged != null) unawaited(_runner.discard(staged));
+  }
+}
