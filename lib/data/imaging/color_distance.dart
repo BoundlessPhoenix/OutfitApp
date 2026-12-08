@@ -32,8 +32,7 @@ int colorDistance(int y1, int cb1, int cr1, int y2, int cb2, int cr2) {
   return sqrtByte(dy * dy + 2 * (dcb * dcb + dcr * dcr));
 }
 
-/// [colorDistance] to a background colour, but a darker pixel whose chroma
-/// is the background's dimmed to its luma (a shadow) counts dY at half.
+/// [colorDistance] to a background colour, with dY halved for its shadows.
 int backgroundDistance(
   int y,
   int cb,

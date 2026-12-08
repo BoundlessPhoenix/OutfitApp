@@ -159,8 +159,7 @@ int _plainDistance(Uint8List ycc, int p, List<BackgroundColor> background) {
   return best;
 }
 
-/// About the 95th percentile of the flooded floor's distance: twice its
-/// median plus [margin], so cast shadows on the floor don't inflate it.
+/// Twice the flooded floor's median distance plus [margin]; ignores shadows.
 int floorNoise(Uint8List mask, Uint8List distance, int margin) {
   final histogram = Int32List(256);
   var count = 0;
@@ -277,8 +276,7 @@ Uint8List floodBackground(
   return mask;
 }
 
-/// Big enclosed regions that look like the floor (upper quartile of their
-/// distance within [noise]) become holes; prints near the floor colour stay.
+/// Big enclosed regions whose upper quartile is within [noise] become holes.
 void reclaimHoles(
   Uint8List mask,
   Uint8List distance,

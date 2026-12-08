@@ -68,8 +68,7 @@ final class CutoutResult {
   /// A smaller RGBA PNG of [display]; only when [status] is ok.
   final Uint8List? thumbnail;
 
-  /// The upright photo re-encoded as a JPEG without metadata (no Exif,
-  /// GPS, XMP or IPTC); null when unreadable.
+  /// The upright photo as a JPEG with no metadata; null when unreadable.
   final Uint8List? original;
   final CutoutMetrics metrics;
 }
@@ -172,8 +171,7 @@ CutoutResult runCutout(
   );
 }
 
-/// Decodes, uprights and caps the photo as 8-bit RGB(A); null when it can't
-/// be read or the header declares more than maxSourcePixels.
+/// The photo as upright, capped 8-bit RGB(A); null if unreadable or too big.
 img.Image? decodeSource(Uint8List bytes, CutoutParams params) {
   try {
     final decoder = _photoDecoder(bytes);
