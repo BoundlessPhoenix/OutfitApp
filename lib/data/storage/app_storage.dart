@@ -38,6 +38,10 @@ class AppStorage {
   String itemRelativePath(String id, String fileName) =>
       p.posix.join('wardrobe', _checkId(id), fileName);
 
+  /// The POSIX-style relative path of a file in a staged piece's folder.
+  String stagingRelativePath(String id, String fileName) =>
+      p.posix.join('staging', _checkId(id), fileName);
+
   /// Turns a stored relative path into an absolute one for this device.
   String absolute(String relativePath) =>
       p.joinAll([root, ...p.posix.split(relativePath)]);

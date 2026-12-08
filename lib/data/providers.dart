@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/settings_repository.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
+import 'package:outfit_app/data/storage/cutout_runner.dart';
 import 'package:outfit_app/data/wardrobe_repository.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 
@@ -27,6 +28,10 @@ final wardrobeRepositoryProvider = Provider<WardrobeRepository>(
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => SettingsRepository(ref.watch(appDatabaseProvider)),
+);
+
+final cutoutRunnerProvider = Provider<CutoutRunner>(
+  (ref) => CutoutRunner(ref.watch(appStorageProvider)),
 );
 
 /// Every piece, in body order then newest first.
