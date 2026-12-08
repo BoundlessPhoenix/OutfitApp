@@ -1,8 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:outfit_app/app/app.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/widgets/theme_toggle.dart';
@@ -14,11 +12,13 @@ import 'package:outfit_app/features/saved/saved_screen.dart';
 import 'package:outfit_app/features/settings/settings_screen.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
 
+import '../helpers/test_app.dart';
+
 Future<void> pumpApp(WidgetTester tester) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const ProviderScope(child: OutfitApp()));
+  await pumpTestApp(tester);
   await tester.pumpAndSettle();
 }
 

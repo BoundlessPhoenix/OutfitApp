@@ -1,10 +1,8 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:outfit_app/app/app.dart';
 import 'package:outfit_app/app/hold_safe_scroll_controller.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/tab_shell.dart';
@@ -14,6 +12,8 @@ import 'package:outfit_app/features/saved/saved_screen.dart';
 import 'package:outfit_app/features/settings/settings_screen.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
 
+import '../helpers/test_app.dart';
+
 Future<void> pumpAppAt(
   WidgetTester tester,
   String route, {
@@ -22,7 +22,7 @@ Future<void> pumpAppAt(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const ProviderScope(child: OutfitApp()));
+  await pumpTestApp(tester);
   await tester.pumpAndSettle();
   await goTo(tester, route);
 }
