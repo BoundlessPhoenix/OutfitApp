@@ -9,6 +9,7 @@ enum PieceShape {
   tee,
   shirt,
   sweater,
+  dress,
   trousers,
   skirt,
   sneakers,
@@ -112,6 +113,8 @@ class _SilhouettePainter extends CustomPainter {
         draw(_sweater(), _sweaterDetails());
       case PieceShape.jacket:
         draw(_jacket(), _jacketDetails());
+      case PieceShape.dress:
+        draw(_dress(), _dressDetails());
       case PieceShape.trousers:
         draw(_trousers(), _trouserDetails());
       case PieceShape.skirt:
@@ -242,6 +245,30 @@ class _SilhouettePainter extends CustomPainter {
     ..lineTo(41, 72)
     ..moveTo(59, 72)
     ..lineTo(71, 72);
+
+  // Cap sleeves, fitted bodice, waist seam and a flared skirt.
+  static Path _dress() => Path()
+    ..moveTo(37, 6)
+    ..quadraticBezierTo(50, 18, 63, 6)
+    ..lineTo(74, 9)
+    ..lineTo(81, 22)
+    ..lineTo(71, 26)
+    ..lineTo(67, 44)
+    ..lineTo(90, 92)
+    ..quadraticBezierTo(50, 100, 10, 92)
+    ..lineTo(33, 44)
+    ..lineTo(29, 26)
+    ..lineTo(19, 22)
+    ..lineTo(26, 9)
+    ..close();
+
+  static Path _dressDetails() => Path()
+    ..moveTo(33.5, 44)
+    ..lineTo(66.5, 44)
+    ..moveTo(43, 44)
+    ..lineTo(36, 93)
+    ..moveTo(57, 44)
+    ..lineTo(64, 93);
 
   static Path _trousers() => Path()
     ..moveTo(24, 4)
