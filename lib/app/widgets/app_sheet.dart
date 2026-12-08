@@ -211,17 +211,31 @@ class _AppSheetFrameState extends State<AppSheetFrame>
                       child: Text(widget.title, style: AppText.title3(context)),
                     ),
                   ),
-                  if (message != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                      child: Text(
-                        message,
-                        style: AppText.subheadline(context).copyWith(
-                          color: AppColors.secondaryText.resolveFrom(context),
-                        ),
+                  // The message scrolls with the body, so large text can't push the tiles off screen.
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (message != null)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.lg,
+                              ),
+                              child: Text(
+                                message,
+                                style: AppText.subheadline(context).copyWith(
+                                  color: AppColors.secondaryText.resolveFrom(
+                                    context,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          widget.child,
+                        ],
                       ),
                     ),
-                  Flexible(child: SingleChildScrollView(child: widget.child)),
+                  ),
                 ],
               ),
             ),
