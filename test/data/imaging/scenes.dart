@@ -388,6 +388,10 @@ const grey = Rgb(128, 128, 128);
 const nearGrey = Rgb(140, 140, 140);
 const black = Rgb(22, 22, 24);
 const charcoal = Rgb(70, 70, 72);
+const beige = Rgb(230, 215, 190);
+const cream = Rgb(240, 234, 220);
+const olive = Rgb(90, 90, 50);
+const darkBrown = Rgb(70, 50, 35);
 
 /// A T-shirt silhouette centred at ([cx], [cy]) about [size] pixels tall.
 Shape tee(int cx, int cy, int size) {
@@ -515,6 +519,35 @@ SceneSpec charcoalOnLight() => SceneSpec(
   seed: 17,
   castShadows: const [(Ellipse(480, 760, 320, 200), 30)],
   pieces: [Piece(tee(480, 340, 400), charcoal)],
+);
+
+/// Dark, muted pieces on warm floors, whose edge blends look like shadow.
+SceneSpec oliveOnBeige() => SceneSpec(
+  width: 960,
+  height: 720,
+  floor: const SolidFloor(beige),
+  noise: 6,
+  seed: 24,
+  pieces: [Piece(trousers(470, 120, 640, 300), olive)],
+);
+
+SceneSpec darkBrownOnCream() => SceneSpec(
+  width: 960,
+  height: 720,
+  floor: const SolidFloor(cream),
+  noise: 6,
+  seed: 25,
+  pieces: [Piece(trousers(470, 120, 640, 300), darkBrown)],
+);
+
+SceneSpec oliveBesideShadow() => SceneSpec(
+  width: 960,
+  height: 720,
+  floor: const SolidFloor(beige),
+  noise: 6,
+  seed: 26,
+  castShadows: const [(Box(470, 140, 820, 660), 40)],
+  pieces: [Piece(trousers(470, 120, 640, 300), olive)],
 );
 
 SceneSpec shoePair() => SceneSpec(

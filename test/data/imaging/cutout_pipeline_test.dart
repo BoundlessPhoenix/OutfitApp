@@ -34,6 +34,37 @@ double _iou(Scene scene, CutoutResult result) {
   return both / either;
 }
 
+/// Truth pixels more than 2 px inside the edge whose alpha is below 128.
+int _deepMisses(Scene scene, CutoutResult result) {
+  final display = img.decodePng(result.display!)!;
+  final crop = result.metrics.crop!;
+  final w = scene.width;
+  final h = scene.height;
+  bool inside(int x, int y) {
+    for (var dy = -2; dy <= 2; dy++) {
+      for (var dx = -2; dx <= 2; dx++) {
+        final nx = x + dx;
+        final ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) return false;
+        if (scene.truth[ny * w + nx] == 0) return false;
+      }
+    }
+    return true;
+  }
+
+  var missed = 0;
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      if (!inside(x, y)) continue;
+      final cx = x - crop.left;
+      final cy = y - crop.top;
+      final out = cx < 0 || cy < 0 || cx >= crop.width || cy >= crop.height;
+      if (out || display.getPixel(cx, cy).a < 128) missed++;
+    }
+  }
+  return missed;
+}
+
 int _alphaAt(CutoutResult result, int x, int y) {
   final crop = result.metrics.crop!;
   return img
@@ -191,6 +222,20 @@ void main() {
         expect((crop.width - clean.width).abs(), lessThanOrEqualTo(2));
         expect((crop.height - clean.height).abs(), lessThanOrEqualTo(2));
         expect(_iou(scene, result), greaterThanOrEqualTo(0.95));
+      });
+    }
+
+    // Muted dark pieces look like shadow but must keep a clean edge.
+    for (final (name, spec) in [
+      ('dark brown on cream', darkBrownOnCream),
+      ('olive on beige', oliveOnBeige),
+      ('olive beside a lamp shadow', oliveBesideShadow),
+    ]) {
+      test('$name keeps a solid edge', () {
+        final (scene, result) = cut(spec);
+        expect(result.status, CutoutStatus.ok);
+        expect(_iou(scene, result), greaterThanOrEqualTo(0.99));
+        expect(_deepMisses(scene, result), 0);
       });
     }
 

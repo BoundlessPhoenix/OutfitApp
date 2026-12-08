@@ -148,17 +148,57 @@ Uint8List refineAlpha({
   final band = dilateMask(boundary, width, height, params.edgeBand + scale);
 
   final soft = math.max(params.minEdgeSoftness, threshold ~/ 4);
-  final low = _noiseFloor(rgb, coarse, band, background, soft, threshold);
-  final reference = _spreadReference(rgb, coarse, band, width, background);
+  final ycc = rgbToYcc(rgb);
+  final mean = _boxMean(ycc, width, height);
+  final low = _noiseFloor(ycc, mean, coarse, band, soft, threshold);
+  final garment = _spreadSeedColor(mean, coarse, band, width, height, 1);
+  final floor = _spreadSeedColor(mean, coarse, band, width, height, 0);
   final alpha = Uint8List(n);
   for (var i = 0, p = 0; i < n; i++, p += 3) {
     if (band[i] == 0) {
       alpha[i] = coarse[i] * 255;
       continue;
     }
+    // Plain distance to the nearest floor colour, the local (shadowed) one too.
+    final y = ycc[p];
+    final cb = ycc[p + 1];
+    final cr = ycc[p + 2];
+    var d = 256;
+    var by = 0;
+    var bcb = 0;
+    var bcr = 0;
+    for (final c in background) {
+      final v = colorDistance(y, cb, cr, c.y, c.cb, c.cr);
+      if (v < d) {
+        d = v;
+        by = c.y;
+        bcb = c.cb;
+        bcr = c.cr;
+      }
+    }
+    if (floor[p] >= 0) {
+      final v = colorDistance(y, cb, cr, floor[p], floor[p + 1], floor[p + 2]);
+      if (v < d) {
+        d = v;
+        by = floor[p];
+        bcb = floor[p + 1];
+        bcr = floor[p + 2];
+      }
+    }
     // Ramp from the floor's noise to the nearest solid garment colour.
-    final d = _distance(background, rgb[p], rgb[p + 1], rgb[p + 2]);
-    final high = math.max(threshold + soft, reference[i]);
+    final reference = garment[p] < 0
+        ? 0
+        : colorDistance(
+            garment[p],
+            garment[p + 1],
+            garment[p + 2],
+            by,
+            bcb,
+            bcr,
+          );
+    final high = reference == 0
+        ? threshold + soft
+        : math.max(low + soft, reference);
     alpha[i] = d <= low
         ? 0
         : d >= high
@@ -168,12 +208,12 @@ Uint8List refineAlpha({
   return alpha;
 }
 
-// 99th percentile distance of the sure background, kept within the ramp.
+// 99th percentile of the sure floor's noise, kept within the ramp.
 int _noiseFloor(
-  Uint8List rgb,
+  Uint8List ycc,
+  Uint8List mean,
   Uint8List coarse,
   Uint8List band,
-  List<BackgroundColor> background,
   int soft,
   int threshold,
 ) {
@@ -181,7 +221,14 @@ int _noiseFloor(
   var count = 0;
   for (var i = 0, p = 0; i < coarse.length; i++, p += 3) {
     if (coarse[i] == 1 || band[i] == 1) continue;
-    histogram[_distance(background, rgb[p], rgb[p + 1], rgb[p + 2])]++;
+    histogram[colorDistance(
+      ycc[p],
+      ycc[p + 1],
+      ycc[p + 2],
+      mean[p],
+      mean[p + 1],
+      mean[p + 2],
+    )]++;
     count++;
   }
   if (count == 0) return threshold - soft;
@@ -194,52 +241,76 @@ int _noiseFloor(
   return v < soft ? soft : (v > threshold - soft ? threshold - soft : v);
 }
 
-// Per band pixel, the distance of the nearest solid garment pixel, or -1.
-Int16List _spreadReference(
-  Uint8List rgb,
+// 3x3 mean of interleaved Y'CbCr, edges replicated, rounded to nearest.
+Uint8List _boxMean(Uint8List ycc, int width, int height) {
+  final rows = Uint16List(ycc.length);
+  final stride = width * 3;
+  for (var y = 0; y < height; y++) {
+    final row = y * stride;
+    for (var x = 0; x < width; x++) {
+      final l = row + (x > 0 ? x - 1 : 0) * 3;
+      final c = row + x * 3;
+      final r = row + (x < width - 1 ? x + 1 : x) * 3;
+      for (var k = 0; k < 3; k++) {
+        rows[c + k] = ycc[l + k] + ycc[c + k] + ycc[r + k];
+      }
+    }
+  }
+  final out = Uint8List(ycc.length);
+  for (var y = 0; y < height; y++) {
+    final up = (y > 0 ? y - 1 : 0) * stride;
+    final here = y * stride;
+    final down = (y < height - 1 ? y + 1 : y) * stride;
+    for (var i = 0; i < stride; i++) {
+      out[here + i] = (rows[up + i] + rows[here + i] + rows[down + i] + 4) ~/ 9;
+    }
+  }
+  return out;
+}
+
+// Per band pixel, the 3x3 mean of the nearest sure [side] pixel, or -1s.
+Int16List _spreadSeedColor(
+  Uint8List mean,
   Uint8List coarse,
   Uint8List band,
   int width,
-  List<BackgroundColor> background,
+  int height,
+  int side,
 ) {
   final n = coarse.length;
-  final reference = Int16List(n)..fillRange(0, n, -1);
+  final color = Int16List(n * 3)..fillRange(0, n * 3, -1);
   final queue = Int32List(n);
   var tail = 0;
   for (var i = 0; i < n; i++) {
-    if (coarse[i] == 0 || band[i] == 1) continue;
+    if (coarse[i] != side || band[i] == 1) continue;
     final x = i % width;
     if ((x > 0 && band[i - 1] == 1) ||
         (x < width - 1 && band[i + 1] == 1) ||
         (i >= width && band[i - width] == 1) ||
         (i + width < n && band[i + width] == 1)) {
-      final p = i * 3;
-      reference[i] = _distance(background, rgb[p], rgb[p + 1], rgb[p + 2]);
+      for (var k = 0; k < 3; k++) {
+        color[i * 3 + k] = mean[i * 3 + k];
+      }
       queue[tail++] = i;
     }
   }
+  void spread(int from, int to) {
+    if (band[to] == 0 || color[to * 3] >= 0) return;
+    for (var k = 0; k < 3; k++) {
+      color[to * 3 + k] = color[from * 3 + k];
+    }
+    queue[tail++] = to;
+  }
+
   for (var head = 0; head < tail; head++) {
     final i = queue[head];
     final x = i % width;
-    final d = reference[i];
-    if (x > 0 && band[i - 1] == 1 && reference[i - 1] < 0) {
-      reference[i - 1] = d;
-      queue[tail++] = i - 1;
-    }
-    if (x < width - 1 && band[i + 1] == 1 && reference[i + 1] < 0) {
-      reference[i + 1] = d;
-      queue[tail++] = i + 1;
-    }
-    if (i >= width && band[i - width] == 1 && reference[i - width] < 0) {
-      reference[i - width] = d;
-      queue[tail++] = i - width;
-    }
-    if (i + width < n && band[i + width] == 1 && reference[i + width] < 0) {
-      reference[i + width] = d;
-      queue[tail++] = i + width;
-    }
+    if (x > 0) spread(i, i - 1);
+    if (x < width - 1) spread(i, i + 1);
+    if (i >= width) spread(i, i - width);
+    if (i + width < n) spread(i, i + width);
   }
-  return reference;
+  return color;
 }
 
 /// RGBA with the background colour removed from partly transparent pixels.
@@ -365,18 +436,6 @@ BackgroundColor _nearestColor(
       best = background[k];
       bestDistance = d;
     }
-  }
-  return best;
-}
-
-int _distance(List<BackgroundColor> background, int r, int g, int b) {
-  final y = lumaOf(r, g, b);
-  final cb = cbOf(r, g, b);
-  final cr = crOf(r, g, b);
-  var best = 255;
-  for (final c in background) {
-    final d = c.distanceTo(y, cb, cr);
-    if (d < best) best = d;
   }
   return best;
 }
