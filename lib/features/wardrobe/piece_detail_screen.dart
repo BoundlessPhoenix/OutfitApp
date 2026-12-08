@@ -1,0 +1,159 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/app_button.dart';
+import 'package:outfit_app/app/widgets/app_list_section.dart';
+import 'package:outfit_app/app/widgets/app_sheet.dart';
+import 'package:outfit_app/app/widgets/piece_art.dart';
+import 'package:outfit_app/data/providers.dart';
+import 'package:outfit_app/domain/clothing_item.dart';
+import 'package:outfit_app/features/wardrobe/category_ui.dart';
+import 'package:outfit_app/features/wardrobe/widgets/category_picker.dart';
+
+/// One piece: its cutout, its category, and Delete Piece.
+class PieceDetailScreen extends ConsumerWidget {
+  const PieceDetailScreen({super.key, required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final item = ref.watch(
+      wardrobeItemsProvider.select(
+        (items) => items.value?.where((i) => i.id == id).firstOrNull,
+      ),
+    );
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.pageBackground,
+      navigationBar: CupertinoNavigationBar(
+        previousPageTitle: 'Wardrobe',
+        backgroundColor: AppColors.barBackground,
+        border: Border(
+          bottom: BorderSide(
+            color: AppColors.separator.resolveFrom(context),
+            width: 0,
+          ),
+        ),
+        middle: item == null ? null : Text(item.category.label),
+      ),
+      child: item == null
+          ? const SizedBox.shrink()
+          : SafeArea(child: _Details(item: item)),
+    );
+  }
+}
+
+class _Details extends ConsumerWidget {
+  const _Details({required this.item});
+
+  final ClothingItem item;
+
+  Future<void> _changeCategory(BuildContext context, WidgetRef ref) async {
+    final repository = ref.read(wardrobeRepositoryProvider);
+    final picked = await showCategorySheet(context, selected: item.category);
+    if (picked == null || picked == item.category) return;
+    await HapticFeedback.selectionClick();
+    await repository.updateItem(item.id, category: picked);
+  }
+
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final repository = ref.read(wardrobeRepositoryProvider);
+    final confirmed = await showAppSheet<bool>(
+      context,
+      builder: (context) => AppSheetFrame(
+        title: 'Delete This Piece?',
+        message: "It's removed from this phone.",
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppButton(
+              label: 'Delete',
+              kind: AppButtonKind.destructive,
+              onPressed: () => closeAppSheet(context, true),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppButton(
+              label: 'Cancel',
+              onPressed: () => closeAppSheet(context, false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await HapticFeedback.mediumImpact();
+    // Leave first, so the page slides away showing the piece, not a blank screen.
+    if (context.mounted) context.pop();
+    await repository.deleteItem(item.id);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final secondary = AppColors.secondaryText.resolveFrom(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    return ListView(
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: Container(
+            height:
+                MediaQuery.sizeOf(context).height *
+                AppWardrobe.detailImageFraction,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: AppColors.cardBackground.resolveFrom(context),
+              borderRadius: BorderRadius.circular(AppRadius.card),
+            ),
+            child: Semantics(
+              image: true,
+              label: item.category.label,
+              child: Image(
+                image: ref.watch(pieceImageProvider)(item.imagePath),
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                errorBuilder: (context, error, stack) => PieceArt(
+                  shape: item.category.shape,
+                  color: secondary,
+                  width: double.infinity,
+                  height: double.infinity,
+                  tile: false,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppListSection(
+          children: [
+            CupertinoListTile(
+              title: const Text('Category'),
+              additionalInfo: AppListValue(item.category.label),
+              trailing: Icon(
+                CupertinoIcons.chevron_forward,
+                size: scaler.scale(AppIconSize.chevron),
+                color: secondary,
+              ),
+              onTap: () => _changeCategory(context, ref),
+            ),
+          ],
+        ),
+        AppListSection(
+          children: [
+            CupertinoListTile(
+              title: Text(
+                'Delete Piece',
+                style: TextStyle(
+                  color: AppColors.destructive.resolveFrom(context),
+                ),
+              ),
+              onTap: () => _delete(context, ref),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
