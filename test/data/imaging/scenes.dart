@@ -210,6 +210,7 @@ final class SceneSpec {
     this.gradient = 0,
     this.noise = 0,
     this.shadow,
+    this.castShadows = const [],
     this.seed = 1,
     this.supersample = 2,
     this.transparentFloor = false,
@@ -229,6 +230,9 @@ final class SceneSpec {
   /// Per-channel sensor noise of up to ± this many levels.
   final int noise;
   final Shadow? shadow;
+
+  /// Hard-edged shadows on the floor: shape and darkening in %.
+  final List<(Shape, int)> castShadows;
   final int seed;
   final int supersample;
 
@@ -278,7 +282,12 @@ Scene renderScene(SceneSpec spec) {
     for (var x = 0; x < w; x++) {
       final base = spec.floor.at(x, y);
       final light = spec.gradient * ((x + y) * 2 - (w + h)) ~/ (w + h);
-      final shade = 256 - (spec.shadow?.darkeningAt(x, y) ?? 0);
+      var shade = 256 - (spec.shadow?.darkeningAt(x, y) ?? 0);
+      for (final (shape, depth) in spec.castShadows) {
+        if (shape.contains(x * q + ss, y * q + ss, q)) {
+          shade = shade * (100 - depth) ~/ 100;
+        }
+      }
       final floor = [
         _byte(((base.r + light) * shade) >> 8),
         _byte(((base.g + light) * shade) >> 8),
@@ -377,6 +386,8 @@ const red = Rgb(196, 34, 44);
 const tan = Rgb(196, 160, 112);
 const grey = Rgb(128, 128, 128);
 const nearGrey = Rgb(140, 140, 140);
+const black = Rgb(22, 22, 24);
+const charcoal = Rgb(70, 70, 72);
 
 /// A T-shirt silhouette centred at ([cx], [cy]) about [size] pixels tall.
 Shape tee(int cx, int cy, int size) {
@@ -461,6 +472,49 @@ SceneSpec harshLight() => SceneSpec(
   seed: 4,
   shadow: const Shadow(510, 400, 300, 270, 46),
   pieces: [Piece(tee(480, 360, 430), navy)],
+);
+
+/// Navy trousers with the photographer's 30% shadow over the bottom edge.
+SceneSpec photographerShadow() => SceneSpec(
+  width: 960,
+  height: 720,
+  floor: const SolidFloor(lightSheet),
+  noise: 6,
+  seed: 2,
+  castShadows: const [(Ellipse(480, 760, 320, 200), 30)],
+  pieces: [Piece(trousers(470, 120, 640, 300), navy)],
+);
+
+/// Navy trousers beside a hard 40% lamp shadow that touches them.
+SceneSpec lampShadow() => SceneSpec(
+  width: 960,
+  height: 720,
+  floor: const SolidFloor(lightSheet),
+  noise: 6,
+  seed: 2,
+  castShadows: const [(Box(470, 140, 820, 660), 40)],
+  pieces: [Piece(trousers(470, 120, 640, 300), navy)],
+);
+
+/// Neutral dark pieces on a light sheet, which look like deep shadows.
+SceneSpec blackOnLight() => SceneSpec(
+  width: 960,
+  height: 720,
+  floor: const SolidFloor(lightSheet),
+  noise: 6,
+  seed: 16,
+  castShadows: const [(Ellipse(480, 760, 320, 200), 30)],
+  pieces: [Piece(tee(480, 340, 400), black)],
+);
+
+SceneSpec charcoalOnLight() => SceneSpec(
+  width: 960,
+  height: 720,
+  floor: const SolidFloor(lightSheet),
+  noise: 6,
+  seed: 17,
+  castShadows: const [(Ellipse(480, 760, 320, 200), 30)],
+  pieces: [Piece(tee(480, 340, 400), charcoal)],
 );
 
 SceneSpec shoePair() => SceneSpec(

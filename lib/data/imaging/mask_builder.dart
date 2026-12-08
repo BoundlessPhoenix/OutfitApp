@@ -56,9 +56,10 @@ MaskResult buildMask(
         borderForegroundBp: 0,
       );
 
+  // Plain distance here, so a faint darker piece is lowContrast, not noItem.
   var distinct = 0;
-  for (var v = params.minThreshold; v < 256; v++) {
-    distinct += histogram[v];
+  for (var p = 0; p < ycc.length; p += 3) {
+    if (_plainDistance(ycc, p, background) >= params.minThreshold) distinct++;
   }
   if (distinct * 10000 < params.minCoverageBp * n) {
     return fail(CutoutStatus.noItem);
@@ -139,6 +140,15 @@ Uint8List distanceMap(Uint8List ycc, List<BackgroundColor> background) {
     out[i] = best;
   }
   return out;
+}
+
+int _plainDistance(Uint8List ycc, int p, List<BackgroundColor> background) {
+  var best = 255;
+  for (final c in background) {
+    final d = c.plainDistanceTo(ycc[p], ycc[p + 1], ycc[p + 2]);
+    if (d < best) best = d;
+  }
+  return best;
 }
 
 /// Exact integer Otsu; a run of equal maxima (empty bins) picks its middle.

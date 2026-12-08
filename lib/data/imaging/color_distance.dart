@@ -32,6 +32,31 @@ int colorDistance(int y1, int cb1, int cr1, int y2, int cb2, int cr2) {
   return sqrtByte(dy * dy + 2 * (dcb * dcb + dcr * dcr));
 }
 
+/// [colorDistance] to a background colour, but a darker pixel whose chroma
+/// is the background's dimmed to its luma (a shadow) counts dY at half.
+int backgroundDistance(
+  int y,
+  int cb,
+  int cr,
+  int by,
+  int bcb,
+  int bcr,
+  int chromaTolerance,
+) {
+  final dy = y - by;
+  final dcb = cb - bcb;
+  final dcr = cr - bcr;
+  var luma = dy * dy;
+  if (dy < 0) {
+    // Chroma residuals against the dimmed background, scaled by by.
+    final rcb = (cb - 128) * by - (bcb - 128) * y;
+    final rcr = (cr - 128) * by - (bcr - 128) * y;
+    final limit = chromaTolerance * by;
+    if (rcb * rcb + rcr * rcr <= limit * limit) luma = luma ~/ 4;
+  }
+  return sqrtByte(luma + 2 * (dcb * dcb + dcr * dcr));
+}
+
 /// Floor square root of [v] (>= 0), clamped to 255.
 int sqrtByte(int v) => v >= 65025 ? 255 : _sqrtTable[v];
 

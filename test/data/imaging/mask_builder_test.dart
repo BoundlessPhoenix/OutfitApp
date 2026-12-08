@@ -32,6 +32,7 @@ const _floor = BackgroundColor(
   g: 40,
   b: 40,
   segments: 16,
+  shadowTolerance: 12,
 );
 
 /// A 100x80 Y'CbCr image of the floor with luma [lumaAt] where it isn't null.
@@ -74,7 +75,7 @@ void main() {
     });
   });
 
-  test('distanceMap takes the nearest background colour', () {
+  test('distanceMap takes the nearest, shadow-aware background colour', () {
     const light = BackgroundColor(
       y: 230,
       cb: 128,
@@ -83,6 +84,7 @@ void main() {
       g: 230,
       b: 230,
       segments: 4,
+      shadowTolerance: 12,
     );
     final ycc = Uint8List.fromList([
       40,
@@ -95,7 +97,8 @@ void main() {
       128,
       128,
     ]);
-    expect(distanceMap(ycc, const [_floor, light]), [0, 10, 90]);
+    // Darker neutral pixels count dY at half against the light colour.
+    expect(distanceMap(ycc, const [_floor, light]), [0, 5, 45]);
   });
 
   group('flood and holes', () {

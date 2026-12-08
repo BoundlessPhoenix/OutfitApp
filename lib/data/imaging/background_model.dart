@@ -14,6 +14,7 @@ final class BackgroundColor {
     required this.g,
     required this.b,
     required this.segments,
+    required this.shadowTolerance,
   });
 
   final int y;
@@ -23,8 +24,13 @@ final class BackgroundColor {
   final int g;
   final int b;
   final int segments;
+  final int shadowTolerance;
 
+  /// Shadow-aware distance from a pixel to this colour.
   int distanceTo(int y, int cb, int cr) =>
+      backgroundDistance(y, cb, cr, this.y, this.cb, this.cr, shadowTolerance);
+
+  int plainDistanceTo(int y, int cb, int cr) =>
       colorDistance(y, cb, cr, this.y, this.cb, this.cr);
 }
 
@@ -88,6 +94,7 @@ BackgroundModel buildBackgroundModel(
           g: _median(c, segments, 4),
           b: _median(c, segments, 5),
           segments: c.length,
+          shadowTolerance: params.shadowChromaTolerance,
         ),
     ],
     backgroundSegments: chosen.fold(0, (sum, c) => sum + c.length),

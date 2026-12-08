@@ -11,6 +11,7 @@ final class CutoutParams {
     this.minBorderBand = 3,
     this.segmentsPerSide = 4,
     this.clusterDistance = 20,
+    this.shadowChromaTolerance = 12,
     this.minClusterSegments = 3,
     this.maxBackgroundColors = 3,
     this.minBackgroundSegments = 4,
@@ -46,6 +47,9 @@ final class CutoutParams {
   final int minBorderBand;
   final int segmentsPerSide;
   final int clusterDistance;
+
+  /// Chroma drift still treated as a shadow on the background.
+  final int shadowChromaTolerance;
   final int minClusterSegments;
   final int maxBackgroundColors;
   final int minBackgroundSegments;

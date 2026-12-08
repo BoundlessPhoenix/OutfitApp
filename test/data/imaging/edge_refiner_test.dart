@@ -14,6 +14,7 @@ const _floor = BackgroundColor(
   g: 40,
   b: 40,
   segments: 16,
+  shadowTolerance: 12,
 );
 
 void main() {

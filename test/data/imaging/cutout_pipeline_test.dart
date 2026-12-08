@@ -115,6 +115,38 @@ void main() {
     });
   });
 
+  group('cast shadows stay floor', () {
+    // Shadows may move the clean scene's crop edges by one working pixel.
+    for (final (name, spec) in [
+      ("the photographer's 30% shadow on the bottom edge", photographerShadow),
+      ('a hard 40% lamp shadow touching the piece', lampShadow),
+    ]) {
+      test(name, () {
+        final (scene, result) = cut(spec);
+        expect(result.status, CutoutStatus.ok);
+        final crop = result.metrics.crop!;
+        final clean = cut(navyOnLight).$2.metrics.crop!;
+        expect((crop.left - clean.left).abs(), lessThanOrEqualTo(2));
+        expect((crop.top - clean.top).abs(), lessThanOrEqualTo(2));
+        expect((crop.width - clean.width).abs(), lessThanOrEqualTo(2));
+        expect((crop.height - clean.height).abs(), lessThanOrEqualTo(2));
+        expect(_iou(scene, result), greaterThanOrEqualTo(0.95));
+      });
+    }
+
+    // Neutral dark pieces look like deep shadows but must stay garment.
+    for (final (name, spec) in [
+      ('a black tee beside a shadow', blackOnLight),
+      ('a charcoal tee beside a shadow', charcoalOnLight),
+    ]) {
+      test(name, () {
+        final (scene, result) = cut(spec);
+        expect(result.status, CutoutStatus.ok);
+        expect(_iou(scene, result), greaterThanOrEqualTo(0.95));
+      });
+    }
+  });
+
   group('failures', () {
     for (final (name, spec, status) in [
       ('grey on near-grey', greyOnGrey, CutoutStatus.lowContrast),
@@ -307,7 +339,7 @@ void main() {
       };
       expect(hashes, {
         'whiteOnDark': 2861780706,
-        'harshLight': 1782883020,
+        'harshLight': 2004560928,
         'bagWithHandle': 3005762453,
       });
     });

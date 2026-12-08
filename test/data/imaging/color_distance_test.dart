@@ -68,6 +68,32 @@ void main() {
     });
   });
 
+  group('backgroundDistance', () {
+    int plain(List<int> p, List<int> b) =>
+        colorDistance(p[0], p[1], p[2], b[0], b[1], b[2]);
+    int shadowAware(List<int> p, List<int> b) =>
+        backgroundDistance(p[0], p[1], p[2], b[0], b[1], b[2], 12);
+
+    test('halves dY for a dimmed copy of the background', () {
+      expect(shadowAware([140, 128, 128], [230, 128, 128]), 45);
+      // (200, 100, 150) at half brightness; chroma scales towards 128.
+      expect(shadowAware([100, 114, 139], [200, 100, 150]), 55);
+      expect(plain([100, 114, 139], [200, 100, 150]), 103);
+    });
+
+    test('is plain for brighter pixels and other colours', () {
+      expect(shadowAware([220, 128, 128], [40, 128, 128]), 180);
+      // Navy on a light sheet: darker, but its chroma isn't the sheet's.
+      final navy = [45, 150, 120];
+      expect(shadowAware(navy, [233, 128, 128]), plain(navy, [233, 128, 128]));
+    });
+
+    test('black and charcoal stay far from a light sheet', () {
+      expect(shadowAware([22, 129, 128], [233, 127, 129]), 105);
+      expect(shadowAware([70, 129, 128], [233, 127, 129]), 81);
+    });
+  });
+
   group('sqrtByte', () {
     test('floors exact roots and their neighbours', () {
       for (var r = 0; r < 255; r++) {
