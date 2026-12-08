@@ -274,6 +274,9 @@ abstract final class AppWardrobe {
   static const double categoryArt = 36;
   static const int categoryColumns = 3;
 
+  /// Category tiles go two to a row above this text scale, one above [AppSheet.oneColumnTextScale].
+  static const double categoryTwoColumnScale = 1.2;
+
   /// Share of the screen height the detail photo may take.
   static const double detailImageFraction = 0.5;
   static const Duration previewSwap = Duration(milliseconds: 220);
