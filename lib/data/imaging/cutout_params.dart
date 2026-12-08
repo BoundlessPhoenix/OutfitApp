@@ -33,6 +33,7 @@ final class CutoutParams {
     this.minEdgeSoftness = 4,
     this.pngLevel = 6,
     this.jpegQuality = 90,
+    this.maxSourcePixels = 50000000,
   });
 
   final int minLongEdge;
@@ -80,4 +81,7 @@ final class CutoutParams {
   final int minEdgeSoftness;
   final int pngLevel;
   final int jpegQuality;
+
+  /// Bigger photos are refused before decoding, to bound memory.
+  final int maxSourcePixels;
 }

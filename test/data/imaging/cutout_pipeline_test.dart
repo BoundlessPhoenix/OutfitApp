@@ -472,6 +472,18 @@ void main() {
       }
       expect(edges, greaterThan(100));
     });
+
+    test('refuses photos above maxSourcePixels before decoding', () {
+      final scene = renderScene(whiteOnDark());
+      for (final bytes in [scene.png(), scene.jpeg()]) {
+        const limit = CutoutParams(maxSourcePixels: 960 * 720);
+        const tight = CutoutParams(maxSourcePixels: 960 * 720 - 1);
+        expect(decodeSource(bytes, limit), isNotNull);
+        expect(decodeSource(bytes, tight), isNull);
+        expect(runCutout(bytes, params: tight).status, CutoutStatus.unreadable);
+      }
+      expect(const CutoutParams().maxSourcePixels, 50000000);
+    });
   });
 
   test('boxBlur3 averages a 3x3 window with replicated edges', () {

@@ -173,13 +173,17 @@ CutoutResult runCutout(
 }
 
 /// Decodes, uprights and caps the photo as 8-bit RGB(A); null when it can't
-/// be read.
+/// be read or the header declares more than maxSourcePixels.
 img.Image? decodeSource(Uint8List bytes, CutoutParams params) {
   try {
-    final isJpeg = img.JpegDecoder().isValidFile(bytes);
-    var decoded = isJpeg
-        ? img.JpegDecoder().decode(bytes)
-        : _photoDecoder(bytes)?.decode(bytes, frame: 0);
+    final decoder = _photoDecoder(bytes);
+    final info = decoder?.startDecode(bytes);
+    if (decoder == null ||
+        info == null ||
+        info.width * info.height > params.maxSourcePixels) {
+      return null;
+    }
+    var decoded = decoder.decodeFrame(0);
     if (decoded == null || decoded.width < 1 || decoded.height < 1) {
       return null;
     }
@@ -407,6 +411,7 @@ Uint8List boxBlur3(Uint8List rgb, int width, int height) {
 // Photo formats with a magic number; TGA and friends would accept junk.
 img.Decoder? _photoDecoder(Uint8List bytes) {
   for (final decoder in <img.Decoder>[
+    img.JpegDecoder(),
     img.PngDecoder(),
     img.WebPDecoder(),
     img.GifDecoder(),
