@@ -51,6 +51,14 @@ class PieceDetailScreen extends ConsumerWidget {
 class _Details extends ConsumerWidget {
   const _Details({required this.item});
 
+  // Lines the rows up with the photo card.
+  static const _rowMargin = EdgeInsets.fromLTRB(
+    AppSpacing.lg,
+    AppSpacing.xl,
+    AppSpacing.lg,
+    0,
+  );
+
   final ClothingItem item;
 
   Future<void> _changeCategory(BuildContext context, WidgetRef ref) async {
@@ -126,10 +134,11 @@ class _Details extends ConsumerWidget {
             ),
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
         AppListSection(
+          margin: _rowMargin,
           children: [
             CupertinoListTile(
+              backgroundColorActivated: AppColors.chipBackground,
               title: const Text('Category'),
               additionalInfo: AppListValue(item.category.label),
               trailing: Icon(
@@ -142,8 +151,10 @@ class _Details extends ConsumerWidget {
           ],
         ),
         AppListSection(
+          margin: _rowMargin,
           children: [
             CupertinoListTile(
+              backgroundColorActivated: AppColors.chipBackground,
               title: Text(
                 'Delete Piece',
                 style: TextStyle(

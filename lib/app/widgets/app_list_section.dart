@@ -8,9 +8,13 @@ class AppListSection extends StatelessWidget {
     this.header,
     required this.children,
     this.footer,
+    this.margin,
   });
 
   final String? header;
+
+  /// Null keeps the iOS inset; pass one to line up with other cards.
+  final EdgeInsetsGeometry? margin;
   final Widget? footer;
   final List<Widget> children;
 
@@ -20,6 +24,7 @@ class AppListSection extends StatelessWidget {
     return CupertinoListSection.insetGrouped(
       header: header == null ? null : Text(header),
       footer: footer,
+      margin: margin,
       backgroundColor: AppColors.pageBackground.resolveFrom(context),
       separatorColor: AppColors.separator.resolveFrom(context),
       decoration: BoxDecoration(
