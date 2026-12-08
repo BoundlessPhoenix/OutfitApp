@@ -19,6 +19,7 @@ dependencies:
   flutter_riverpod: ^3.5.0
   go_router: ^18.1.4
   image: ^4.13.1
+  image_picker: ^1.2.4
   outfit_engine:
     path: packages/outfit_engine
   path: ^1.9.1
