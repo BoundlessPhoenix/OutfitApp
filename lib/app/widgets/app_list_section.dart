@@ -1,0 +1,53 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:outfit_app/app/theme.dart';
+
+/// Inset-grouped list section on the app's own surfaces.
+class AppListSection extends StatelessWidget {
+  const AppListSection({
+    super.key,
+    this.header,
+    required this.children,
+    this.footer,
+  });
+
+  final String? header;
+  final Widget? footer;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final header = this.header;
+    return CupertinoListSection.insetGrouped(
+      header: header == null ? null : Text(header),
+      footer: footer,
+      backgroundColor: AppColors.pageBackground.resolveFrom(context),
+      separatorColor: AppColors.separator.resolveFrom(context),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground.resolveFrom(context),
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+      ),
+      children: children,
+    );
+  }
+}
+
+/// A row's right-hand value; capped so large text truncates instead of overflowing.
+class AppListValue extends StatelessWidget {
+  const AppListValue(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+      ),
+      child: Text(
+        text,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: AppColors.secondaryText.resolveFrom(context)),
+      ),
+    );
+  }
+}
