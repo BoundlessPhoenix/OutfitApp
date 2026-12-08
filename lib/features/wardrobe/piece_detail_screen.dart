@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,7 +56,7 @@ class _Details extends ConsumerWidget {
     final repository = ref.read(wardrobeRepositoryProvider);
     final picked = await showCategorySheet(context, selected: item.category);
     if (picked == null || picked == item.category) return;
-    await HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     await repository.updateItem(item.id, category: picked);
   }
 
@@ -83,7 +85,7 @@ class _Details extends ConsumerWidget {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    await HapticFeedback.mediumImpact();
+    unawaited(HapticFeedback.mediumImpact());
     // Leave first, so the page slides away showing the piece, not a blank screen.
     if (context.mounted) context.pop();
     await repository.deleteItem(item.id);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,7 +34,7 @@ class AddPieceScreen extends ConsumerWidget {
 
     Future<void> save() async {
       if (!await controller.save()) return;
-      await HapticFeedback.lightImpact();
+      unawaited(HapticFeedback.lightImpact());
       if (context.mounted) context.pop();
     }
 
