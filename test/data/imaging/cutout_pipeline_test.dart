@@ -80,6 +80,17 @@ Uint8List _withSegment(Uint8List jpeg, int marker, List<int> payload) {
   ]);
 }
 
+/// Mean absolute RGB difference of two same-size images, x100.
+int _meanDiff(img.Image a, img.Image b) {
+  final x = a.getBytes(order: img.ChannelOrder.rgb);
+  final y = b.getBytes(order: img.ChannelOrder.rgb);
+  var sum = 0;
+  for (var i = 0; i < x.length; i++) {
+    sum += (x[i] - y[i]).abs();
+  }
+  return sum * 100 ~/ x.length;
+}
+
 void main() {
   final cache = <SceneSpec Function(), (Scene, CutoutResult)>{};
   (Scene, CutoutResult) cut(SceneSpec Function() spec) =>
@@ -451,11 +462,95 @@ void main() {
       }
     });
 
+    test('keeps 16-bit colour values', () {
+      for (final channels in [3, 4]) {
+        final deep = img.Image(
+          width: 300,
+          height: 200,
+          numChannels: channels,
+          format: img.Format.uint16,
+        );
+        for (final p in deep) {
+          p
+            ..r = 65535
+            ..g = 32768
+            ..b = 1000;
+          if (channels == 4) p.a = 65535;
+        }
+        final source = decodeSource(img.encodePng(deep), _params)!;
+        expect(source.numChannels, channels);
+        final p = source.getPixel(150, 100);
+        expect([p.r, p.g, p.b], [255, 128, 3]);
+        if (channels == 4) expect(p.a, 255);
+      }
+    });
+
+    test('expands a palette PNG to RGB', () {
+      final indexed = img.Image(
+        width: 300,
+        height: 200,
+        numChannels: 3,
+        withPalette: true,
+      );
+      indexed.palette!
+        ..setRgb(0, 10, 200, 30)
+        ..setRgb(1, 250, 5, 5);
+      for (final p in indexed) {
+        p.index = p.x >= 150 ? 1 : 0;
+      }
+      final source = decodeSource(img.encodePng(indexed), _params)!;
+      expect(source.hasPalette, isFalse);
+      expect(source.numChannels, 3);
+      final left = source.getPixel(10, 10);
+      final right = source.getPixel(290, 10);
+      expect([left.r, left.g, left.b], [10, 200, 30]);
+      expect([right.r, right.g, right.b], [250, 5, 5]);
+    });
+
     test('a big JPEG is capped to the source long edge', () {
       const small = CutoutParams(sourceLongEdge: 512);
       final jpeg = renderScene(whiteOnDark(width: 1200, height: 900)).jpeg();
       final source = decodeSource(jpeg, small)!;
       expect((source.width, source.height), (512, 384));
+    });
+
+    test('every EXIF orientation comes out upright when capped', () {
+      const small = CutoutParams(sourceLongEdge: 512);
+      // The red patch sits in one corner, so each wrong turn moves it.
+      final upright = renderScene(
+        SceneSpec(
+          width: 960,
+          height: 720,
+          floor: const SolidFloor(lightSheet),
+          pieces: [
+            Piece(trousers(470, 120, 640, 300), navy),
+            const Piece(Box(80, 60, 300, 150), red),
+          ],
+        ),
+      ).toImage();
+      final reference = decodeSource(img.encodeJpg(upright), small)!;
+      img.Image copy() => img.Image.from(upright);
+      final stored = {
+        1: copy(),
+        2: img.flipHorizontal(copy()),
+        3: img.copyRotate(upright, angle: 180),
+        4: img.flipVertical(copy()),
+        5: img.copyRotate(img.flipHorizontal(copy()), angle: -90),
+        6: img.copyRotate(upright, angle: -90),
+        7: img.copyRotate(img.flipHorizontal(copy()), angle: 90),
+        8: img.copyRotate(upright, angle: 90),
+      };
+      for (final MapEntry(key: orientation, value: image) in stored.entries) {
+        image.exif.imageIfd.orientation = orientation;
+        final source = decodeSource(img.encodeJpg(image), small)!;
+        final reason = 'orientation $orientation';
+        expect((source.width, source.height), (512, 384), reason: reason);
+        final patch = source.getPixel(101, 56);
+        expect(patch.r, greaterThan(150), reason: reason);
+        expect(patch.g, lessThan(80), reason: reason);
+        // JPEG's asymmetric quantisation alone differs a little when turned.
+        expect(_meanDiff(source, reference), lessThan(150), reason: reason);
+      }
     });
 
     test('a capped cut-out PNG keeps its edge colour', () {
