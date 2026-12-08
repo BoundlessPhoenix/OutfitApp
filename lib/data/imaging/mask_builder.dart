@@ -80,7 +80,15 @@ MaskResult buildMask(
 
   final holeArea = (params.holeAreaBp * n + 9999) ~/ 10000;
   var mask = floodBackground(distance, width, height, threshold);
-  reclaimHoles(mask, distance, width, height, threshold, holeArea);
+  reclaimHoles(
+    mask,
+    distance,
+    width,
+    height,
+    threshold,
+    holeArea,
+    floorNoise(mask, distance, params.holeNoiseMargin),
+  );
   mask = openMask(mask, width, height, params.openRadius);
   mask = closeMask(mask, width, height, params.closeRadius);
   keepLargeComponents(
@@ -149,6 +157,29 @@ int _plainDistance(Uint8List ycc, int p, List<BackgroundColor> background) {
     if (d < best) best = d;
   }
   return best;
+}
+
+/// About the 95th percentile of the flooded floor's distance: twice its
+/// median plus [margin], so cast shadows on the floor don't inflate it.
+int floorNoise(Uint8List mask, Uint8List distance, int margin) {
+  final histogram = Int32List(256);
+  var count = 0;
+  for (var i = 0; i < mask.length; i++) {
+    if (mask[i] == 1) continue;
+    histogram[distance[i]]++;
+    count++;
+  }
+  return count == 0 ? margin : 2 * _percentile(histogram, count, 50) + margin;
+}
+
+// Lowest value whose cumulative count reaches [percent] of [count].
+int _percentile(Int32List histogram, int count, int percent) {
+  var cumulative = 0;
+  for (var v = 0; v < 256; v++) {
+    cumulative += histogram[v];
+    if (cumulative * 100 >= count * percent) return v;
+  }
+  return 255;
 }
 
 /// Exact integer Otsu; a run of equal maxima (empty bins) picks its middle.
@@ -246,7 +277,8 @@ Uint8List floodBackground(
   return mask;
 }
 
-/// Big enclosed regions close to the floor colour become holes.
+/// Big enclosed regions that look like the floor (upper quartile of their
+/// distance within [noise]) become holes; prints near the floor colour stay.
 void reclaimHoles(
   Uint8List mask,
   Uint8List distance,
@@ -254,7 +286,9 @@ void reclaimHoles(
   int height,
   int threshold,
   int minArea,
+  int noise,
 ) {
+  final histogram = Int32List(256);
   bool candidate(int i) => mask[i] == 1 && distance[i] < threshold;
   _forEachComponent(width, height, candidate, eightConnected: true, (
     queue,
@@ -263,11 +297,11 @@ void reclaimHoles(
   ) {
     final area = end - start;
     if (area < minArea) return;
-    var total = 0;
+    histogram.fillRange(0, 256, 0);
     for (var k = start; k < end; k++) {
-      total += distance[queue[k]];
+      histogram[distance[queue[k]]]++;
     }
-    if (total * 2 > threshold * area) return;
+    if (_percentile(histogram, area, 75) > noise) return;
     for (var k = start; k < end; k++) {
       mask[queue[k]] = 0;
     }

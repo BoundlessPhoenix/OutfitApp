@@ -135,14 +135,22 @@ void main() {
 
     test('a big enclosed floor region becomes a hole', () {
       final mask = floodBackground(distance, 9, 9, 64);
-      reclaimHoles(mask, distance, 9, 9, 64, 25);
+      reclaimHoles(mask, distance, 9, 9, 64, 25, 4);
       expect(_rows(mask, 9)[4], '.#.....#.');
     });
 
     test('a smaller region stays', () {
       final mask = floodBackground(distance, 9, 9, 64);
-      reclaimHoles(mask, distance, 9, 9, 64, 26);
+      reclaimHoles(mask, distance, 9, 9, 64, 26, 4);
       expect(_rows(mask, 9)[4], '.#######.');
+    });
+
+    test('floorNoise is twice the flooded median plus the margin', () {
+      final mask = floodBackground(distance, 9, 9, 64);
+      final noisy = Uint8List.fromList([
+        for (var i = 0; i < 81; i++) mask[i] == 0 ? i % 3 : 200,
+      ]);
+      expect(floorNoise(mask, noisy, 4), 2 * 1 + 4);
     });
 
     test('a region far from the floor colour stays', () {
@@ -150,8 +158,19 @@ void main() {
         for (final d in distance) d == 0 ? 40 : d,
       ]);
       final mask = floodBackground(tinted, 9, 9, 64);
-      reclaimHoles(mask, tinted, 9, 9, 64, 1);
+      reclaimHoles(mask, tinted, 9, 9, 64, 1, 4);
       expect(_rows(mask, 9)[4], '.#######.');
+    });
+
+    test('a print just past the floor noise stays', () {
+      final printed = Uint8List.fromList([
+        for (final d in distance) d == 0 ? 5 : d,
+      ]);
+      final mask = floodBackground(printed, 9, 9, 64);
+      reclaimHoles(mask, printed, 9, 9, 64, 1, 4);
+      expect(_rows(mask, 9)[4], '.#######.');
+      reclaimHoles(mask, printed, 9, 9, 64, 1, 5);
+      expect(_rows(mask, 9)[4], '.#.....#.');
     });
   });
 

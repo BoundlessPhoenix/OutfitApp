@@ -563,6 +563,37 @@ SceneSpec printedDress() => SceneSpec(
   ],
 );
 
+/// Graphic tees whose logo is close to the floor colour.
+SceneSpec blackLogoTee() =>
+    _logoTee(darkFloor, white, const Rgb(18, 18, 18), _logo, 18);
+SceneSpec charcoalLogoTee() =>
+    _logoTee(darkFloor, white, const Rgb(55, 52, 50), _logo, 19);
+SceneSpec whiteLogoTee() =>
+    _logoTee(lightSheet, navy, const Rgb(245, 245, 245), _logo, 20);
+
+/// A logo of about 0.6% of the frame.
+SceneSpec smallLogoTee() => _logoTee(
+  darkFloor,
+  white,
+  const Rgb(18, 18, 18),
+  const Box(440, 330, 520, 380),
+  21,
+);
+
+const _logo = Box(400, 300, 560, 420);
+
+SceneSpec _logoTee(Rgb floor, Rgb garment, Rgb ink, Shape logo, int seed) =>
+    SceneSpec(
+      width: 960,
+      height: 720,
+      floor: SolidFloor(floor),
+      noise: 6,
+      seed: seed,
+      pieces: [
+        Piece(tee(480, 360, 430), garment, prints: [(logo, ink)]),
+      ],
+    );
+
 SceneSpec touchingBottom() => SceneSpec(
   width: 960,
   height: 720,

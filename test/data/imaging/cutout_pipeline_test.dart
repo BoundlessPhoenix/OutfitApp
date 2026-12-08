@@ -115,6 +115,22 @@ void main() {
     });
   });
 
+  group('prints near the floor colour stay opaque', () {
+    for (final (name, spec) in [
+      ('black logo on a white tee, dark floor', blackLogoTee),
+      ('charcoal logo on a white tee, dark floor', charcoalLogoTee),
+      ('white logo on a navy tee, light sheet', whiteLogoTee),
+      ('small black logo', smallLogoTee),
+    ]) {
+      test(name, () {
+        final (scene, result) = cut(spec);
+        expect(result.status, CutoutStatus.ok);
+        expect(_alphaAt(result, 480, 356), 255);
+        expect(_iou(scene, result), greaterThanOrEqualTo(0.95));
+      });
+    }
+  });
+
   group('cast shadows stay floor', () {
     // Shadows may move the clean scene's crop edges by one working pixel.
     for (final (name, spec) in [

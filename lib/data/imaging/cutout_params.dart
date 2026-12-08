@@ -19,6 +19,7 @@ final class CutoutParams {
     this.maxThreshold = 64,
     this.minSeparabilityBp = 5500,
     this.holeAreaBp = 40,
+    this.holeNoiseMargin = 4,
     this.openRadius = 1,
     this.closeRadius = 2,
     this.keepComponentBp = 1500,
@@ -59,6 +60,9 @@ final class CutoutParams {
 
   /// Min area of a kept enclosed hole; smaller leftover holes are filled.
   final int holeAreaBp;
+
+  /// Added to twice the floor's median distance to accept a hole.
+  final int holeNoiseMargin;
   final int openRadius;
   final int closeRadius;
 
