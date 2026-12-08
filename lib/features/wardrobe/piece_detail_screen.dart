@@ -16,18 +16,29 @@ import 'package:outfit_app/features/wardrobe/category_ui.dart';
 import 'package:outfit_app/features/wardrobe/widgets/category_picker.dart';
 
 /// One piece: its cutout, its category, and Delete Piece.
-class PieceDetailScreen extends ConsumerWidget {
+class PieceDetailScreen extends ConsumerStatefulWidget {
   const PieceDetailScreen({super.key, required this.id});
 
   final String id;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final item = ref.watch(
-      wardrobeItemsProvider.select(
-        (items) => items.value?.where((i) => i.id == id).firstOrNull,
-      ),
-    );
+  ConsumerState<PieceDetailScreen> createState() => _PieceDetailScreenState();
+}
+
+class _PieceDetailScreenState extends ConsumerState<PieceDetailScreen> {
+  // Still drawn while the page slides away after a delete.
+  ClothingItem? _last;
+
+  @override
+  Widget build(BuildContext context) {
+    final item =
+        ref.watch(
+          wardrobeItemsProvider.select(
+            (items) => items.value?.where((i) => i.id == widget.id).firstOrNull,
+          ),
+        ) ??
+        _last;
+    _last = item;
     return CupertinoPageScaffold(
       backgroundColor: AppColors.pageBackground,
       navigationBar: CupertinoNavigationBar(
@@ -66,7 +77,22 @@ class _Details extends ConsumerWidget {
     final picked = await showCategorySheet(context, selected: item.category);
     if (picked == null || picked == item.category) return;
     unawaited(HapticFeedback.selectionClick());
-    await repository.updateItem(item.id, category: picked);
+    try {
+      await repository.updateItem(item.id, category: picked);
+    } catch (_) {
+      if (!context.mounted) return;
+      await showAppSheet<void>(
+        context,
+        builder: (context) => AppSheetFrame(
+          title: "Couldn't Change Category",
+          message: 'Try again in a moment.',
+          child: AppButton(
+            label: 'OK',
+            onPressed: () => closeAppSheet<void>(context),
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
@@ -97,7 +123,11 @@ class _Details extends ConsumerWidget {
     unawaited(HapticFeedback.mediumImpact());
     // Leave first, so the page slides away showing the piece, not a blank screen.
     if (context.mounted) context.pop();
-    await repository.deleteItem(item.id);
+    try {
+      await repository.deleteItem(item.id);
+    } catch (_) {
+      // The page is gone; a piece that survives just stays in the grid.
+    }
   }
 
   @override

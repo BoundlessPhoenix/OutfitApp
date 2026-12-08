@@ -162,6 +162,75 @@ void main() {
       );
     });
 
+    testWidgets(
+      'the piece stays drawn while the page slides away after delete',
+      (tester) async {
+        final app = await pumpWardrobe(tester);
+        await openPiece(tester, 'coat');
+        await tester.tap(find.text('Delete Piece'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete'));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+
+        // The row is gone from the database, but the page is mid-slide.
+        expect(app.repository.deleted, ['coat']);
+        expect((await app.items()).map((i) => i.id), isNot(contains('coat')));
+        final detail = find.byType(PieceDetailScreen);
+        expect(detail, findsOneWidget);
+        expect(
+          tester.getTopLeft(detail).dx,
+          allOf(greaterThan(0), lessThan(_phone.width)),
+        );
+        expect(
+          find.descendant(of: detail, matching: find.text('Outerwear')),
+          findsWidgets,
+        );
+        expect(findPieceImage('wardrobe/coat/display.png'), findsOneWidget);
+
+        await tester.pumpAndSettle();
+        expect(detail, findsNothing);
+      },
+    );
+
+    testWidgets('a failed delete after leaving is ignored', (tester) async {
+      final app = await pumpWardrobe(tester);
+      await openPiece(tester, 'coat');
+      app.repository.failWith = Exception('locked');
+      await tester.tap(find.text('Delete Piece'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(PieceDetailScreen), findsNothing);
+      expect(
+        find.byWidgetPredicate((w) => w is PieceTile && w.item.id == 'coat'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a failed category change says so and keeps the old one', (
+      tester,
+    ) async {
+      final app = await pumpWardrobe(tester);
+      await openPiece(tester, 'coat');
+      app.repository.failWith = Exception('locked');
+      await tester.tap(find.text('Category'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dress').last);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text("Couldn't Change Category"), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      app.repository.failWith = null;
+      final coat = (await app.items()).firstWhere((i) => i.id == 'coat');
+      expect(coat.category, ClothingCategory.outerwear);
+    });
+
     testWidgets('arrow keys do nothing on the detail screen', (tester) async {
       await pumpWardrobe(tester);
       await openPiece(tester, 'coat');
