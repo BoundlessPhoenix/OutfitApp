@@ -12,13 +12,14 @@ import 'package:outfit_app/app/widgets/theme_toggle.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/settings/settings_screen.dart';
 
+import '../helpers/fixture_wardrobe.dart';
 import '../helpers/test_app.dart';
 
 Future<void> pumpSettings(WidgetTester tester) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await pumpTestApp(tester);
+  await pumpTestApp(tester, items: fixtureWardrobe, outfitSeed: fixtureSeed);
   await tester.pumpAndSettle();
   await tester.tap(
     find.descendant(

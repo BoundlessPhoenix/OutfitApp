@@ -12,6 +12,7 @@ import 'package:outfit_app/features/saved/saved_screen.dart';
 import 'package:outfit_app/features/settings/settings_screen.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
 
+import '../helpers/fixture_wardrobe.dart';
 import '../helpers/test_app.dart';
 
 Future<void> pumpAppAt(
@@ -22,7 +23,7 @@ Future<void> pumpAppAt(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await pumpTestApp(tester);
+  await pumpTestApp(tester, items: fixtureWardrobe, outfitSeed: fixtureSeed);
   await tester.pumpAndSettle();
   await goTo(tester, route);
 }

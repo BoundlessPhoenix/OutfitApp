@@ -2,10 +2,13 @@ import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/theme.dart';
-import 'package:outfit_app/app/widgets/piece_art.dart';
-import 'package:outfit_app/features/outfits/outfit_preview_models.dart';
+import 'package:outfit_app/domain/clothing_item.dart';
+import 'package:outfit_app/features/outfits/outfit_view.dart';
+import 'package:outfit_app/features/outfits/widgets/piece_image.dart';
+import 'package:outfit_app/features/wardrobe/category_ui.dart';
+import 'package:outfit_engine/outfit_engine.dart';
 
-/// The outfit as a head-to-toe stack, always [size], with the art scaled to fit.
+/// The outfit as a head-to-toe stack, always [size], with the pictures scaled to fit.
 class OutfitCard extends StatelessWidget {
   const OutfitCard({
     super.key,
@@ -14,43 +17,72 @@ class OutfitCard extends StatelessWidget {
     this.labels = 0,
   });
 
-  final SampleOutfit outfit;
+  final OutfitView outfit;
   final Size size;
 
-  /// 0 shows pictures only; 1 slides them left and shows each piece's name.
+  /// 0 shows pictures only; 1 slides them left and shows each piece's category.
   final double labels;
 
   static const double padding = AppSpacing.md;
   static const double gap = AppSpacing.sm;
 
-  /// Shortest card that still shows any outfit's art at the floor.
-  static double get minHeight {
-    const slots = PieceSlot.values;
-    final weight = slots.fold<double>(
-      0,
-      (sum, s) => sum + PieceRow.weightFor(s),
-    );
-    return padding * 2 +
-        gap * (slots.length - 1) +
-        weight * AppOutfitCard.minArtUnit;
-  }
+  /// The tallest outfits the generator can make: top and bottoms, or a dress, plus every extra.
+  static const List<List<ClothingCategory>> _largestOutfits = [
+    [
+      ClothingCategory.outerwear,
+      ClothingCategory.top,
+      ClothingCategory.bottom,
+      ClothingCategory.shoes,
+      ClothingCategory.accessory,
+    ],
+    [
+      ClothingCategory.outerwear,
+      ClothingCategory.dress,
+      ClothingCategory.shoes,
+      ClothingCategory.accessory,
+    ],
+  ];
 
-  /// Art scale that fits [outfit] into [height], capped by the token limit.
-  static double artUnitFor(SampleOutfit outfit, double height) {
+  /// Shortest card that still shows any outfit's pictures at the floor.
+  static double get minHeight => _largestOutfits
+      .map(
+        (categories) =>
+            padding * 2 +
+            gap * (categories.length - 1) +
+            _weight(categories) * AppOutfitCard.minArtUnit,
+      )
+      .reduce(math.max);
+
+  static double _weight(Iterable<ClothingCategory> categories) =>
+      categories.fold<double>(0, (sum, c) => sum + PieceRow.weightFor(c));
+
+  /// Picture scale that fits [outfit] into [height], capped by the token limit.
+  static double artUnitFor(OutfitView outfit, double height) {
     final pieces = outfit.pieces;
-    final weight = pieces.fold<double>(
-      0,
-      (sum, p) => sum + PieceRow.weightFor(p.slot),
-    );
+    final weight = _weight(pieces.map((p) => p.category));
     final free = height - padding * 2 - gap * (pieces.length - 1);
     return math.max(0, math.min(free / weight, AppOutfitCard.maxArtUnit));
   }
 
+  /// Each piece's picture box on a card of [size], in body order.
+  static List<Size> pictureSizes(OutfitView outfit, Size size) {
+    final width = (size.width - padding * 2) * AppOutfitCard.tileWidthFraction;
+    final artUnit = artUnitFor(outfit, size.height);
+    return [
+      for (final piece in outfit.pieces)
+        // Whole pixels, so rounding never makes the card scroll and steal vertical drags.
+        Size(
+          width,
+          (PieceRow.weightFor(piece.category) * artUnit).floorToDouble(),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pieces = outfit.piecesInBodyOrder;
+    final pieces = outfit.pieces;
     final inner = size.width - padding * 2;
-    final artUnit = artUnitFor(outfit, size.height);
+    final pictures = pictureSizes(outfit, size);
     return Container(
       width: size.width,
       height: size.height,
@@ -66,7 +98,7 @@ class OutfitCard extends StatelessWidget {
           ),
         ],
       ),
-      // Pictures always fit; only names at very large text can scroll inside the card.
+      // Pictures always fit; only labels at very large text can scroll inside the card.
       child: SingleChildScrollView(
         primary: false,
         child: ConstrainedBox(
@@ -81,7 +113,7 @@ class OutfitCard extends StatelessWidget {
                 PieceRow(
                   piece: pieces[i],
                   innerWidth: inner,
-                  artUnit: artUnit,
+                  picture: pictures[i],
                   labels: labels,
                 ),
               ],
@@ -98,41 +130,36 @@ class PieceRow extends StatelessWidget {
     super.key,
     required this.piece,
     required this.innerWidth,
-    required this.artUnit,
+    required this.picture,
     required this.labels,
   });
 
-  final SamplePiece piece;
+  final ClothingItem piece;
   final double innerWidth;
-  final double artUnit;
+  final Size picture;
   final double labels;
 
-  /// Relative art height per slot: trousers are long, shoes are short.
-  static double weightFor(PieceSlot slot) => switch (slot) {
-    PieceSlot.outerwear || PieceSlot.top => 100,
-    PieceSlot.bottom => 116,
-    PieceSlot.shoes || PieceSlot.accessory => 64,
+  /// Relative picture height per category: trousers are long, shoes are short, a dress is both.
+  static double weightFor(ClothingCategory category) => switch (category) {
+    ClothingCategory.outerwear || ClothingCategory.top => 100,
+    ClothingCategory.dress => 216,
+    ClothingCategory.bottom => 116,
+    ClothingCategory.shoes || ClothingCategory.accessory => 64,
   };
 
   @override
   Widget build(BuildContext context) {
-    final tileWidth = innerWidth * AppOutfitCard.tileWidthFraction;
-    final centreShift = (innerWidth - tileWidth) / 2 * (1 - labels);
+    final centreShift = (innerWidth - picture.width) / 2 * (1 - labels);
+    final label = piece.category.label;
     return Semantics(
       container: true,
       excludeSemantics: true,
-      label: '${piece.slot.label}: ${piece.name}',
+      label: label,
       child: Row(
         children: [
           Transform.translate(
             offset: Offset(centreShift, 0),
-            child: PieceArt(
-              shape: piece.shape,
-              color: piece.color,
-              width: tileWidth,
-              // Whole pixels, so rounding never makes the card scroll and steal vertical drags.
-              height: (weightFor(piece.slot) * artUnit).floorToDouble(),
-            ),
+            child: PieceImage(item: piece, size: picture),
           ),
           if (labels > 0) ...[
             const SizedBox(width: AppSpacing.lg),
@@ -141,14 +168,7 @@ class PieceRow extends StatelessWidget {
                 opacity: labels,
                 child: Transform.translate(
                   offset: Offset(AppOutfitCard.labelSlide * (1 - labels), 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(piece.name, style: AppText.headline(context)),
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(piece.slot.label, style: AppText.footnote(context)),
-                    ],
-                  ),
+                  child: Text(label, style: AppText.headline(context)),
                 ),
               ),
             ),

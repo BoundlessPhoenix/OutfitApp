@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:outfit_app/app/app.dart';
@@ -11,6 +12,7 @@ import 'package:outfit_app/app/widgets/cutout_image.dart';
 import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
 import 'package:outfit_app/data/providers.dart';
+import 'package:outfit_app/data/settings_repository.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
 import 'package:outfit_app/data/storage/cutout_runner.dart';
 import 'package:outfit_app/data/storage/staged_piece.dart';
@@ -45,6 +47,8 @@ Future<TestApp> pumpTestApp(
   FakePhotoSource? photos,
   FakeCutoutRunner? runner,
   Size? size,
+  int? outfitSeed,
+  int? outfitIndex,
 }) async {
   if (size != null) {
     tester.view.physicalSize = size;
@@ -54,6 +58,7 @@ Future<TestApp> pumpTestApp(
   final db = openTestDatabase();
   final repository = FakeWardrobeRepository(db);
   await repository.seed(items);
+  await saveOutfitPosition(db, seed: outfitSeed, index: outfitIndex);
   final app = TestApp(
     db: db,
     repository: repository,
@@ -63,12 +68,9 @@ Future<TestApp> pumpTestApp(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        appStorageProvider.overrideWithValue(FakeWardrobeRepository.storage),
-        appDatabaseProvider.overrideWithValue(db),
-        wardrobeRepositoryProvider.overrideWithValue(repository),
+        ...testOverrides(db, repository: repository),
         cutoutRunnerProvider.overrideWithValue(app.runner),
         photoSourceProvider.overrideWithValue(app.photos),
-        pieceImageProvider.overrideWithValue(FakePieceImage.new),
       ],
       child: const OutfitApp(),
     ),
@@ -80,6 +82,34 @@ Future<TestApp> pumpTestApp(
     await db.close();
   });
   return app;
+}
+
+/// The database, repository and picture fakes, for pumping a single screen.
+List<Override> testOverrides(
+  AppDatabase db, {
+  FakeWardrobeRepository? repository,
+}) => [
+  appStorageProvider.overrideWithValue(FakeWardrobeRepository.storage),
+  appDatabaseProvider.overrideWithValue(db),
+  wardrobeRepositoryProvider.overrideWithValue(
+    repository ?? FakeWardrobeRepository(db),
+  ),
+  pieceImageProvider.overrideWithValue(FakePieceImage.new),
+];
+
+/// Stores the outfit seed and position as if an earlier run had saved them.
+Future<void> saveOutfitPosition(AppDatabase db, {int? seed, int? index}) async {
+  for (final (key, value) in [
+    (SettingsRepository.outfitSeedKey, seed),
+    (SettingsRepository.outfitIndexKey, index),
+  ]) {
+    if (value == null) continue;
+    await db
+        .into(db.appSettings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion.insert(key: key, value: '$value'),
+        );
+  }
 }
 
 /// An empty in-memory database whose streams close with it.
@@ -279,8 +309,11 @@ class FakePieceImage extends MemoryImage {
 
 /// Pictures on screen of the stored [path]; a cutout and its halo count once.
 Finder findPieceImage(String path) => find.byElementPredicate((element) {
-  bool shows(ImageProvider<Object> image) =>
-      image is FakePieceImage && image.path == path;
+  bool shows(ImageProvider<Object> image) => switch (image) {
+    ResizeImage(:final imageProvider) => shows(imageProvider),
+    FakePieceImage(path: final shown) => shown == path,
+    _ => false,
+  };
   return switch (element.widget) {
     CutoutImage(:final image) => shows(image),
     Image(:final image) =>

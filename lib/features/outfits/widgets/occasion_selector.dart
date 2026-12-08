@@ -1,7 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/app_sheet.dart';
-import 'package:outfit_app/features/outfits/outfit_preview_models.dart';
+import 'package:outfit_app/features/outfits/occasions.dart';
 
 /// Pill showing the current occasion; tapping it opens the occasion sheet.
 class OccasionSelector extends StatelessWidget {
@@ -11,7 +11,7 @@ class OccasionSelector extends StatelessWidget {
     required this.onPressed,
   });
 
-  final SampleOccasion occasion;
+  final Occasion occasion;
   final VoidCallback onPressed;
 
   @override
@@ -71,7 +71,7 @@ class OccasionSelector extends StatelessWidget {
 /// Bottom sheet of occasion tiles with the current one highlighted; returns the chosen index.
 Future<int?> showOccasionSheet(
   BuildContext context, {
-  required List<SampleOccasion> occasions,
+  required List<Occasion> occasions,
   required int selectedIndex,
 }) {
   return showAppSheet<int>(
