@@ -457,6 +457,21 @@ void main() {
       final source = decodeSource(jpeg, small)!;
       expect((source.width, source.height), (512, 384));
     });
+
+    test('a capped cut-out PNG keeps its edge colour', () {
+      const small = CutoutParams(sourceLongEdge: 512);
+      final source = decodeSource(renderScene(precutPiece()).png(), small)!;
+      expect((source.width, source.height), (512, 384));
+      var edges = 0;
+      for (final p in source) {
+        if (p.a < 64 || p.a == 255) continue;
+        edges++;
+        expect((p.r - red.r).abs(), lessThanOrEqualTo(6));
+        expect((p.g - red.g).abs(), lessThanOrEqualTo(6));
+        expect((p.b - red.b).abs(), lessThanOrEqualTo(6));
+      }
+      expect(edges, greaterThan(100));
+    });
   });
 
   test('boxBlur3 averages a 3x3 window with replicated edges', () {

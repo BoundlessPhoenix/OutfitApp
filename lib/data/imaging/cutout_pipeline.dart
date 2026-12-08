@@ -195,6 +195,10 @@ img.Image? decodeSource(Uint8List bytes, CutoutParams params) {
     final resized = w != width || h != height;
     final turnedUp = orientation == 1 ? decoded : img.bakeOrientation(decoded);
     if (!resized) return turnedUp;
+    if (decoded.numChannels == 4) {
+      // Premultiplied, so transparent pixels don't darken the edges.
+      return resizeRgba(turnedUp, w, h);
+    }
     return img.copyResize(
       turnedUp,
       width: w,
