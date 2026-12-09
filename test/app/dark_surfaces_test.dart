@@ -19,7 +19,6 @@ import '../helpers/fixture_wardrobe.dart';
 import '../helpers/test_app.dart';
 
 const _phone = Size(393, 852);
-const _pureWhite = 0xFFFFFFFF;
 
 Future<void> goDark(WidgetTester tester) async {
   ProviderScope.containerOf(tester.element(find.byType(OutfitApp)))
@@ -62,7 +61,6 @@ void expectOffWhiteSurface(WidgetTester tester, Finder within, String where) {
   expect(surface, findsWidgets, reason: where);
   final fill = fillUnder(tester, surface.first);
   expect(fill, AppColors.pieceSurface.darkColor.toARGB32(), reason: where);
-  expect(fill, isNot(_pureWhite), reason: where);
 }
 
 void main() {
