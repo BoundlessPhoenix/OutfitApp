@@ -3,6 +3,6 @@ import 'package:test/test.dart';
 
 void main() {
   test('rulesVersion is pinned; bumping it must be a deliberate edit', () {
-    expect(rulesVersion, 0);
+    expect(rulesVersion, 1);
   });
 }

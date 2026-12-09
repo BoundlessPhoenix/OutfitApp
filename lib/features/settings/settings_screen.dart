@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:outfit_app/app/app_brightness.dart';
 import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/app_list_section.dart';
 import 'package:outfit_app/app/widgets/tab_page.dart';
 import 'package:outfit_app/app/widgets/theme_toggle.dart';
 
@@ -19,7 +20,7 @@ class SettingsScreen extends ConsumerWidget {
           top: false,
           sliver: SliverList.list(
             children: [
-              _Section(
+              AppListSection(
                 header: 'Look',
                 children: [
                   CupertinoListTile(
@@ -35,7 +36,7 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              _Section(
+              AppListSection(
                 header: 'Your Data',
                 footer: Text(
                   'Your wardrobe stays on this phone.',
@@ -44,16 +45,16 @@ class SettingsScreen extends ConsumerWidget {
                 children: const [
                   CupertinoListTile(
                     title: Text('Back Up Wardrobe'),
-                    additionalInfo: _Value('Coming Soon'),
+                    additionalInfo: AppListValue('Coming Soon'),
                   ),
                 ],
               ),
-              const _Section(
+              const AppListSection(
                 header: 'About',
                 children: [
                   CupertinoListTile(
                     title: Text('Version'),
-                    additionalInfo: _Value('0.1.0'),
+                    additionalInfo: AppListValue('0.1.0'),
                   ),
                 ],
               ),
@@ -62,30 +63,6 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Inset-grouped section on the app's own surfaces.
-class _Section extends StatelessWidget {
-  const _Section({required this.header, required this.children, this.footer});
-
-  final String header;
-  final Widget? footer;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return CupertinoListSection.insetGrouped(
-      header: Text(header),
-      footer: footer,
-      backgroundColor: AppColors.pageBackground.resolveFrom(context),
-      separatorColor: AppColors.separator.resolveFrom(context),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground.resolveFrom(context),
-        borderRadius: BorderRadius.circular(AppRadius.tile),
-      ),
-      children: children,
     );
   }
 }
@@ -107,27 +84,6 @@ class _ModeLabel extends StatelessWidget {
         children: [...previous, ?current],
       ),
       child: Text(dark ? 'Dark Mode' : 'Light Mode', key: ValueKey(dark)),
-    );
-  }
-}
-
-/// Right-hand value; capped so large text truncates instead of overflowing.
-class _Value extends StatelessWidget {
-  const _Value(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: MediaQuery.sizeOf(context).width * 0.4,
-      ),
-      child: Text(
-        text,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: AppColors.secondaryText.resolveFrom(context)),
-      ),
     );
   }
 }

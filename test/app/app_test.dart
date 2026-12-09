@@ -1,24 +1,31 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:outfit_app/app/app.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
+import 'package:outfit_app/app/widgets/add_piece_button.dart';
 import 'package:outfit_app/app/widgets/theme_toggle.dart';
+import 'package:outfit_app/domain/clothing_item.dart';
+import 'package:outfit_app/features/outfits/occasions.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
-import 'package:outfit_app/features/outfits/sample_outfits.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/saved/saved_screen.dart';
 import 'package:outfit_app/features/settings/settings_screen.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
 
-Future<void> pumpApp(WidgetTester tester) async {
+import '../helpers/fixture_wardrobe.dart';
+import '../helpers/test_app.dart';
+
+Future<void> pumpApp(WidgetTester tester, {List<ClothingItem>? items}) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const ProviderScope(child: OutfitApp()));
+  await pumpTestApp(
+    tester,
+    items: items ?? fixtureWardrobe,
+    outfitSeed: fixtureSeed,
+  );
   await tester.pumpAndSettle();
 }
 
@@ -78,11 +85,9 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    final interview = sampleOccasions.firstWhere(
-      (o) => o.label == 'Job Interview',
-    );
+    final interview = occasions.firstWhere((o) => o.label == 'Job Interview');
 
-    await tester.tap(find.text(sampleOccasions.first.label));
+    await tester.tap(find.text(occasions.first.label));
     await tester.pumpAndSettle();
     await tester.tap(find.text(interview.label));
     await tester.pumpAndSettle();
@@ -164,12 +169,21 @@ void main() {
   });
 
   testWidgets('Wardrobe has "Add a Piece" but no nav-bar plus', (tester) async {
-    await pumpApp(tester);
+    // Empty, so the grid's own plus tile isn't there to confuse the check.
+    await pumpApp(tester, items: const []);
     await tester.tap(tabBarItem('Wardrobe'));
     await tester.pumpAndSettle();
 
     expect(find.text('Add a Piece'), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.add), findsNothing);
+    // The only plus is the one on the Add a Piece button itself.
+    expect(find.byIcon(CupertinoIcons.add), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AddPieceButton),
+        matching: find.byIcon(CupertinoIcons.add),
+      ),
+      findsOneWidget,
+    );
   });
 
   for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
@@ -226,16 +240,15 @@ void main() {
       (tester) async {
         await pumpApp(tester);
         final card = find.byType(OutfitCard);
-        final outfits = sampleOccasions.first.outfits;
         int highlighted() => tester
             .widget<FloatingTabBar>(find.byType(FloatingTabBar))
             .currentIndex;
-        Object shown() => tester.widget<OutfitCard>(card).outfit;
+        List<String> shown() => tester.widget<OutfitCard>(card).outfit.ids;
         Finder onDeck(String text) => find.descendant(
           of: find.byType(OutfitsScreen),
           matching: find.text(text),
         );
-        expect(shown(), outfits[0]);
+        expect(shown(), fixtureIdea(0));
 
         final save = await tester.startGesture(
           tester.getCenter(card),
@@ -250,7 +263,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         expect(onDeck('Saved'), findsOneWidget);
         await tester.pumpAndSettle();
-        expect(shown(), outfits[1]);
+        expect(shown(), fixtureIdea(1));
         expect(find.byType(OutfitsScreen), findsOneWidget);
         expect(find.byType(WardrobeScreen), findsNothing);
         expect(highlighted(), 0);
@@ -261,7 +274,7 @@ void main() {
           kind: kind,
         );
         await tester.pumpAndSettle();
-        expect(shown(), outfits[2 % outfits.length]);
+        expect(shown(), fixtureIdea(2));
         expect(onDeck('Saved'), findsNothing);
         expect(find.byType(WardrobeScreen), findsNothing);
         expect(highlighted(), 0);

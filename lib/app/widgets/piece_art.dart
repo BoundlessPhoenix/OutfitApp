@@ -2,7 +2,21 @@ import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/theme.dart';
-import 'package:outfit_app/features/outfits/outfit_preview_models.dart';
+
+/// Clothing silhouette drawn for a piece that has no photo.
+enum PieceShape {
+  jacket,
+  tee,
+  shirt,
+  sweater,
+  dress,
+  trousers,
+  skirt,
+  sneakers,
+  boots,
+  dressShoes,
+  bag,
+}
 
 /// Placeholder clothing silhouette on a soft tile; stands in for a photo.
 class PieceArt extends StatelessWidget {
@@ -12,6 +26,7 @@ class PieceArt extends StatelessWidget {
     required this.color,
     required this.width,
     required this.height,
+    this.tile = true,
   });
 
   final PieceShape shape;
@@ -19,16 +34,21 @@ class PieceArt extends StatelessWidget {
   final double width;
   final double height;
 
+  /// False draws the bare silhouette, for use as an icon.
+  final bool tile;
+
   @override
   Widget build(BuildContext context) {
     return Container(
       width: width,
       height: height,
-      decoration: BoxDecoration(
-        color: AppColors.artTile.resolveFrom(context),
-        borderRadius: BorderRadius.circular(AppRadius.tile),
-      ),
-      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: tile
+          ? BoxDecoration(
+              color: AppColors.artTile.resolveFrom(context),
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+            )
+          : null,
+      padding: tile ? const EdgeInsets.all(AppSpacing.sm) : null,
       child: CustomPaint(
         painter: _SilhouettePainter(
           shape: shape,
@@ -99,6 +119,8 @@ class _SilhouettePainter extends CustomPainter {
         draw(_sweater(), _sweaterDetails());
       case PieceShape.jacket:
         draw(_jacket(), _jacketDetails());
+      case PieceShape.dress:
+        draw(_dress(), _dressDetails());
       case PieceShape.trousers:
         draw(_trousers(), _trouserDetails());
       case PieceShape.skirt:
@@ -229,6 +251,30 @@ class _SilhouettePainter extends CustomPainter {
     ..lineTo(41, 72)
     ..moveTo(59, 72)
     ..lineTo(71, 72);
+
+  // Cap sleeves, fitted bodice, waist seam and a flared skirt.
+  static Path _dress() => Path()
+    ..moveTo(37, 6)
+    ..quadraticBezierTo(50, 18, 63, 6)
+    ..lineTo(74, 9)
+    ..lineTo(81, 22)
+    ..lineTo(71, 26)
+    ..lineTo(67, 44)
+    ..lineTo(90, 92)
+    ..quadraticBezierTo(50, 100, 10, 92)
+    ..lineTo(33, 44)
+    ..lineTo(29, 26)
+    ..lineTo(19, 22)
+    ..lineTo(26, 9)
+    ..close();
+
+  static Path _dressDetails() => Path()
+    ..moveTo(33.5, 44)
+    ..lineTo(66.5, 44)
+    ..moveTo(43, 44)
+    ..lineTo(36, 93)
+    ..moveTo(57, 44)
+    ..lineTo(64, 93);
 
   static Path _trousers() => Path()
     ..moveTo(24, 4)

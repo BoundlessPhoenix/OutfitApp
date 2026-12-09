@@ -1,12 +1,13 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:outfit_app/app/app.dart';
 import 'package:outfit_app/app/theme.dart';
-import 'package:outfit_app/features/outfits/sample_outfits.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
+import 'package:outfit_app/features/wardrobe/category_ui.dart';
+
+import '../helpers/fixture_wardrobe.dart';
+import '../helpers/test_app.dart';
 
 Future<void> pumpApp(
   WidgetTester tester, {
@@ -15,7 +16,7 @@ Future<void> pumpApp(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const ProviderScope(child: OutfitApp()));
+  await pumpTestApp(tester, items: fixtureWardrobe, outfitSeed: fixtureSeed);
   await tester.pumpAndSettle();
 }
 
@@ -87,8 +88,9 @@ void main() {
                 .widget<OutfitCard>(
                   find.byType(OutfitCard, skipOffstage: false),
                 )
-                .outfit,
-            sampleOccasions.first.outfits.first,
+                .outfit
+                .ids,
+            fixtureIdea(0),
           );
         });
       }
@@ -125,9 +127,12 @@ void main() {
       await pumpShort(tester);
       expect(tester.takeException(), isNull);
       expect(tester.getSize(card).height, OutfitCard.minHeight);
-      for (final row in tester.widgetList<PieceRow>(find.byType(PieceRow))) {
-        expect(row.artUnit, greaterThanOrEqualTo(AppOutfitCard.minArtUnit));
-      }
+      final outfit = tester.widget<OutfitCard>(card).outfit;
+      expect(
+        OutfitCard.artUnitFor(outfit, OutfitCard.minHeight),
+        // Within rounding of the floor.
+        greaterThanOrEqualTo(AppOutfitCard.minArtUnit - 1e-9),
+      );
       expect(deckScroll(tester).maxScrollExtent, greaterThan(0));
     });
 
@@ -174,8 +179,13 @@ void main() {
 
     testWidgets('tapping and swiping the card still work', (tester) async {
       await pumpShort(tester);
-      final first = sampleOccasions.first.outfits.first;
-      final name = first.piecesInBodyOrder.first.name;
+      final name = tester
+          .widget<OutfitCard>(card)
+          .outfit
+          .pieces
+          .first
+          .category
+          .label;
 
       await tester.tapAt(visibleCardPoint(tester));
       await tester.pumpAndSettle();
@@ -189,10 +199,7 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
       expect(tabPages(tester).pixels, 0);
-      expect(
-        tester.widget<OutfitCard>(card).outfit,
-        sampleOccasions.first.outfits[1],
-      );
+      expect(tester.widget<OutfitCard>(card).outfit.ids, fixtureIdea(1));
       expect(tester.takeException(), isNull);
     });
   });

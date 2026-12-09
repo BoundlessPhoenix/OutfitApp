@@ -1,0 +1,64 @@
+{
+  "rulesVersion": 1,
+  "wardrobe": [
+    "outerwear outer-denim",
+    "top top-cami",
+    "dress dress-maxi",
+    "dress dress-shift",
+    "dress dress-slip",
+    "accessory acc-hat",
+    "accessory acc-necklace"
+  ],
+  "runs": [
+    {
+      "seed": 0,
+      "ideas": [
+        "outer-denim + dress-maxi + acc-hat",
+        "outer-denim + dress-shift",
+        "outer-denim + dress-slip",
+        "dress-shift",
+        "dress-slip",
+        "dress-slip + acc-hat",
+        "dress-maxi",
+        "dress-slip",
+        "dress-slip + acc-hat",
+        "outer-denim + dress-slip",
+        "dress-shift",
+        "dress-slip",
+        "dress-shift",
+        "outer-denim + dress-slip + acc-hat",
+        "outer-denim + dress-maxi",
+        "dress-shift + acc-hat",
+        "outer-denim + dress-shift",
+        "outer-denim + dress-slip + acc-necklace",
+        "outer-denim + dress-slip + acc-hat",
+        "dress-shift"
+      ]
+    },
+    {
+      "seed": 3735928559,
+      "ideas": [
+        "dress-shift + acc-hat",
+        "outer-denim + dress-shift",
+        "dress-slip",
+        "outer-denim + dress-maxi + acc-necklace",
+        "outer-denim + dress-maxi + acc-hat",
+        "dress-shift + acc-necklace",
+        "outer-denim + dress-slip + acc-necklace",
+        "dress-maxi + acc-necklace",
+        "dress-maxi",
+        "outer-denim + dress-shift",
+        "dress-shift",
+        "outer-denim + dress-shift",
+        "dress-maxi",
+        "outer-denim + dress-maxi",
+        "outer-denim + dress-maxi + acc-necklace",
+        "dress-slip",
+        "dress-shift + acc-necklace",
+        "dress-slip + acc-necklace",
+        "outer-denim + dress-slip",
+        "dress-maxi"
+      ]
+    }
+  ]
+}
