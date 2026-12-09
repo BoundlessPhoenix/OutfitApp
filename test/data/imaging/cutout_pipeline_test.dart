@@ -145,6 +145,35 @@ void main() {
     }
   });
 
+  group('small photos are cut out at their own size', () {
+    for (final (width, height) in [(200, 150), (300, 300), (400, 300)]) {
+      for (final (name, spec) in [
+        ('navy tee on a light sheet', navyTee(width: width, height: height)),
+        (
+          'white tee on a dark floor',
+          whiteOnDark(width: width, height: height),
+        ),
+      ]) {
+        test('$name at ${width}x$height', () {
+          final scene = renderScene(spec);
+          final result = runCutout(scene.png());
+          expect(result.status, CutoutStatus.ok);
+          expect(_iou(scene, result), greaterThanOrEqualTo(0.98));
+          final crop = result.metrics.crop!;
+          expect(crop.width, lessThanOrEqualTo(width));
+          expect(crop.height, lessThanOrEqualTo(height));
+          final thumbnail = img.decodePng(result.thumbnail!)!;
+          expect(
+            (thumbnail.width, thumbnail.height),
+            (crop.width, crop.height),
+          );
+          final original = img.decodeJpg(result.original!)!;
+          expect((original.width, original.height), (width, height));
+        });
+      }
+    }
+  });
+
   test('gradient, noise and a soft shadow keep IoU >= 0.92', () {
     final (scene, result) = cut(harshLight);
     expect(result.status, CutoutStatus.ok);
@@ -305,18 +334,53 @@ void main() {
       });
     }
 
-    for (final (width, height) in [(150, 112), (225, 225), (600, 450)]) {
-      test('a ${width}x$height photo is tooSmall', () {
-        final scene = renderScene(whiteOnDark(width: width, height: height));
+    test('only a photo below the technical floor is tooSmall', () {
+      expect(_params.minSide, 9);
+      for (final (width, height) in [(8, 8), (400, 8), (8, 400)]) {
+        final scene = renderScene(
+          SceneSpec(
+            width: width,
+            height: height,
+            floor: const SolidFloor(darkFloor),
+            pieces: [Piece(Box(2, 2, width - 2, height - 2), white)],
+          ),
+        );
         final result = runCutout(scene.png());
-        expect(result.status, CutoutStatus.tooSmall);
+        expect(
+          result.status,
+          CutoutStatus.tooSmall,
+          reason: '${width}x$height',
+        );
         expect(_isJpeg(result.original!), isTrue);
-      });
-    }
+      }
+    });
 
-    test('a 640x480 photo is big enough', () {
-      final scene = renderScene(whiteOnDark(width: 640, height: 480));
-      expect(runCutout(scene.png()).status, CutoutStatus.ok);
+    test('a 9x9 photo at the floor still cuts out', () {
+      final scene = renderScene(
+        const SceneSpec(
+          width: 9,
+          height: 9,
+          floor: SolidFloor(darkFloor),
+          supersample: 4,
+          soften: false,
+          pieces: [Piece(Box(3, 3, 6, 6), white)],
+        ),
+      );
+      final result = runCutout(scene.png());
+      expect(result.status, CutoutStatus.ok);
+      expect(_iou(scene, result), 1);
+    });
+
+    test('a small plaid pile is still refused, not as tooSmall', () {
+      final big = renderScene(plaidPile()).toImage();
+      final small = img.copyResize(
+        big,
+        width: 225,
+        height: 169,
+        interpolation: img.Interpolation.average,
+      );
+      final result = runCutout(img.encodePng(small));
+      expect(result.status, CutoutStatus.clutteredBackground);
     });
 
     test('each later check alone still catches the plaid pile', () {

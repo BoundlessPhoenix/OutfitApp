@@ -1,7 +1,6 @@
 /// Every tunable of the cutout pipeline. Fractions are basis points (1/10 000).
 final class CutoutParams {
   const CutoutParams({
-    this.minLongEdge = 640,
     this.sourceLongEdge = 2048,
     this.workLongEdge = 512,
     this.displayLongEdge = 1200,
@@ -43,7 +42,6 @@ final class CutoutParams {
     this.maxSourcePixels = 50000000,
   });
 
-  final int minLongEdge;
   final int sourceLongEdge;
 
   final int workLongEdge;
@@ -106,4 +104,10 @@ final class CutoutParams {
 
   /// Bigger photos are refused before decoding, to bound memory.
   final int maxSourcePixels;
+
+  /// Technical floor (no taste rule): border bands around the smallest piece.
+  int get minSide {
+    final fit = 2 * minBorderBand + 2 * openRadius + 1;
+    return fit > segmentsPerSide ? fit : segmentsPerSide;
+  }
 }

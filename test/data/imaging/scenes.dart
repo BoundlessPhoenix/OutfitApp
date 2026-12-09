@@ -483,6 +483,16 @@ SceneSpec whiteOnDark({int width = 960, int height = 720, int share = 60}) =>
       ],
     );
 
+/// Navy tee on a light sheet, sized like a small web product photo.
+SceneSpec navyTee({required int width, required int height}) => SceneSpec(
+  width: width,
+  height: height,
+  floor: const SolidFloor(lightSheet),
+  noise: 6,
+  seed: 3,
+  pieces: [Piece(tee(width ~/ 2, height ~/ 2, height * 60 ~/ 100), navy)],
+);
+
 SceneSpec navyOnLight() => SceneSpec(
   width: 960,
   height: 720,
