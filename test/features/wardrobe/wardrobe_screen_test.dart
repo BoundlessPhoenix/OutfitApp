@@ -78,35 +78,48 @@ void main() {
       expect(find.bySemanticsLabel('Top'), findsNWidgets(2));
     });
 
-    testWidgets('each category starts a new row, with a line between', (
+    testWidgets('Add a Piece has its own row, then a line above each group', (
       tester,
     ) async {
       await pumpWardrobe(tester);
-      expect(find.byType(SliverGrid), findsNWidgets(3));
+      expect(find.byType(SliverGrid), findsNWidgets(4));
       final dividers = find.byType(WardrobeGroupDivider);
-      expect(dividers, findsNWidgets(2));
+      expect(dividers, findsNWidgets(3));
 
       final add = tester.getRect(find.byType(AddPieceTile));
       final coat = tileRect(tester, 'coat');
       final topNew = tileRect(tester, 'top-new');
       final shoes = tileRect(tester, 'shoes-1');
-      expect(coat.top, add.top, reason: 'Outerwear shares the first row');
+      expect(coat.left, add.left, reason: 'Outerwear starts its own row');
+      expect(coat.size, add.size, reason: 'Add a Piece keeps the tile size');
       expect(topNew.left, add.left, reason: 'Tops start a new row');
       expect(tileRect(tester, 'top-old').top, topNew.top);
       expect(shoes.left, add.left);
 
-      Rect line(Finder divider) => tester.getRect(
-        find.descendant(of: divider, matching: find.byType(Container)),
+      Rect line(int i) => tester.getRect(
+        find.descendant(of: dividers.at(i), matching: find.byType(Container)),
       );
-      final lines = line(dividers.first);
-      expect(lines.top, greaterThan(coat.bottom));
-      expect(lines.bottom, lessThan(topNew.top));
+      expect(line(0).top, greaterThan(add.bottom));
+      expect(line(0).bottom, lessThan(coat.top));
+      expect(line(1).top, greaterThan(coat.bottom));
+      expect(line(1).bottom, lessThan(topNew.top));
       expect(
-        line(dividers.last).bottom,
+        line(2).bottom,
         lessThan(shoes.top),
         reason: 'no line after the last group',
       );
     });
+
+    testWidgets(
+      'an empty wardrobe shows the empty state, with no tile or line',
+      (tester) async {
+        await pumpWardrobe(tester, items: []);
+        expect(find.text('Your Wardrobe Is Empty'), findsOneWidget);
+        expect(find.text('Add a Piece'), findsOneWidget);
+        expect(find.byType(AddPieceTile), findsNothing);
+        expect(find.byType(WardrobeGroupDivider), findsNothing);
+      },
+    );
 
     testWidgets('categories with no pieces get no row and no line', (
       tester,
@@ -119,8 +132,8 @@ void main() {
         ],
       );
       expect(shownTiles(tester), ['add', 'coat', 'bag']);
-      expect(find.byType(SliverGrid), findsNWidgets(2));
-      expect(find.byType(WardrobeGroupDivider), findsOneWidget);
+      expect(find.byType(SliverGrid), findsNWidgets(3));
+      expect(find.byType(WardrobeGroupDivider), findsNWidgets(2));
     });
 
     testWidgets('all six categories run head to toe, newest first', (
@@ -129,7 +142,7 @@ void main() {
       await pumpWardrobe(
         tester,
         // Tall enough that every row is built.
-        size: const Size(393, 1400),
+        size: const Size(393, 1600),
         items: [
           testItem('bag', ClothingCategory.accessory),
           testItem('jeans', ClothingCategory.bottom),
@@ -150,10 +163,12 @@ void main() {
         'boots',
         'bag',
       ]);
-      expect(find.byType(WardrobeGroupDivider), findsNWidgets(5));
+      expect(find.byType(WardrobeGroupDivider), findsNWidgets(6));
     });
 
-    testWidgets('one category means no line at all', (tester) async {
+    testWidgets('one category gets one line, under Add a Piece', (
+      tester,
+    ) async {
       await pumpWardrobe(
         tester,
         items: [
@@ -162,7 +177,11 @@ void main() {
         ],
       );
       expect(shownTiles(tester), ['add', 'shirt', 'tee']);
-      expect(find.byType(WardrobeGroupDivider), findsNothing);
+      expect(find.byType(WardrobeGroupDivider), findsOneWidget);
+      expect(
+        tileRect(tester, 'shirt').top,
+        greaterThan(tester.getRect(find.byType(AddPieceTile)).bottom),
+      );
     });
 
     test('grouping keeps the order and never makes an empty group', () {

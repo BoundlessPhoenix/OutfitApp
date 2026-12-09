@@ -11,7 +11,7 @@ import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_actions.dart';
 import 'package:outfit_app/features/wardrobe/widgets/piece_tile.dart';
 
-/// Every piece as a grid of cutouts grouped by category, with Add a Piece first.
+/// Add a Piece in its own row, then every piece as cutouts grouped by category.
 class WardrobeScreen extends ConsumerWidget {
   const WardrobeScreen({super.key});
 
@@ -55,27 +55,28 @@ class _Grid extends StatelessWidget {
         ? AppWardrobe.largeTextGridColumns
         : AppWardrobe.gridColumns;
     final groups = groupByCategory(items);
+    final delegate = SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: columns,
+      mainAxisSpacing: AppSpacing.sm,
+      crossAxisSpacing: AppSpacing.sm,
+    );
     return SliverSafeArea(
       top: false,
       sliver: SliverPadding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         sliver: SliverMainAxisGroup(
           slivers: [
-            for (final (i, group) in groups.indexed) ...[
-              if (i > 0)
-                const SliverToBoxAdapter(child: WardrobeGroupDivider()),
+            SliverGrid.list(
+              gridDelegate: delegate,
+              children: [AddPieceTile(onPressed: () => openAddPiece(context))],
+            ),
+            for (final group in groups) ...[
+              const SliverToBoxAdapter(child: WardrobeGroupDivider()),
               SliverGrid.builder(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  mainAxisSpacing: AppSpacing.sm,
-                  crossAxisSpacing: AppSpacing.sm,
-                ),
-                itemCount: group.length + (i == 0 ? 1 : 0),
+                gridDelegate: delegate,
+                itemCount: group.length,
                 itemBuilder: (context, index) {
-                  if (i == 0 && index == 0) {
-                    return AddPieceTile(onPressed: () => openAddPiece(context));
-                  }
-                  final item = group[i == 0 ? index - 1 : index];
+                  final item = group[index];
                   return PieceTile(
                     key: ValueKey(item.id),
                     item: item,
@@ -104,7 +105,7 @@ List<List<ClothingItem>> groupByCategory(List<ClothingItem> items) {
   return groups;
 }
 
-/// Thin line between two categories' rows.
+/// Thin line above each category's rows.
 class WardrobeGroupDivider extends StatelessWidget {
   const WardrobeGroupDivider({super.key});
 
