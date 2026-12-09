@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/cutout_image.dart';
 import 'package:outfit_app/app/widgets/piece_art.dart';
+import 'package:outfit_app/app/widgets/piece_surface.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/wardrobe/category_ui.dart';
@@ -96,15 +97,20 @@ class _GridButton extends StatelessWidget {
         minimumSize: const Size.square(AppSizes.minTapTarget),
         onPressed: onPressed,
         child: SizedBox.expand(
-          child: Container(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            decoration: BoxDecoration(
-              color: (tinted ? AppColors.accentTint : AppColors.cardBackground)
-                  .resolveFrom(context),
-              borderRadius: BorderRadius.circular(AppRadius.tile),
-            ),
-            child: Center(child: child),
-          ),
+          child: tinted
+              ? Container(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: AppColors.accentTint.resolveFrom(context),
+                    borderRadius: BorderRadius.circular(AppRadius.tile),
+                  ),
+                  child: Center(child: child),
+                )
+              : PieceSurface(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  radius: AppRadius.tile,
+                  child: Center(child: child),
+                ),
         ),
       ),
     );

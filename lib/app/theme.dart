@@ -86,6 +86,17 @@ abstract final class AppColors {
         color: Color(0xFFFBFAF8),
         darkColor: Color(0xFF181715),
       );
+  /// Filled buttons; a deeper teal in dark mode so it doesn't glare.
+  static const CupertinoDynamicColor accentFill =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0xFF1F6B68),
+        darkColor: Color(0xFF27716D),
+      );
+  static const CupertinoDynamicColor onAccentFill =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0xFFFBFAF8),
+        darkColor: Color(0xFFF1EEE8),
+      );
   static const CupertinoDynamicColor accentTint =
       CupertinoDynamicColor.withBrightness(
         color: Color(0x241F6B68),
@@ -98,18 +109,26 @@ abstract final class AppColors {
         color: Color(0xFFB3261E),
         darkColor: Color(0xFFFF8A80),
       );
-  static const CupertinoDynamicColor onDestructive =
+  static const CupertinoDynamicColor destructiveFill =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0xFFB3261E),
+        darkColor: Color(0xFFA8392F),
+      );
+  static const CupertinoDynamicColor onDestructiveFill =
       CupertinoDynamicColor.withBrightness(
         color: Color(0xFFFBFAF8),
-        darkColor: Color(0xFF181715),
+        darkColor: Color(0xFFF1EEE8),
       );
 
-  /// Soft outline around a cutout: shadow in light mode, a faint glow in dark.
-  static const CupertinoDynamicColor cutoutHalo =
+  /// What clothes sit on: off-white in both modes, dimmer in dark so it doesn't glare.
+  static const CupertinoDynamicColor pieceSurface =
       CupertinoDynamicColor.withBrightness(
-        color: Color(0x4D1F1E1B),
-        darkColor: Color(0x40F1EEE8),
+        color: Color(0xFFFBFAF8),
+        darkColor: Color(0xFFD6D1C8),
       );
+
+  /// Soft shadow traced around a cutout; piece surfaces are light in both modes.
+  static const Color cutoutHalo = Color(0x4D1F1E1B);
 
   /// Labels on disabled buttons.
   static const CupertinoDynamicColor disabledText =
@@ -212,7 +231,11 @@ abstract final class AppColors {
     onAccent,
     accentTint,
     destructive,
-    onDestructive,
+    accentFill,
+    onAccentFill,
+    destructiveFill,
+    onDestructiveFill,
+    pieceSurface,
     cutoutHalo,
     disabledText,
     separator,
@@ -278,6 +301,7 @@ abstract final class AppWardrobe {
 
   /// The photo shrinks to this before the New Piece screen starts scrolling.
   static const double previewMinHeight = 200;
+  static const double promptIcon = 40;
   static const double categoryTileMinHeight = 76;
   static const double categoryArt = 36;
   static const int categoryColumns = 3;

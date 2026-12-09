@@ -10,6 +10,7 @@ import 'package:outfit_app/app/widgets/app_list_section.dart';
 import 'package:outfit_app/app/widgets/app_sheet.dart';
 import 'package:outfit_app/app/widgets/cutout_image.dart';
 import 'package:outfit_app/app/widgets/piece_art.dart';
+import 'package:outfit_app/app/widgets/piece_surface.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/wardrobe/category_ui.dart';
@@ -139,15 +140,11 @@ class _Details extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: Container(
+          child: PieceSurface(
             height:
                 MediaQuery.sizeOf(context).height *
                 AppWardrobe.detailImageFraction,
             padding: const EdgeInsets.all(AppSpacing.lg),
-            decoration: BoxDecoration(
-              color: AppColors.cardBackground.resolveFrom(context),
-              borderRadius: BorderRadius.circular(AppRadius.card),
-            ),
             child: Semantics(
               image: true,
               label: item.category.label,
@@ -155,7 +152,7 @@ class _Details extends ConsumerWidget {
                 image: ref.watch(pieceImageProvider)(item.imagePath),
                 errorBuilder: (context, error, stack) => PieceArt(
                   shape: item.category.shape,
-                  color: secondary,
+                  color: AppColors.secondaryText.resolveFrom(context),
                   width: double.infinity,
                   height: double.infinity,
                   tile: false,

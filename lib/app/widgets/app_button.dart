@@ -8,6 +8,9 @@ enum AppButtonKind {
   /// Soft grey fill: secondary actions.
   tinted,
 
+  /// Soft teal fill with a teal label, like the Add a Piece tile.
+  accentTinted,
+
   /// Red fill: actions that can't be undone.
   destructive,
 }
@@ -33,14 +36,21 @@ class AppButton extends StatelessWidget {
     final (fill, ink) = !enabled
         ? (AppColors.chipBackground, AppColors.disabledText)
         : switch (kind) {
-            AppButtonKind.filled => (AppColors.accent, AppColors.onAccent),
+            AppButtonKind.filled => (
+              AppColors.accentFill,
+              AppColors.onAccentFill,
+            ),
             AppButtonKind.tinted => (
               AppColors.chipBackground,
               AppColors.primaryText,
             ),
+            AppButtonKind.accentTinted => (
+              AppColors.accentTint,
+              AppColors.accent,
+            ),
             AppButtonKind.destructive => (
-              AppColors.destructive,
-              AppColors.onDestructive,
+              AppColors.destructiveFill,
+              AppColors.onDestructiveFill,
             ),
           };
     final color = ink.resolveFrom(context);

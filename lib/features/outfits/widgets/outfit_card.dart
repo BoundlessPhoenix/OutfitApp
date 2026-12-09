@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/piece_surface.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/outfits/outfit_view.dart';
 import 'package:outfit_app/features/outfits/widgets/piece_image.dart';
@@ -83,21 +84,11 @@ class OutfitCard extends StatelessWidget {
     final pieces = outfit.pieces;
     final inner = size.width - padding * 2;
     final pictures = pictureSizes(outfit, size);
-    return Container(
+    return PieceSurface(
       width: size.width,
       height: size.height,
       padding: const EdgeInsets.all(padding),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground.resolveFrom(context),
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.shadow.resolveFrom(context),
-            blurRadius: AppSpacing.lg,
-            offset: const Offset(0, AppSpacing.xs),
-          ),
-        ],
-      ),
+      raised: true,
       // Pictures always fit; only labels at very large text can scroll inside the card.
       child: SingleChildScrollView(
         primary: false,

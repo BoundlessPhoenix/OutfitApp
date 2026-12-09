@@ -3,7 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/theme.dart';
 
-/// A cutout with a soft halo traced from its own outline, so pale pieces show on pale cards.
+/// A cutout with a soft shadow traced from its own outline, so pale pieces show on pale cards.
 class CutoutImage extends StatelessWidget {
   const CutoutImage({super.key, required this.image, this.errorBuilder});
 
@@ -29,7 +29,7 @@ class CutoutImage extends StatelessWidget {
             ),
             child: ColorFiltered(
               colorFilter: ColorFilter.mode(
-                AppColors.cutoutHalo.resolveFrom(context),
+                AppColors.cutoutHalo,
                 BlendMode.srcIn,
               ),
               child: picture(
