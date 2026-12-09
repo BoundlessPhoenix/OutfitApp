@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:outfit_app/app/hold_safe_scroll_controller.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/tab_shell.dart';
+import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
 import 'package:outfit_app/features/saved/saved_screen.dart';
@@ -19,11 +20,16 @@ Future<void> pumpAppAt(
   WidgetTester tester,
   String route, {
   Size size = const Size(393, 852),
+  List<ClothingItem>? items,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await pumpTestApp(tester, items: fixtureWardrobe, outfitSeed: fixtureSeed);
+  await pumpTestApp(
+    tester,
+    items: items ?? fixtureWardrobe,
+    outfitSeed: fixtureSeed,
+  );
   await tester.pumpAndSettle();
   await goTo(tester, route);
 }
@@ -86,6 +92,9 @@ Widget largeTitlePage({ScrollController? controller}) => CupertinoApp(
   ),
 );
 
+/// Fits on one screen even grouped by category.
+final shortWardrobe = fixtureWardrobe.take(3).toList();
+
 void main() {
   group('tab swipes stop at the first and last tab', () {
     for (final kind in [
@@ -142,7 +151,8 @@ void main() {
       testWidgets('then swiping tabs keeps scrolling working (${kind.name})', (
         tester,
       ) async {
-        await pumpAppAt(tester, AppRoutes.wardrobe);
+        // A short wardrobe, so the grid fits and the pull springs back.
+        await pumpAppAt(tester, AppRoutes.wardrobe, items: shortWardrobe);
         ScrollPosition wardrobe() => pageScroll(tester, WardrobeScreen);
 
         await pullUpAndRelease(tester, wardrobe, kind: kind);
@@ -165,7 +175,8 @@ void main() {
       testWidgets('then tapping it twice raises no assertion (${kind.name})', (
         tester,
       ) async {
-        await pumpAppAt(tester, AppRoutes.wardrobe);
+        // A short wardrobe, so the grid fits and the pull springs back.
+        await pumpAppAt(tester, AppRoutes.wardrobe, items: shortWardrobe);
 
         await pullUpAndRelease(
           tester,

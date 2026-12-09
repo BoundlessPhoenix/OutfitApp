@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
+import 'package:outfit_app/app/widgets/add_piece_button.dart';
 import 'package:outfit_app/app/widgets/theme_toggle.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/outfits/occasions.dart';
@@ -174,7 +175,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Add a Piece'), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.add), findsNothing);
+    // The only plus is the one on the Add a Piece button itself.
+    expect(find.byIcon(CupertinoIcons.add), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AddPieceButton),
+        matching: find.byIcon(CupertinoIcons.add),
+      ),
+      findsOneWidget,
+    );
   });
 
   for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
