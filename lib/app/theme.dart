@@ -295,6 +295,10 @@ abstract final class AppSizes {
 abstract final class AppWardrobe {
   static const int gridColumns = 3;
 
+  /// Space above and below the line between two categories in the grid.
+  static const double groupGap = AppSpacing.lg;
+  static const double groupDivider = 1;
+
   /// Fewer, wider tiles once text is this large, so labels still fit.
   static const int largeTextGridColumns = 2;
   static const double largeTextScale = 1.6;

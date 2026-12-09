@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfit_app/app/app_brightness.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
+import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/wardrobe/piece_detail_screen.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
@@ -21,8 +23,15 @@ final _wardrobe = [
   testItem('coat', ClothingCategory.outerwear),
 ];
 
-Future<TestApp> pumpWardrobe(WidgetTester tester) async {
-  final app = await pumpTestApp(tester, size: _phone, items: _wardrobe);
+Future<TestApp> pumpWardrobe(
+  WidgetTester tester, {
+  List<ClothingItem>? items,
+}) async {
+  final app = await pumpTestApp(
+    tester,
+    size: _phone,
+    items: items ?? _wardrobe,
+  );
   await tester.tap(
     find.descendant(
       of: find.byType(FloatingTabBar),
@@ -40,6 +49,18 @@ Future<void> openPiece(WidgetTester tester, String id) async {
   await tester.pumpAndSettle();
 }
 
+/// Grid tiles top to bottom: 'add' or a piece's id.
+List<String> shownTiles(WidgetTester tester) => tester
+    .widgetList(
+      find.byWidgetPredicate((w) => w is AddPieceTile || w is PieceTile),
+    )
+    .map((w) => w is PieceTile ? w.item.id : 'add')
+    .toList();
+
+Rect tileRect(WidgetTester tester, String id) => tester.getRect(
+  find.byWidgetPredicate((w) => w is PieceTile && w.item.id == id),
+);
+
 void main() {
   setUp(() => OutfitDeck.nudged = true);
 
@@ -48,21 +69,94 @@ void main() {
       tester,
     ) async {
       await pumpWardrobe(tester);
-      final grid = find.byType(SliverGrid);
-      final tiles = tester
-          .widgetList(
-            find.descendant(
-              of: grid,
-              matching: find.byWidgetPredicate(
-                (w) => w is AddPieceTile || w is PieceTile,
-              ),
-            ),
-          )
-          .map((w) => w is PieceTile ? w.item.id : 'add')
-          .toList();
-      expect(tiles, ['add', 'coat', 'top-new', 'top-old', 'shoes-1']);
+      expect(shownTiles(tester), [
+        'add',
+        'coat',
+        'top-new',
+        'top-old',
+        'shoes-1',
+      ]);
       expect(find.text('Your wardrobe is empty'), findsNothing);
       expect(find.bySemanticsLabel('Outerwear'), findsOneWidget);
+      expect(find.bySemanticsLabel('Top'), findsNWidgets(2));
+    });
+
+    testWidgets('each category starts a new row, with a line between', (
+      tester,
+    ) async {
+      await pumpWardrobe(tester);
+      expect(find.byType(SliverGrid), findsNWidgets(3));
+      final dividers = find.byType(WardrobeGroupDivider);
+      expect(dividers, findsNWidgets(2));
+
+      final add = tester.getRect(find.byType(AddPieceTile));
+      final coat = tileRect(tester, 'coat');
+      final topNew = tileRect(tester, 'top-new');
+      final shoes = tileRect(tester, 'shoes-1');
+      expect(coat.top, add.top, reason: 'Outerwear shares the first row');
+      expect(topNew.left, add.left, reason: 'Tops start a new row');
+      expect(tileRect(tester, 'top-old').top, topNew.top);
+      expect(shoes.left, add.left);
+
+      Rect line(Finder divider) => tester.getRect(
+        find.descendant(of: divider, matching: find.byType(Container)),
+      );
+      final lines = line(dividers.first);
+      expect(lines.top, greaterThan(coat.bottom));
+      expect(lines.bottom, lessThan(topNew.top));
+      expect(
+        line(dividers.last).bottom,
+        lessThan(shoes.top),
+        reason: 'no line after the last group',
+      );
+    });
+
+    testWidgets('categories with no pieces get no row and no line', (
+      tester,
+    ) async {
+      await pumpWardrobe(
+        tester,
+        items: [
+          testItem('coat', ClothingCategory.outerwear),
+          testItem('bag', ClothingCategory.accessory),
+        ],
+      );
+      expect(shownTiles(tester), ['add', 'coat', 'bag']);
+      expect(find.byType(SliverGrid), findsNWidgets(2));
+      expect(find.byType(WardrobeGroupDivider), findsOneWidget);
+    });
+
+    testWidgets('one category means no line at all', (tester) async {
+      await pumpWardrobe(
+        tester,
+        items: [
+          testItem('tee', ClothingCategory.top),
+          testItem('shirt', ClothingCategory.top, minute: 1),
+        ],
+      );
+      expect(shownTiles(tester), ['add', 'shirt', 'tee']);
+      expect(find.byType(WardrobeGroupDivider), findsNothing);
+    });
+
+    test('grouping keeps the order and never makes an empty group', () {
+      final items = [
+        testItem('coat', ClothingCategory.outerwear),
+        testItem('tee', ClothingCategory.top),
+        testItem('shirt', ClothingCategory.top),
+        testItem('bag', ClothingCategory.accessory),
+      ];
+      expect(
+        [
+          for (final group in groupByCategory(items))
+            [for (final item in group) item.id],
+        ],
+        [
+          ['coat'],
+          ['tee', 'shirt'],
+          ['bag'],
+        ],
+      );
+      expect(groupByCategory(const []), isEmpty);
     });
 
     testWidgets('tapping a piece opens its detail over the tab bar', (
@@ -93,13 +187,29 @@ void main() {
       });
     }
 
-    testWidgets('builds in dark mode', (tester) async {
+    testWidgets('builds in dark mode, with pieces still on off-white', (
+      tester,
+    ) async {
       await pumpWardrobe(tester);
       ProviderScope.containerOf(tester.element(find.byType(WardrobeScreen)))
           .read(appBrightnessProvider.notifier)
           .setDark(true);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      final surface = tester.widget<Container>(
+        find
+            .descendant(
+              of: find.byWidgetPredicate(
+                (w) => w is PieceTile && w.item.id == 'coat',
+              ),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect(
+        (surface.decoration! as BoxDecoration).color!.toARGB32(),
+        AppColors.pieceSurface.darkColor.toARGB32(),
+      );
       await openPiece(tester, 'coat');
       expect(tester.takeException(), isNull);
     });
