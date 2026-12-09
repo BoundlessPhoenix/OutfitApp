@@ -26,12 +26,9 @@ final _wardrobe = [
 Future<TestApp> pumpWardrobe(
   WidgetTester tester, {
   List<ClothingItem>? items,
+  Size size = _phone,
 }) async {
-  final app = await pumpTestApp(
-    tester,
-    size: _phone,
-    items: items ?? _wardrobe,
-  );
+  final app = await pumpTestApp(tester, size: size, items: items ?? _wardrobe);
   await tester.tap(
     find.descendant(
       of: find.byType(FloatingTabBar),
@@ -124,6 +121,36 @@ void main() {
       expect(shownTiles(tester), ['add', 'coat', 'bag']);
       expect(find.byType(SliverGrid), findsNWidgets(2));
       expect(find.byType(WardrobeGroupDivider), findsOneWidget);
+    });
+
+    testWidgets('all six categories run head to toe, newest first', (
+      tester,
+    ) async {
+      await pumpWardrobe(
+        tester,
+        // Tall enough that every row is built.
+        size: const Size(393, 1400),
+        items: [
+          testItem('bag', ClothingCategory.accessory),
+          testItem('jeans', ClothingCategory.bottom),
+          testItem('boots', ClothingCategory.shoes),
+          testItem('dress', ClothingCategory.dress),
+          testItem('tee-old', ClothingCategory.top),
+          testItem('coat', ClothingCategory.outerwear),
+          testItem('tee-new', ClothingCategory.top, minute: 9),
+        ],
+      );
+      expect(shownTiles(tester), [
+        'add',
+        'coat',
+        'tee-new',
+        'tee-old',
+        'dress',
+        'jeans',
+        'boots',
+        'bag',
+      ]);
+      expect(find.byType(WardrobeGroupDivider), findsNWidgets(5));
     });
 
     testWidgets('one category means no line at all', (tester) async {

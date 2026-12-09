@@ -26,6 +26,7 @@ import 'package:outfit_app/features/outfits/widgets/swipe_wash.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_screen.dart';
 import 'package:outfit_app/features/wardrobe/category_ui.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
+import 'package:outfit_app/platform/photo_source.dart';
 import 'package:outfit_engine/outfit_engine.dart';
 
 import '../../helpers/fixture_wardrobe.dart';
@@ -952,6 +953,40 @@ void main() {
       expect(checklist, findsNothing);
       expect(shownIds(tester), fixtureIdea(0));
       expect(find.text(everyday.label), findsOneWidget);
+    });
+
+    testWidgets('saving a piece added from Outfits lands on Wardrobe', (
+      tester,
+    ) async {
+      final photos = FakePhotoSource()
+        ..chosen.add(const PickedPhoto('photos/tee.jpg'));
+      final app = await pumpTestApp(
+        tester,
+        size: const Size(393, 852),
+        photos: photos,
+        outfitSeed: fixtureSeed,
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(OutfitsScreen),
+          matching: find.text('Add a Piece'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose Photo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Top'));
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AddPieceScreen), findsNothing);
+      expect((await app.items()).single.category, ClothingCategory.top);
+      expect(find.byType(WardrobeScreen).hitTestable(), findsOneWidget);
+      expect(
+        tester.widget<FloatingTabBar>(find.byType(FloatingTabBar)).currentIndex,
+        appTabs.indexWhere((t) => t.path == AppRoutes.wardrobe),
+      );
     });
 
     for (final scale in [2.0, 3.0]) {
