@@ -27,6 +27,9 @@ class _AddPieceScreenState extends ConsumerState<AddPieceScreen> {
   // Keys this screen's controller, so a second New Piece never shares it.
   final _session = Object();
 
+  // A picker is open; a second tap mustn't open another.
+  bool _picking = false;
+
   @override
   Widget build(BuildContext context) {
     final provider = addPieceProvider(_session);
@@ -37,9 +40,17 @@ class _AddPieceScreenState extends ConsumerState<AddPieceScreen> {
     final hasPhoto = state.phase != AddPiecePhase.empty;
 
     Future<void> pick(PhotoOrigin origin) async {
-      final photo = await pickPiecePhoto(context, source, origin);
-      if (photo != null && context.mounted) controller.usePhoto(photo);
+      if (_picking) return;
+      setState(() => _picking = true);
+      try {
+        final photo = await pickPiecePhoto(context, source, origin);
+        if (photo != null && context.mounted) controller.usePhoto(photo);
+      } finally {
+        if (mounted) setState(() => _picking = false);
+      }
     }
+
+    final onPick = finishing || _picking ? null : pick;
 
     Future<void> save() async {
       if (!await controller.save()) return;
@@ -119,7 +130,7 @@ class _AddPieceScreenState extends ConsumerState<AddPieceScreen> {
                                     ),
                                     child: _PhotoPrompt(
                                       canTakePhoto: source.canTakePhoto,
-                                      onPick: pick,
+                                      onPick: onPick,
                                     ),
                                   ),
                           ),
@@ -147,7 +158,7 @@ class _AddPieceScreenState extends ConsumerState<AddPieceScreen> {
                               takeKind: retry
                                   ? AppButtonKind.filled
                                   : AppButtonKind.tinted,
-                              onPick: finishing ? null : pick,
+                              onPick: onPick,
                             ),
                           ],
                           const SizedBox(height: AppSpacing.lg),
@@ -232,7 +243,9 @@ class _Preview extends ConsumerWidget {
       AddPiecePhase.saveFailed => AddPiecePhase.ready,
       final phase => phase,
     };
-    final Widget child = switch (shown) {
+    final image = path == null ? null : ref.watch(pieceImageProvider)(path);
+    // Built under the surface, so colours resolve to its light-mode values.
+    Widget content(BuildContext context) => switch (shown) {
       AddPiecePhase.processing => Semantics(
         label: 'Cutting out the piece',
         liveRegion: true,
@@ -241,7 +254,7 @@ class _Preview extends ConsumerWidget {
           color: AppColors.secondaryText.resolveFrom(context),
         ),
       ),
-      _ when path == null => ExcludeSemantics(
+      _ when image == null => ExcludeSemantics(
         child: Icon(
           CupertinoIcons.exclamationmark_triangle,
           size: AppSizes.emptyStateIcon,
@@ -254,12 +267,9 @@ class _Preview extends ConsumerWidget {
             ? 'Cutout of the piece'
             : 'Your photo',
         child: shown == AddPiecePhase.ready
-            ? CutoutImage(
-                image: ref.watch(pieceImageProvider)(path),
-                errorBuilder: _brokenImage,
-              )
+            ? CutoutImage(image: image, errorBuilder: _brokenImage)
             : Image(
-                image: ref.watch(pieceImageProvider)(path),
+                image: image,
                 fit: BoxFit.contain,
                 gaplessPlayback: true,
                 errorBuilder: _brokenImage,
@@ -274,7 +284,7 @@ class _Preview extends ConsumerWidget {
             : AppWardrobe.previewSwap,
         child: KeyedSubtree(
           key: ValueKey((shown, path)),
-          child: Center(child: child),
+          child: Center(child: Builder(builder: content)),
         ),
       ),
     );
@@ -293,7 +303,7 @@ class _PhotoPrompt extends StatelessWidget {
   const _PhotoPrompt({required this.canTakePhoto, required this.onPick});
 
   final bool canTakePhoto;
-  final ValueChanged<PhotoOrigin> onPick;
+  final ValueChanged<PhotoOrigin>? onPick;
 
   @override
   Widget build(BuildContext context) {

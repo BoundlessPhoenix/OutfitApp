@@ -269,9 +269,13 @@ class FakePhotoSource implements PhotoSource {
   var takeCalls = 0;
   var chooseCalls = 0;
 
+  /// When set, the picker stays open until it completes.
+  Completer<void>? hold;
+
   @override
   Future<PickedPhoto?> take() async {
     takeCalls++;
+    await hold?.future;
     if (cameraDenied) throw const CameraAccessDenied();
     return taken.isEmpty ? null : taken.removeAt(0);
   }
@@ -279,6 +283,7 @@ class FakePhotoSource implements PhotoSource {
   @override
   Future<PickedPhoto?> choose() async {
     chooseCalls++;
+    await hold?.future;
     return chosen.isEmpty ? null : chosen.removeAt(0);
   }
 }

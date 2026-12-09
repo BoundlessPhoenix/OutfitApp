@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:outfit_app/app/app_brightness.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
+import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/app_button.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
@@ -71,7 +76,7 @@ void main() {
   ) async {
     final app = await pumpTestApp(tester, size: _phone);
     await openWardrobe(tester);
-    expect(find.text('Your wardrobe is empty'), findsOneWidget);
+    expect(find.text('Your Wardrobe Is Empty'), findsOneWidget);
 
     await tapAddAPiece(tester);
     expect(find.byType(AddPieceScreen), findsOneWidget);
@@ -373,5 +378,83 @@ void main() {
       runner: FakeCutoutRunner(autoStatus: CutoutStatus.lowContrast),
     );
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+  });
+
+  testWidgets('a second tap while the picker is open opens nothing', (
+    tester,
+  ) async {
+    final photos = FakePhotoSource()
+      ..chosen.add(_shirt)
+      ..hold = Completer<void>();
+    final app = await pumpTestApp(tester, size: _phone, photos: photos);
+    await openWardrobe(tester);
+    await tapAddAPiece(tester);
+
+    await tester.tap(find.text('Choose Photo'));
+    await tester.pump();
+    await tester.tap(find.text('Choose Photo'), warnIfMissed: false);
+    await tester.tap(find.text('Take Photo'), warnIfMissed: false);
+    await tester.pump();
+    expect(photos.chooseCalls, 1);
+    expect(photos.takeCalls, 0);
+    expect(
+      tester
+          .widget<AppButton>(find.widgetWithText(AppButton, 'Choose Photo'))
+          .onPressed,
+      isNull,
+    );
+
+    photos.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(app.runner.sources, [_shirt.path]);
+    expect(find.text('Choose Another'), findsOneWidget);
+    expect(
+      tester
+          .widget<AppButton>(find.widgetWithText(AppButton, 'Choose Another'))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  group('in dark mode the preview draws in light-surface colours', () {
+    Future<void> openDark(WidgetTester tester, FakeCutoutRunner runner) async {
+      final photos = FakePhotoSource()..chosen.add(_shirt);
+      await pumpTestApp(tester, size: _phone, photos: photos, runner: runner);
+      ProviderScope.containerOf(tester.element(find.byType(FloatingTabBar)))
+          .read(appBrightnessProvider.notifier)
+          .setDark(true);
+      await tester.pumpAndSettle();
+      await openWardrobe(tester);
+      await tapAddAPiece(tester);
+      await tester.tap(find.text('Choose Photo'));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    final lightGrey = AppColors.secondaryText.color.toARGB32();
+
+    testWidgets('the spinner', (tester) async {
+      final runner = FakeCutoutRunner(autoStatus: null);
+      await openDark(tester, runner);
+      final spinner = tester.widget<CupertinoActivityIndicator>(
+        find.byType(CupertinoActivityIndicator),
+      );
+      expect(spinner.color!.toARGB32(), lightGrey);
+      runner.finish(CutoutStatus.ok);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the warning for an unreadable photo', (tester) async {
+      await openDark(
+        tester,
+        FakeCutoutRunner(autoStatus: CutoutStatus.unreadable),
+      );
+      await tester.pumpAndSettle();
+      final icon = tester.widget<Icon>(
+        find.byIcon(CupertinoIcons.exclamationmark_triangle),
+      );
+      expect(icon.color!.toARGB32(), lightGrey);
+    });
   });
 }
