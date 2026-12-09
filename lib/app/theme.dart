@@ -86,6 +86,7 @@ abstract final class AppColors {
         color: Color(0xFFFBFAF8),
         darkColor: Color(0xFF181715),
       );
+
   /// Filled buttons; a deeper teal in dark mode so it doesn't glare.
   static const CupertinoDynamicColor accentFill =
       CupertinoDynamicColor.withBrightness(
@@ -317,6 +318,16 @@ abstract final class AppWardrobe {
   static const double detailImageFraction = 0.5;
   static const Duration previewSwap = Duration(milliseconds: 220);
   static const double cutoutHaloBlur = 3;
+}
+
+/// Outfits' empty state: what an outfit needs, ticked off.
+abstract final class AppChecklist {
+  static const double art = 32;
+  static const double rowMinHeight = 52;
+  static const double separator = 1;
+
+  /// Lines up row separators with the labels, as iOS lists do.
+  static const double separatorInset = AppSpacing.lg + art + AppSpacing.md;
 }
 
 /// Icon sizes before text scaling.
