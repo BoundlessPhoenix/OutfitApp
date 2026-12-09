@@ -339,9 +339,9 @@ void main() {
         }
       });
 
-      test('four are a busy background', () {
+      test('four are too many pieces for one photo', () {
         final result = _build((x, y) => parts(4, x, y));
-        expect(result.status, CutoutStatus.clutteredBackground);
+        expect(result.status, CutoutStatus.tooManyPieces);
         expect(result.components, 4);
       });
     });

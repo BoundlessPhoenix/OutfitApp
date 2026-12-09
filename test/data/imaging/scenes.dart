@@ -186,8 +186,7 @@ final class BlockFloor extends Floor {
 final class PlaidPile extends Floor {
   const PlaidPile(this.kinds, {this.shirtWidth = 240, this.shirtHeight = 180});
 
-  /// Plaid index into [plaids] per shirt, row by row; odd rows start half
-  /// a shirt to the left.
+  /// Plaid index per shirt, row by row; odd rows shift half a shirt left.
   final List<List<int>> kinds;
   final int shirtWidth;
   final int shirtHeight;

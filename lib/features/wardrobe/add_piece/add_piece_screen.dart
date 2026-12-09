@@ -205,6 +205,7 @@ String? cutoutTip(CutoutStatus status) => switch (status) {
   CutoutStatus.unreadable =>
     "This photo couldn't be opened. Try a JPEG or PNG.",
   CutoutStatus.tooSmall => 'This photo is too small. Try a bigger one.',
+  CutoutStatus.tooManyPieces => 'Photograph one piece at a time.',
   CutoutStatus.clutteredBackground =>
     'The background is too busy. Try a plain one.',
   CutoutStatus.lowContrast =>

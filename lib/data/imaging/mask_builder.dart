@@ -149,7 +149,7 @@ MaskResult buildMask(
   } else if (coverageBp > params.maxCoverageBp) {
     status = CutoutStatus.fillsFrame;
   } else if (components > params.maxComponents) {
-    status = CutoutStatus.clutteredBackground;
+    status = CutoutStatus.tooManyPieces;
   } else if (borderBp > params.maxBorderForegroundBp ||
       touchedSides > params.maxTouchedSides) {
     status = CutoutStatus.cutOff;
@@ -369,8 +369,7 @@ Uint8List closeMask(Uint8List mask, int width, int height, int radius) =>
     ? mask
     : erodeMask(dilateMask(mask, width, height, radius), width, height, radius);
 
-/// Drops 8-connected components below [keepBp] of the largest or [minArea];
-/// returns how many are kept.
+/// Drops 8-connected parts smaller than [keepBp] of the largest or [minArea]; returns the count kept.
 int keepLargeComponents(
   Uint8List mask,
   int width,

@@ -4,6 +4,9 @@ enum CutoutStatus {
   unreadable,
   tooSmall,
   clutteredBackground,
+
+  /// Several separate pieces on a plain floor.
+  tooManyPieces,
   lowContrast,
   noItem,
   fillsFrame,

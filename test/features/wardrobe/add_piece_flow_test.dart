@@ -246,6 +246,8 @@ void main() {
     CutoutStatus.noItem,
     CutoutStatus.fillsFrame,
     CutoutStatus.clutteredBackground,
+    CutoutStatus.tooManyPieces,
+    CutoutStatus.tooSmall,
     CutoutStatus.cutOff,
   ]) {
     testWidgets(

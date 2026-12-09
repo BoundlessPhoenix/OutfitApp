@@ -326,7 +326,7 @@ void main() {
         (
           'any border',
           const CutoutParams(minPlainBp: 0, maxEdgeBp: 10000),
-          CutoutStatus.clutteredBackground,
+          CutoutStatus.tooManyPieces,
         ),
         (
           'any border and parts',

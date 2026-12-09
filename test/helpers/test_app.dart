@@ -242,7 +242,7 @@ class FakeCutoutRunner implements CutoutRunner {
     status: status,
     previewPath: switch (status) {
       CutoutStatus.ok => 'staging/$id/display.png',
-      CutoutStatus.unreadable || CutoutStatus.tooSmall => null,
+      CutoutStatus.unreadable => null,
       _ => 'staging/$id/original.jpg',
     },
   );
