@@ -259,6 +259,7 @@ void main() {
       ('a noisy empty sheet', noisyEmptySheet, CutoutStatus.noItem),
       ('a piece filling the frame', fillsFrame, CutoutStatus.fillsFrame),
       ('random blocks', clutteredFloor, CutoutStatus.clutteredBackground),
+      ('a pile of plaid shirts', plaidPile, CutoutStatus.clutteredBackground),
     ]) {
       test('$name gives ${status.name} with only a preview', () {
         final (scene, result) = cut(spec);
@@ -304,11 +305,51 @@ void main() {
       });
     }
 
-    test('a 150 px photo is tooSmall', () {
-      final scene = renderScene(whiteOnDark(width: 150, height: 112));
-      final result = runCutout(scene.png());
-      expect(result.status, CutoutStatus.tooSmall);
-      expect(_isJpeg(result.original!), isTrue);
+    for (final (width, height) in [(150, 112), (225, 225), (600, 450)]) {
+      test('a ${width}x$height photo is tooSmall', () {
+        final scene = renderScene(whiteOnDark(width: width, height: height));
+        final result = runCutout(scene.png());
+        expect(result.status, CutoutStatus.tooSmall);
+        expect(_isJpeg(result.original!), isTrue);
+      });
+    }
+
+    test('a 640x480 photo is big enough', () {
+      final scene = renderScene(whiteOnDark(width: 640, height: 480));
+      expect(runCutout(scene.png()).status, CutoutStatus.ok);
+    });
+
+    test('each later check alone still catches the plaid pile', () {
+      final source = decodeSource(renderScene(plaidPile()).png(), _params)!;
+      for (final (name, params, status) in [
+        ('all checks', _params, CutoutStatus.clutteredBackground),
+        (
+          'any border',
+          const CutoutParams(minPlainBp: 0, maxEdgeBp: 10000),
+          CutoutStatus.clutteredBackground,
+        ),
+        (
+          'any border and parts',
+          const CutoutParams(
+            minPlainBp: 0,
+            maxEdgeBp: 10000,
+            maxComponents: 99,
+          ),
+          CutoutStatus.cutOff,
+        ),
+        (
+          'only the checks it passed before',
+          const CutoutParams(
+            minPlainBp: 0,
+            maxEdgeBp: 10000,
+            maxComponents: 99,
+            maxTouchedSides: 4,
+          ),
+          CutoutStatus.ok,
+        ),
+      ]) {
+        expect(cutCoarse(source, params).status, status, reason: name);
+      }
     });
   });
 
