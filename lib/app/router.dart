@@ -5,7 +5,6 @@ import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/tab_shell.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_screen.dart';
 import 'package:outfit_app/features/wardrobe/piece_detail_screen.dart';
-import 'package:outfit_app/platform/photo_source.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final rootNavigator = GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -35,12 +34,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.add,
         parentNavigatorKey: rootNavigator,
-        redirect: (context, state) =>
-            state.extra is PickedPhoto ? null : AppRoutes.wardrobe,
         pageBuilder: (context, state) => CupertinoPage(
           key: state.pageKey,
           fullscreenDialog: true,
-          child: AddPieceScreen(photo: state.extra! as PickedPhoto),
+          child: const AddPieceScreen(),
         ),
       ),
       GoRoute(

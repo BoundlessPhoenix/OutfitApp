@@ -5,7 +5,8 @@ import 'package:outfit_app/app/widgets/app_button.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_screen.dart';
-import 'package:outfit_app/features/wardrobe/add_piece/photo_source_sheet.dart';
+import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
+import 'package:outfit_app/features/wardrobe/add_piece/add_piece_actions.dart';
 import 'package:outfit_app/platform/photo_source.dart';
 import 'package:outfit_engine/outfit_engine.dart';
 
@@ -35,7 +36,7 @@ Future<void> tapAddAPiece(WidgetTester tester) async {
 AppButton saveButton(WidgetTester tester) =>
     tester.widget<AppButton>(find.widgetWithText(AppButton, 'Save'));
 
-/// Wardrobe, Add a Piece, then Choose Photo with [photo] queued.
+/// Wardrobe, Add a Piece, then Choose Photo with a photo queued.
 Future<TestApp> openNewPiece(
   WidgetTester tester, {
   FakeCutoutRunner? runner,
@@ -65,20 +66,26 @@ Future<TestApp> openNewPiece(
 void main() {
   setUp(() => OutfitDeck.nudged = true);
 
-  testWidgets('the empty wardrobe opens the source sheet with the tip', (
+  testWidgets('Add a Piece opens New Piece straight away, ready for a photo', (
     tester,
   ) async {
-    await pumpTestApp(tester, size: _phone);
+    final app = await pumpTestApp(tester, size: _phone);
     await openWardrobe(tester);
     expect(find.text('Your wardrobe is empty'), findsOneWidget);
 
     await tapAddAPiece(tester);
+    expect(find.byType(AddPieceScreen), findsOneWidget);
     expect(find.text(backgroundTip), findsOneWidget);
     expect(find.text('Take Photo'), findsOneWidget);
     expect(find.text('Choose Photo'), findsOneWidget);
+    expect(find.text('Retake'), findsNothing);
+    expect(find.text('Accessory').hitTestable(), findsOneWidget);
+    expect(saveButton(tester).onPressed, isNull);
+    expect(app.runner.sources, isEmpty);
+    expect(app.photos.takeCalls + app.photos.chooseCalls, 0);
   });
 
-  testWidgets('without a camera the sheet offers only Choose Photo', (
+  testWidgets('without a camera New Piece offers only Choose Photo', (
     tester,
   ) async {
     await pumpTestApp(
@@ -92,7 +99,9 @@ void main() {
     expect(find.text('Choose Photo'), findsOneWidget);
   });
 
-  testWidgets('cancelling the picker stays on the wardrobe', (tester) async {
+  testWidgets('cancelling the picker stays on New Piece; Cancel goes back', (
+    tester,
+  ) async {
     final app = await pumpTestApp(tester, size: _phone);
     await openWardrobe(tester);
     await tapAddAPiece(tester);
@@ -100,8 +109,32 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.photos.takeCalls, 1);
-    expect(find.byType(AddPieceScreen), findsNothing);
+    expect(find.byType(AddPieceScreen), findsOneWidget);
+    expect(find.text(backgroundTip), findsOneWidget);
     expect(app.runner.sources, isEmpty);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AddPieceScreen), findsNothing);
+    expect(find.byType(WardrobeScreen).hitTestable(), findsOneWidget);
+    expect(app.runner.discarded, isEmpty);
+  });
+
+  testWidgets('Save needs both a good cutout and a category', (tester) async {
+    final photos = FakePhotoSource()..chosen.add(_shirt);
+    await pumpTestApp(tester, size: _phone, photos: photos);
+    await openWardrobe(tester);
+    await tapAddAPiece(tester);
+
+    await tester.tap(find.text('Dress'));
+    await tester.pump();
+    expect(saveButton(tester).onPressed, isNull, reason: 'no photo yet');
+
+    await tester.tap(find.text('Choose Photo'));
+    await tester.pumpAndSettle();
+    expect(find.text(backgroundTip), findsNothing);
+    expect(find.text('Choose Another'), findsOneWidget);
+    expect(saveButton(tester).onPressed, isNotNull, reason: 'Dress kept');
   });
 
   testWidgets(
@@ -290,7 +323,7 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(find.text('Camera Is Off'), findsNothing);
-    expect(find.byType(AddPieceScreen), findsNothing);
+    expect(find.text(backgroundTip), findsOneWidget, reason: 'still empty');
   });
 
   for (final scale in [2.0, 3.0]) {
@@ -317,6 +350,20 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('empty New Piece lays out at 3x text and meets tap targets', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, size: _phone);
+    await openWardrobe(tester);
+    await tapAddAPiece(tester);
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('tap targets on New Piece are at least 44 pt', (tester) async {
     await openNewPiece(

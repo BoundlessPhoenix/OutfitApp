@@ -10,7 +10,7 @@ import 'package:outfit_app/features/outfits/outfit_deck_controller.dart';
 import 'package:outfit_app/features/outfits/widgets/occasion_selector.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/outfits/widgets/swipe_wash.dart';
-import 'package:outfit_app/features/wardrobe/add_piece/photo_source_sheet.dart';
+import 'package:outfit_app/features/wardrobe/add_piece/add_piece_actions.dart';
 
 /// Home tab: outfits picked at random from the wardrobe, one swipe at a time.
 class OutfitsScreen extends ConsumerStatefulWidget {
@@ -76,7 +76,7 @@ class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
                           title: 'Nothing to pair yet',
                           message: 'Add a top and bottoms, or a dress, and outfit ideas will appear here.',
                           action: CupertinoButton.filled(
-                            onPressed: () => startAddPiece(context, ref),
+                            onPressed: () => openAddPiece(context),
                             child: const Text('Add a Piece'),
                           ),
                         )

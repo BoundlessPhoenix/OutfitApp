@@ -7,30 +7,38 @@ import 'package:go_router/go_router.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/app_button.dart';
 import 'package:outfit_app/app/widgets/cutout_image.dart';
+import 'package:outfit_app/app/widgets/piece_surface.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
 import 'package:outfit_app/data/providers.dart';
+import 'package:outfit_app/features/wardrobe/add_piece/add_piece_actions.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_controller.dart';
-import 'package:outfit_app/features/wardrobe/add_piece/photo_source_sheet.dart';
 import 'package:outfit_app/features/wardrobe/widgets/category_picker.dart';
 import 'package:outfit_app/platform/photo_source.dart';
 
-/// New Piece: the cutout (or why there isn't one), a category, then Save.
-class AddPieceScreen extends ConsumerWidget {
-  const AddPieceScreen({super.key, required this.photo});
-
-  final PickedPhoto photo;
+/// New Piece: a photo and its cutout (or why there isn't one), a category, then Save.
+class AddPieceScreen extends ConsumerStatefulWidget {
+  const AddPieceScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final provider = addPieceProvider(photo);
+  ConsumerState<AddPieceScreen> createState() => _AddPieceScreenState();
+}
+
+class _AddPieceScreenState extends ConsumerState<AddPieceScreen> {
+  // Keys this screen's controller, so a second New Piece never shares it.
+  final _session = Object();
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = addPieceProvider(_session);
     final state = ref.watch(provider);
     final controller = ref.read(provider.notifier);
     final source = ref.watch(photoSourceProvider);
     final finishing = state.isFinishing;
+    final hasPhoto = state.phase != AddPiecePhase.empty;
 
-    Future<void> redo(PhotoOrigin origin) async {
-      final next = await pickPiecePhoto(context, source, origin: origin);
-      if (next != null && context.mounted) controller.retake(next);
+    Future<void> pick(PhotoOrigin origin) async {
+      final photo = await pickPiecePhoto(context, source, origin);
+      if (photo != null && context.mounted) controller.usePhoto(photo);
     }
 
     Future<void> save() async {
@@ -98,12 +106,22 @@ class AddPieceScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // The fixed height is only the intrinsic size: a tall photo can't push the tiles down.
                           Expanded(
-                            child: SizedBox(
-                              height: AppWardrobe.previewMinHeight,
-                              child: _Preview(state: state),
-                            ),
+                            child: hasPhoto
+                                // The fixed height is only the intrinsic size: a tall photo can't push the tiles down.
+                                ? SizedBox(
+                                    height: AppWardrobe.previewMinHeight,
+                                    child: _Preview(state: state),
+                                  )
+                                : ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minHeight: AppWardrobe.previewMinHeight,
+                                    ),
+                                    child: _PhotoPrompt(
+                                      canTakePhoto: source.canTakePhoto,
+                                      onPick: pick,
+                                    ),
+                                  ),
                           ),
                           if (tip != null)
                             Padding(
@@ -120,12 +138,18 @@ class AddPieceScreen extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                          const SizedBox(height: AppSpacing.md),
-                          _RedoButtons(
-                            canTakePhoto: source.canTakePhoto,
-                            emphasized: retry,
-                            onRedo: finishing ? null : redo,
-                          ),
+                          if (hasPhoto) ...[
+                            const SizedBox(height: AppSpacing.md),
+                            _PhotoButtons(
+                              canTakePhoto: source.canTakePhoto,
+                              takeLabel: 'Retake',
+                              chooseLabel: 'Choose Another',
+                              takeKind: retry
+                                  ? AppButtonKind.filled
+                                  : AppButtonKind.tinted,
+                              onPick: finishing ? null : pick,
+                            ),
+                          ],
                           const SizedBox(height: AppSpacing.lg),
                           Semantics(
                             header: true,
@@ -241,12 +265,8 @@ class _Preview extends ConsumerWidget {
               ),
       ),
     };
-    return Container(
+    return PieceSurface(
       padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground.resolveFrom(context),
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
       child: AnimatedSwitcher(
         duration: AppMotion.reduced(context)
             ? Duration.zero
@@ -267,45 +287,92 @@ Widget _brokenImage(BuildContext context, Object error, StackTrace? stack) =>
       color: AppColors.secondaryText.resolveFrom(context),
     );
 
-/// Retake (where there's a camera) and Choose Another; side by side unless text is large.
-class _RedoButtons extends StatelessWidget {
-  const _RedoButtons({
-    required this.canTakePhoto,
-    required this.emphasized,
-    required this.onRedo,
-  });
+/// Before a photo: the background tip and the buttons to take or choose one.
+class _PhotoPrompt extends StatelessWidget {
+  const _PhotoPrompt({required this.canTakePhoto, required this.onPick});
 
   final bool canTakePhoto;
-
-  /// After a failed cutout the first button is filled: retaking is the way on.
-  final bool emphasized;
-  final ValueChanged<PhotoOrigin>? onRedo;
+  final ValueChanged<PhotoOrigin> onPick;
 
   @override
   Widget build(BuildContext context) {
-    final onRedo = this.onRedo;
+    final secondary = AppColors.secondaryText.resolveFrom(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground.resolveFrom(context),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ExcludeSemantics(
+            child: Icon(
+              CupertinoIcons.camera_viewfinder,
+              size: MediaQuery.textScalerOf(context)
+                  .scale(AppWardrobe.promptIcon),
+              color: secondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            backgroundTip,
+            textAlign: TextAlign.center,
+            style: AppText.subheadline(context).copyWith(color: secondary),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          _PhotoButtons(
+            canTakePhoto: canTakePhoto,
+            takeLabel: 'Take Photo',
+            chooseLabel: 'Choose Photo',
+            takeKind: AppButtonKind.accentTinted,
+            onPick: onPick,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Take (where there's a camera) and Choose; side by side unless text is large.
+class _PhotoButtons extends StatelessWidget {
+  const _PhotoButtons({
+    required this.canTakePhoto,
+    required this.takeLabel,
+    required this.chooseLabel,
+    required this.takeKind,
+    required this.onPick,
+  });
+
+  final bool canTakePhoto;
+  final String takeLabel;
+  final String chooseLabel;
+
+  /// The first button's look; Choose alone takes it when there's no camera.
+  final AppButtonKind takeKind;
+  final ValueChanged<PhotoOrigin>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final onPick = this.onPick;
+    VoidCallback? from(PhotoOrigin origin) =>
+        onPick == null ? null : () => onPick(origin);
     final buttons = [
       if (canTakePhoto)
         AppButton(
-          label: 'Retake',
+          label: takeLabel,
           icon: CupertinoIcons.camera,
-          onPressed: onRedo == null ? null : () => onRedo(PhotoOrigin.camera),
+          kind: takeKind,
+          onPressed: from(PhotoOrigin.camera),
         ),
       AppButton(
-        label: 'Choose Another',
+        label: chooseLabel,
         icon: CupertinoIcons.photo,
-        onPressed: onRedo == null ? null : () => onRedo(PhotoOrigin.library),
+        kind: canTakePhoto ? AppButtonKind.tinted : takeKind,
+        onPressed: from(PhotoOrigin.library),
       ),
     ];
-    if (emphasized) {
-      final first = buttons.first;
-      buttons[0] = AppButton(
-        label: first.label,
-        icon: first.icon,
-        kind: AppButtonKind.filled,
-        onPressed: first.onPressed,
-      );
-    }
     final stacked =
         buttons.length == 1 ||
         MediaQuery.textScalerOf(context).scale(1) >

@@ -11,7 +11,7 @@ abstract final class AppRoutes {
   static const saved = '/saved';
   static const settings = '/settings';
 
-  /// New Piece; `extra` is the `PickedPhoto`. Covers the tab bar.
+  /// New Piece, over the tab bar.
   static const add = '/add';
   static const pieceTemplate = '/piece/:id';
   static String piece(String id) => '/piece/$id';

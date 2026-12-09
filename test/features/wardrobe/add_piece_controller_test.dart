@@ -14,15 +14,16 @@ import '../../helpers/test_app.dart';
 
 void main() {
   const photo = PickedPhoto('photos/shirt.jpg');
+  final session = Object();
   late AppDatabase db;
   late FakeWardrobeRepository repository;
   late FakeCutoutRunner runner;
   late ProviderContainer container;
   late ProviderSubscription<AddPieceState> sub;
 
-  AddPieceState state() => container.read(addPieceProvider(photo));
+  AddPieceState state() => container.read(addPieceProvider(session));
   AddPieceController controller() =>
-      container.read(addPieceProvider(photo).notifier);
+      container.read(addPieceProvider(session).notifier);
 
   setUp(() {
     db = openTestDatabase();
@@ -34,12 +35,27 @@ void main() {
         cutoutRunnerProvider.overrideWithValue(runner),
       ],
     );
-    sub = container.listen(addPieceProvider(photo), (_, _) {});
+    sub = container.listen(addPieceProvider(session), (_, _) {});
+    controller().usePhoto(photo);
   });
 
   tearDown(() async {
     container.dispose();
     await db.close();
+  });
+
+  test("starts empty and can't save, even with a category", () {
+    final fresh = Object();
+    final empty = container.listen(addPieceProvider(fresh), (_, _) {});
+    addTearDown(empty.close);
+    final other = container.read(addPieceProvider(fresh).notifier);
+    expect(empty.read().phase, AddPiecePhase.empty);
+    expect(empty.read().staged, isNull);
+
+    other.selectCategory(ClothingCategory.top);
+    expect(empty.read().category, ClothingCategory.top);
+    expect(empty.read().canSave, isFalse);
+    expect(runner.sources, [photo.path], reason: 'only the main session');
   });
 
   test('processes the photo, then is ready with the cutout', () async {
@@ -63,7 +79,7 @@ void main() {
     controller().selectCategory(ClothingCategory.top);
     expect(state().canSave, isFalse);
 
-    controller().retake(const PickedPhoto('photos/again.jpg'));
+    controller().usePhoto(const PickedPhoto('photos/again.jpg'));
     runner.crash();
     await pumpEventQueue();
     expect(state().phase, AddPiecePhase.unreadable);
@@ -73,7 +89,7 @@ void main() {
   test(
     'retake discards the old files and ignores a late earlier run',
     () async {
-      controller().retake(const PickedPhoto('photos/again.jpg'));
+      controller().usePhoto(const PickedPhoto('photos/again.jpg'));
       expect(runner.pending, 2);
 
       runner.finish(CutoutStatus.ok);
@@ -85,7 +101,7 @@ void main() {
       await pumpEventQueue();
       expect(state().staged?.id, 'staged-2');
 
-      controller().retake(const PickedPhoto('photos/third.jpg'));
+      controller().usePhoto(const PickedPhoto('photos/third.jpg'));
       expect(runner.discarded.map((s) => s.id), ['staged-1', 'staged-2']);
     },
   );
@@ -137,7 +153,7 @@ void main() {
     expect(state().canSave, isFalse);
     expect(runner.discarded.map((s) => s.id), ['staged-1']);
 
-    controller().retake(const PickedPhoto('photos/again.jpg'));
+    controller().usePhoto(const PickedPhoto('photos/again.jpg'));
     runner.finish(CutoutStatus.ok);
     await pumpEventQueue();
     expect(state().canSave, isTrue, reason: 'category kept');

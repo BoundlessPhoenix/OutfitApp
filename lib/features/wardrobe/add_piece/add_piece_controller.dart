@@ -11,6 +11,8 @@ import 'package:outfit_app/platform/photo_source.dart';
 import 'package:outfit_engine/outfit_engine.dart';
 
 enum AddPiecePhase {
+  /// No photo yet.
+  empty,
   processing,
   ready,
 
@@ -33,7 +35,7 @@ class AddPieceState {
 
   final AddPiecePhase phase;
 
-  /// The staged files; null while processing or when the photo couldn't be read.
+  /// The staged files; null before a photo, while processing, or when it couldn't be read.
   final StagedPiece? staged;
   final ClothingCategory? category;
 
@@ -59,17 +61,14 @@ class AddPieceState {
   String toString() => 'AddPieceState(${phase.name}, $staged, $category)';
 }
 
-/// One New Piece screen, keyed by the photo it opened with.
+/// One New Piece screen, keyed by an object the screen owns.
 final addPieceProvider = NotifierProvider.autoDispose
-    .family<AddPieceController, AddPieceState, PickedPhoto>(
-      AddPieceController.new,
+    .family<AddPieceController, AddPieceState, Object>(
+      (_) => AddPieceController(),
     );
 
 /// Cuts the photo out, holds the category, saves; staged files it doesn't save are discarded.
 class AddPieceController extends Notifier<AddPieceState> {
-  AddPieceController(this._photo);
-
-  final PickedPhoto _photo;
   late CutoutRunner _runner;
   late WardrobeRepository _repository;
 
@@ -90,12 +89,11 @@ class AddPieceController extends Notifier<AddPieceState> {
       _run++;
       _discardStaged();
     });
-    unawaited(_stage(_photo));
-    return const AddPieceState(phase: AddPiecePhase.processing);
+    return const AddPieceState(phase: AddPiecePhase.empty);
   }
 
-  /// Swaps in a new photo and keeps the chosen category.
-  void retake(PickedPhoto photo) {
+  /// Cuts out [photo], replacing any earlier one; the chosen category stays.
+  void usePhoto(PickedPhoto photo) {
     if (state.isFinishing) return;
     _discardStaged();
     state = AddPieceState(

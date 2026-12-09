@@ -7,7 +7,7 @@ import 'package:outfit_app/app/widgets/empty_state.dart';
 import 'package:outfit_app/app/widgets/tab_page.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
-import 'package:outfit_app/features/wardrobe/add_piece/photo_source_sheet.dart';
+import 'package:outfit_app/features/wardrobe/add_piece/add_piece_actions.dart';
 import 'package:outfit_app/features/wardrobe/widgets/piece_tile.dart';
 
 /// Every piece as a grid of cutouts, with Add a Piece first.
@@ -29,7 +29,7 @@ class WardrobeScreen extends ConsumerWidget {
             title: 'Your wardrobe is empty',
             message: 'Add a few pieces and we\'ll start pairing them.',
             action: CupertinoButton.filled(
-              onPressed: () => startAddPiece(context, ref),
+              onPressed: () => openAddPiece(context),
               child: const Text('Add a Piece'),
             ),
           )
@@ -68,7 +68,7 @@ class _Grid extends ConsumerWidget {
           itemCount: items.length + 1,
           itemBuilder: (context, index) {
             if (index == 0) {
-              return AddPieceTile(onPressed: () => startAddPiece(context, ref));
+              return AddPieceTile(onPressed: () => openAddPiece(context));
             }
             final item = items[index - 1];
             return PieceTile(
