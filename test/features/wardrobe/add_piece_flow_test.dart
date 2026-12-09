@@ -4,9 +4,9 @@ import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/widgets/app_button.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
+import 'package:outfit_app/features/wardrobe/add_piece/add_piece_actions.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_screen.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
-import 'package:outfit_app/features/wardrobe/add_piece/add_piece_actions.dart';
 import 'package:outfit_app/platform/photo_source.dart';
 import 'package:outfit_engine/outfit_engine.dart';
 

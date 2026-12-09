@@ -106,7 +106,7 @@ List<List<ClothingItem>> groupByCategory(List<ClothingItem> items) {
 
 /// Thin line between two categories' rows.
 class WardrobeGroupDivider extends StatelessWidget {
-  const WardrobeGroupDivider();
+  const WardrobeGroupDivider({super.key});
 
   @override
   Widget build(BuildContext context) {
