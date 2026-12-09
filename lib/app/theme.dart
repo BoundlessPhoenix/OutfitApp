@@ -320,16 +320,6 @@ abstract final class AppWardrobe {
   static const double cutoutHaloBlur = 3;
 }
 
-/// Outfits' empty state: what an outfit needs, ticked off.
-abstract final class AppChecklist {
-  static const double art = 32;
-  static const double rowMinHeight = 52;
-  static const double separator = 1;
-
-  /// Lines up row separators with the labels, as iOS lists do.
-  static const double separatorInset = AppSpacing.lg + art + AppSpacing.md;
-}
-
 /// Icon sizes before text scaling.
 abstract final class AppIconSize {
   static const double chevron = 14;

@@ -1,20 +1,20 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/theme.dart';
 
-/// Centred icon, title, message, then optional detail and action; fills the remaining space.
+/// Centred icon, title, optional message, detail and action; fills the remaining space.
 class EmptyStateSliver extends StatelessWidget {
   const EmptyStateSliver({
     super.key,
     this.icon,
     required this.title,
-    required this.message,
+    this.message,
     this.detail,
     this.action,
   });
 
   final IconData? icon;
   final String title;
-  final String message;
+  final String? message;
   final Widget? detail;
   final Widget? action;
 
@@ -44,16 +44,20 @@ class EmptyStateSliver extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: AppText.title3(context),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: AppText.subheadline(
-                  context,
-                ).copyWith(color: AppColors.secondaryText.resolveFrom(context)),
-              ),
+              if (message != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  message!,
+                  textAlign: TextAlign.center,
+                  style: AppText.subheadline(context).copyWith(
+                    color: AppColors.secondaryText.resolveFrom(context),
+                  ),
+                ),
+              ],
               if (detail != null) ...[
-                const SizedBox(height: AppSpacing.xl),
+                SizedBox(
+                  height: message == null ? AppSpacing.md : AppSpacing.xl,
+                ),
                 detail!,
               ],
               if (action != null) ...[

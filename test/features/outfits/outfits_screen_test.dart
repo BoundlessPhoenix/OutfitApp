@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/add_piece_button.dart';
+import 'package:outfit_app/app/widgets/empty_state.dart';
 import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/data/settings_repository.dart';
@@ -19,8 +21,8 @@ import 'package:outfit_app/features/outfits/outfit_view.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
 import 'package:outfit_app/features/outfits/widgets/occasion_selector.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
-import 'package:outfit_app/features/outfits/widgets/outfit_checklist.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
+import 'package:outfit_app/features/outfits/widgets/outfit_needs.dart';
 import 'package:outfit_app/features/outfits/widgets/piece_image.dart';
 import 'package:outfit_app/features/outfits/widgets/swipe_wash.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_screen.dart';
@@ -831,35 +833,47 @@ void main() {
   });
 
   group('empty state', () {
-    final checklist = find.byType(OutfitChecklist);
+    final checklist = find.byType(OutfitNeeds);
 
-    /// Each checklist row's spoken status, top to bottom.
-    List<String> statuses(WidgetTester tester) => [
-      for (final row in tester.widgetList<ChecklistRow>(
-        find.byType(ChecklistRow),
+    /// The instruction's three lines, top to bottom.
+    List<String> lines(WidgetTester tester) => [
+      for (final text in tester.widgetList<Text>(
+        find.descendant(of: checklist, matching: find.byType(Text)),
       ))
-        '${row.category.label} ${row.owned ? 'ticked' : 'open'}',
+        text.data!,
     ];
 
-    testWidgets('an empty wardrobe lists what an outfit needs', (tester) async {
-      final db = await fixtureDatabase(tester, items: []);
-      await pumpOutfits(tester, db: db);
-
-      expect(find.text('Add Your Clothes'), findsOneWidget);
-      expect(
-        find.text('Outfits need a top and bottoms, or a dress.'),
-        findsOneWidget,
+    /// Nothing on the empty state reacts to a tap except Add a Piece.
+    void expectOnlyAddIsTappable(WidgetTester tester) {
+      final add = find.byType(AddPieceButton);
+      expect(add, findsOneWidget);
+      final tappable = find.descendant(
+        of: find.byType(EmptyStateSliver),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              (w is GestureDetector && w.onTap != null) ||
+              w is CupertinoButton ||
+              (w is Semantics && w.properties.button == true),
+        ),
       );
-      expect(statuses(tester), ['Top open', 'Bottoms open', 'Dress open']);
-      expect(find.text('or'), findsOneWidget);
-      expect(find.bySemanticsLabel('Top, not added yet'), findsOneWidget);
-      expect(find.text('Add a Piece'), findsOneWidget);
-      expect(card, findsNothing);
-      expect(find.byType(OccasionSelector), findsNothing);
-      expect(find.text(everyday.label), findsNothing);
-    });
+      final insideAdd = find.descendant(of: add, matching: tappable);
+      expect(tappable.evaluate().length, insideAdd.evaluate().length);
+      expect(insideAdd, findsWidgets);
+    }
 
-    for (final (name, items, owned, message) in [
+    for (final (name, items, title, first) in [
+      (
+        'an empty wardrobe',
+        <ClothingItem>[],
+        'Add Your Clothes',
+        'Add a top and bottoms',
+      ),
+      (
+        'only accessories',
+        [testItem('bag', ClothingCategory.accessory)],
+        'Add Your Clothes',
+        'Add a top and bottoms',
+      ),
       (
         'tops and shoes but no bottoms',
         [
@@ -867,39 +881,49 @@ void main() {
           testItem('coat', ClothingCategory.outerwear),
           testItem('sneakers', ClothingCategory.shoes),
         ],
-        ['Top ticked', 'Bottoms open', 'Dress open'],
-        'Add bottoms or a dress to see outfits.',
+        'Almost There',
+        'Add bottoms',
       ),
       (
         'bottoms but no top',
         [testItem('jeans', ClothingCategory.bottom)],
-        ['Top open', 'Bottoms ticked', 'Dress open'],
-        'Add a top or a dress to see outfits.',
+        'Almost There',
+        'Add a top',
       ),
     ]) {
-      testWidgets('with $name, ticks what is owned and says what to add', (
-        tester,
-      ) async {
+      testWidgets('with $name, says in plain text what to add', (tester) async {
+        final handle = tester.ensureSemantics();
         final db = await fixtureDatabase(tester, items: items);
         await pumpOutfits(tester, db: db);
 
-        expect(find.text('Almost There'), findsOneWidget);
-        expect(find.text(message), findsOneWidget);
-        expect(statuses(tester), owned);
+        expect(find.text(title), findsOneWidget);
+        expect(lines(tester), [first, 'or', 'a dress']);
+        expect(
+          find.descendant(of: checklist, matching: find.byType(Icon)),
+          findsNothing,
+          reason: 'no ticks or rings',
+        );
+        expectOnlyAddIsTappable(tester);
+        expect(
+          tester.getSemantics(checklist),
+          isSemantics(label: '$first, or a dress'),
+        );
+        expect(find.text('Add a Piece'), findsOneWidget);
         expect(card, findsNothing);
+        expect(find.byType(OccasionSelector), findsNothing);
+        expect(find.text(everyday.label), findsNothing);
+        handle.dispose();
       });
     }
 
-    testWidgets('only accessories still counts as nothing to pair', (
-      tester,
-    ) async {
-      final db = await fixtureDatabase(
-        tester,
-        items: [testItem('bag', ClothingCategory.accessory)],
+    test('the first line follows what is owned', () {
+      expect(outfitNeedsFirstChoice({}), 'Add a top and bottoms');
+      expect(outfitNeedsFirstChoice({ClothingCategory.top}), 'Add bottoms');
+      expect(outfitNeedsFirstChoice({ClothingCategory.bottom}), 'Add a top');
+      expect(
+        outfitNeedsFirstChoice({ClothingCategory.shoes}),
+        'Add a top and bottoms',
       );
-      await pumpOutfits(tester, db: db);
-      expect(find.text('Add Your Clothes'), findsOneWidget);
-      expect(statuses(tester), ['Top open', 'Bottoms open', 'Dress open']);
     });
 
     testWidgets('a single dress is enough for an outfit', (tester) async {

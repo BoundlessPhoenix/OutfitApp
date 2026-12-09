@@ -8,8 +8,8 @@ import 'package:outfit_app/app/widgets/empty_state.dart';
 import 'package:outfit_app/features/outfits/occasions.dart';
 import 'package:outfit_app/features/outfits/outfit_deck_controller.dart';
 import 'package:outfit_app/features/outfits/widgets/occasion_selector.dart';
-import 'package:outfit_app/features/outfits/widgets/outfit_checklist.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
+import 'package:outfit_app/features/outfits/widgets/outfit_needs.dart';
 import 'package:outfit_app/features/outfits/widgets/swipe_wash.dart';
 
 /// Home tab: outfits picked at random from the wardrobe, one swipe at a time.
@@ -71,7 +71,7 @@ class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
                     primary: false,
                     slivers: [
                       if (state != null)
-                        const OutfitChecklistSliver()
+                        const OutfitNeedsSliver()
                       else if (deck.hasError)
                         const EmptyStateSliver(
                           icon: CupertinoIcons.exclamationmark_triangle,
