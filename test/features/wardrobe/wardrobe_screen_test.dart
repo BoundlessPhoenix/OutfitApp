@@ -73,7 +73,7 @@ void main() {
         'top-old',
         'shoes-1',
       ]);
-      expect(find.text('Your wardrobe is empty'), findsNothing);
+      expect(find.text('Your Wardrobe Is Empty'), findsNothing);
       expect(find.bySemanticsLabel('Outerwear'), findsOneWidget);
       expect(find.bySemanticsLabel('Top'), findsNWidgets(2));
     });

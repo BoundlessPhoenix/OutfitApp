@@ -75,7 +75,7 @@ class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
                       else if (deck.hasError)
                         const EmptyStateSliver(
                           icon: CupertinoIcons.exclamationmark_triangle,
-                          title: 'Your wardrobe didn\'t open',
+                          title: "Your Wardrobe Didn't Open",
                           message: 'Close the app and open it again.',
                         ),
                     ],

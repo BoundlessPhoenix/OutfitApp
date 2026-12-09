@@ -27,14 +27,14 @@ class WardrobeScreen extends ConsumerWidget {
         else if (list != null)
           EmptyStateSliver(
             icon: CupertinoIcons.square_grid_2x2,
-            title: 'Your wardrobe is empty',
+            title: 'Your Wardrobe Is Empty',
             message: 'Add a few pieces and we\'ll start pairing them.',
             action: AddPieceButton(onPressed: () => openAddPiece(context)),
           )
         else if (items.hasError)
           const EmptyStateSliver(
             icon: CupertinoIcons.exclamationmark_triangle,
-            title: 'Your wardrobe didn\'t open',
+            title: "Your Wardrobe Didn't Open",
             message: 'Close the app and open it again.',
           ),
       ],
