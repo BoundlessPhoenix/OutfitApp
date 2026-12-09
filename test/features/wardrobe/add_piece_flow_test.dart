@@ -8,8 +8,10 @@ import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/app_button.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
+import 'package:outfit_app/data/storage/staged_piece.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_actions.dart';
+import 'package:outfit_app/features/wardrobe/add_piece/add_piece_controller.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_screen.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
 import 'package:outfit_app/platform/photo_source.dart';
@@ -378,6 +380,86 @@ void main() {
       runner: FakeCutoutRunner(autoStatus: CutoutStatus.lowContrast),
     );
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+  });
+
+  group('hint under Save', () {
+    String? hint(WidgetTester tester) {
+      final text = tester.widget<Text>(
+        find
+            .descendant(
+              of: find.byWidgetPredicate(
+                (w) =>
+                    w is Column && w.children.whereType<AppButton>().isNotEmpty,
+              ),
+              matching: find.byType(Text),
+            )
+            .last,
+      );
+      return text.data!.isEmpty ? null : text.data;
+    }
+
+    testWidgets('says what Save needs until it turns on', (tester) async {
+      final photos = FakePhotoSource()..chosen.add(_shirt);
+      await pumpTestApp(tester, size: _phone, photos: photos);
+      await openWardrobe(tester);
+      await tapAddAPiece(tester);
+      expect(hint(tester), 'Add a photo and choose a category.');
+
+      await tester.tap(find.text('Top'));
+      await tester.pump();
+      expect(hint(tester), 'Add a photo.');
+
+      await tester.tap(find.text('Choose Photo'));
+      await tester.pumpAndSettle();
+      expect(saveButton(tester).onPressed, isNotNull);
+      expect(hint(tester), isNull);
+    });
+
+    testWidgets('a photo without a category asks for one', (tester) async {
+      await openNewPiece(tester);
+      expect(hint(tester), 'Choose a category.');
+    });
+
+    testWidgets('hides after a failed cutout, whose tip already shows', (
+      tester,
+    ) async {
+      await openNewPiece(
+        tester,
+        runner: FakeCutoutRunner(autoStatus: CutoutStatus.noItem),
+      );
+      expect(find.text(cutoutTip(CutoutStatus.noItem)!), findsOneWidget);
+      expect(hint(tester), isNull);
+    });
+
+    test('is empty while saving and once Save is on', () {
+      const staged = StagedPiece(
+        id: 's',
+        status: CutoutStatus.ok,
+        previewPath: 'p',
+      );
+      for (final phase in [AddPiecePhase.saving, AddPiecePhase.saved]) {
+        expect(
+          saveHint(
+            AddPieceState(
+              phase: phase,
+              staged: staged,
+              category: ClothingCategory.top,
+            ),
+          ),
+          isNull,
+        );
+      }
+      expect(
+        saveHint(
+          const AddPieceState(
+            phase: AddPiecePhase.ready,
+            staged: staged,
+            category: ClothingCategory.top,
+          ),
+        ),
+        isNull,
+      );
+    });
   });
 
   testWidgets('a second tap while the picker is open opens nothing', (

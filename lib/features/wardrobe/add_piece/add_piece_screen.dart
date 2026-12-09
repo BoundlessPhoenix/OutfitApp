@@ -51,6 +51,7 @@ class _AddPieceScreenState extends ConsumerState<AddPieceScreen> {
     }
 
     final onPick = finishing || _picking ? null : pick;
+    final hint = saveHint(state);
 
     Future<void> save() async {
       if (!await controller.save()) return;
@@ -197,10 +198,22 @@ class _AddPieceScreenState extends ConsumerState<AddPieceScreen> {
                 AppSpacing.lg,
                 0,
               ),
-              child: AppButton(
-                label: 'Save',
-                kind: AppButtonKind.filled,
-                onPressed: state.canSave ? save : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppButton(
+                    label: 'Save',
+                    kind: AppButtonKind.filled,
+                    onPressed: state.canSave ? save : null,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  // An empty line when there's no hint, so Save never jumps.
+                  Text(
+                    hint ?? '',
+                    textAlign: TextAlign.center,
+                    style: AppText.footnote(context),
+                  ),
+                ],
               ),
             ),
           ),
@@ -208,6 +221,19 @@ class _AddPieceScreenState extends ConsumerState<AddPieceScreen> {
       ),
     );
   }
+}
+
+/// What Save still needs; null once it's on, while saving, or when a retake tip already shows.
+String? saveHint(AddPieceState state) {
+  final noCategory = state.category == null;
+  return switch (state.phase) {
+    AddPiecePhase.empty =>
+      noCategory ? 'Add a photo and choose a category.' : 'Add a photo.',
+    AddPiecePhase.processing ||
+    AddPiecePhase.ready ||
+    AddPiecePhase.saveFailed when noCategory => 'Choose a category.',
+    _ => null,
+  };
 }
 
 /// One short line on how to reshoot; null when the cutout worked.
