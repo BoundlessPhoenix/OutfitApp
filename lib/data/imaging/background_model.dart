@@ -40,6 +40,7 @@ final class BackgroundModel {
     required this.colors,
     required this.backgroundSegments,
     required this.segmentCount,
+    required this.plainSegments,
   });
 
   final List<BackgroundColor> colors;
@@ -47,12 +48,18 @@ final class BackgroundModel {
   /// Border segments that belong to one of [colors].
   final int backgroundSegments;
   final int segmentCount;
+
+  /// Border segments of one even colour, the only ones that may be background.
+  final int plainSegments;
 }
 
 /// Per-channel medians (Y, Cb, Cr, R, G, B) of one border segment.
 typedef SegmentMedians = List<int>;
 
-/// Clusters the border segment medians of a [width]x[height] image.
+/// A pixel rectangle as (left, top, right, bottom), exclusive at right/bottom.
+typedef SegmentRect = (int, int, int, int);
+
+/// Clusters the plain border segments of a [width]x[height] image.
 BackgroundModel buildBackgroundModel(
   Uint8List rgb,
   Uint8List ycc,
@@ -60,10 +67,14 @@ BackgroundModel buildBackgroundModel(
   int height,
   CutoutParams params,
 ) {
-  final segments = borderSegmentMedians(rgb, ycc, width, height, params);
+  final rects = borderSegmentRects(width, height, params);
+  final segments = [for (final r in rects) _medians(rgb, ycc, width, r)];
   final clusters = <List<int>>[];
+  var plain = 0;
   for (var s = 0; s < segments.length; s++) {
     final m = segments[s];
+    if (!isPlainSegment(ycc, width, rects[s], m, params)) continue;
+    plain++;
     final home = clusters.indexWhere((c) {
       final seed = segments[c.first];
       return colorDistance(m[0], m[1], m[2], seed[0], seed[1], seed[2]) <=
@@ -99,13 +110,12 @@ BackgroundModel buildBackgroundModel(
     ],
     backgroundSegments: chosen.fold(0, (sum, c) => sum + c.length),
     segmentCount: segments.length,
+    plainSegments: plain,
   );
 }
 
-/// Medians of the border segments, clockwise from the top-left corner.
-List<SegmentMedians> borderSegmentMedians(
-  Uint8List rgb,
-  Uint8List ycc,
+/// The border band split into segments, clockwise from the top-left corner.
+List<SegmentRect> borderSegmentRects(
   int width,
   int height,
   CutoutParams params,
@@ -116,54 +126,81 @@ List<SegmentMedians> borderSegmentMedians(
     shortSide,
   );
   final n = params.segmentsPerSide;
-  final out = <SegmentMedians>[];
-  // Each rect is (left, top, right, bottom), exclusive at right and bottom.
-  for (var i = 0; i < n; i++) {
-    out.add(
-      _medians(rgb, ycc, width, i * width ~/ n, 0, (i + 1) * width ~/ n, band),
-    );
-  }
-  for (var i = 0; i < n; i++) {
-    out.add(
-      _medians(
-        rgb,
-        ycc,
-        width,
-        width - band,
-        i * height ~/ n,
-        width,
-        (i + 1) * height ~/ n,
-      ),
-    );
-  }
-  for (var i = n - 1; i >= 0; i--) {
-    out.add(
-      _medians(
-        rgb,
-        ycc,
-        width,
-        i * width ~/ n,
-        height - band,
-        (i + 1) * width ~/ n,
-        height,
-      ),
-    );
-  }
-  for (var i = n - 1; i >= 0; i--) {
-    out.add(
-      _medians(
-        rgb,
-        ycc,
-        width,
-        0,
-        i * height ~/ n,
-        band,
-        (i + 1) * height ~/ n,
-      ),
-    );
-  }
-  return out;
+  return [
+    for (var i = 0; i < n; i++) (i * width ~/ n, 0, (i + 1) * width ~/ n, band),
+    for (var i = 0; i < n; i++)
+      (width - band, i * height ~/ n, width, (i + 1) * height ~/ n),
+    for (var i = n - 1; i >= 0; i--)
+      (i * width ~/ n, height - band, (i + 1) * width ~/ n, height),
+    for (var i = n - 1; i >= 0; i--)
+      (0, i * height ~/ n, band, (i + 1) * height ~/ n),
+  ];
 }
+
+/// Medians of the border segments, clockwise from the top-left corner.
+List<SegmentMedians> borderSegmentMedians(
+  Uint8List rgb,
+  Uint8List ycc,
+  int width,
+  int height,
+  CutoutParams params,
+) => [
+  for (final r in borderSegmentRects(width, height, params))
+    _medians(rgb, ycc, width, r),
+];
+
+/// True when a segment is mostly its median colour and has few edges.
+bool isPlainSegment(
+  Uint8List ycc,
+  int width,
+  SegmentRect rect,
+  SegmentMedians median,
+  CutoutParams params,
+) {
+  final (left, top, right, bottom) = rect;
+  final stride = width * 3;
+  var near = 0;
+  var count = 0;
+  var edges = 0;
+  var pairs = 0;
+  for (var y = top; y < bottom; y++) {
+    for (var x = left; x < right; x++) {
+      final p = y * stride + x * 3;
+      final d = backgroundDistance(
+        ycc[p],
+        ycc[p + 1],
+        ycc[p + 2],
+        median[0],
+        median[1],
+        median[2],
+        params.shadowChromaTolerance,
+      );
+      if (d <= params.plainDistance) near++;
+      count++;
+      if (x + 1 < right) {
+        pairs++;
+        if (_neighbourDistance(ycc, p, p + 3) >= params.edgeDistance) edges++;
+      }
+      if (y + 1 < bottom) {
+        pairs++;
+        if (_neighbourDistance(ycc, p, p + stride) >= params.edgeDistance) {
+          edges++;
+        }
+      }
+    }
+  }
+  return near * 10000 >= params.minPlainBp * count &&
+      edges * 10000 <= params.maxEdgeBp * pairs;
+}
+
+int _neighbourDistance(Uint8List ycc, int p, int q) => colorDistance(
+  ycc[p],
+  ycc[p + 1],
+  ycc[p + 2],
+  ycc[q],
+  ycc[q + 1],
+  ycc[q + 2],
+);
 
 /// Lowest value whose cumulative count reaches half of [count].
 int lowerMedian(Int32List histogram, int offset, int count) {
@@ -179,11 +216,9 @@ SegmentMedians _medians(
   Uint8List rgb,
   Uint8List ycc,
   int width,
-  int left,
-  int top,
-  int right,
-  int bottom,
+  SegmentRect rect,
 ) {
+  final (left, top, right, bottom) = rect;
   final histogram = Int32List(6 * 256);
   var count = 0;
   for (var y = top; y < bottom; y++) {

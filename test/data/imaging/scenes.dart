@@ -182,6 +182,42 @@ final class BlockFloor extends Floor {
   }
 }
 
+/// Folded plaid shirts piled edge to edge in staggered rows: no floor shows.
+final class PlaidPile extends Floor {
+  const PlaidPile(this.kinds, {this.shirtWidth = 240, this.shirtHeight = 180});
+
+  /// Plaid index into [plaids] per shirt, row by row; odd rows start half
+  /// a shirt to the left.
+  final List<List<int>> kinds;
+  final int shirtWidth;
+  final int shirtHeight;
+
+  /// (base, band, crossing) colours of each plaid.
+  static const plaids = <(Rgb, Rgb, Rgb)>[
+    (Rgb(50, 58, 82), Rgb(120, 134, 160), Rgb(32, 36, 52)),
+    (Rgb(60, 62, 74), Rgb(130, 132, 140), Rgb(38, 38, 46)),
+    (Rgb(176, 34, 40), Rgb(52, 20, 24), Rgb(26, 12, 14)),
+    (Rgb(204, 168, 60), Rgb(96, 84, 44), Rgb(54, 46, 30)),
+    (Rgb(196, 194, 186), Rgb(112, 114, 124), Rgb(60, 60, 66)),
+  ];
+
+  @override
+  Rgb at(int x, int y) {
+    final row = y ~/ shirtHeight;
+    final shifted = x + (row.isOdd ? shirtWidth ~/ 2 : 0);
+    final col = shifted ~/ shirtWidth;
+    final lx = shifted % shirtWidth;
+    final ly = y % shirtHeight;
+    if (lx < 5 || ly < 5) return const Rgb(24, 24, 28);
+    final (base, band, crossing) = plaids[kinds[row][col]];
+    final period = 22 + (row * 5 + col * 3) % 10;
+    final vertical = (lx + col * 7) % period < period ~/ 4;
+    final horizontal = (ly + row * 5) % period < period ~/ 4;
+    if (vertical && horizontal) return crossing;
+    return vertical || horizontal ? band : base;
+  }
+}
+
 /// A soft elliptical shadow; [depth] darkens its centre by depth/256.
 final class Shadow {
   const Shadow(this.cx, this.cy, this.rx, this.ry, this.depth);
@@ -688,6 +724,20 @@ SceneSpec clutteredFloor() => SceneSpec(
   floor: const BlockFloor(48, 12),
   seed: 12,
   pieces: [Piece(tee(480, 360, 400), white)],
+);
+
+/// A frame full of plaid shirts running off every edge, many colours.
+SceneSpec plaidPile() => const SceneSpec(
+  width: 960,
+  height: 720,
+  floor: PlaidPile([
+    [0, 1, 4, 0],
+    [1, 0, 2, 0, 3],
+    [0, 2, 1, 4],
+    [3, 0, 1, 0, 2],
+  ]),
+  noise: 6,
+  seed: 27,
 );
 
 /// Wall above, floor below: the background has two colours.

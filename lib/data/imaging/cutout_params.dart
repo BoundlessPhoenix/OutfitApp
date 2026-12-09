@@ -1,7 +1,7 @@
 /// Every tunable of the cutout pipeline. Fractions are basis points (1/10 000).
 final class CutoutParams {
   const CutoutParams({
-    this.minLongEdge = 200,
+    this.minLongEdge = 640,
     this.sourceLongEdge = 2048,
     this.workLongEdge = 512,
     this.displayLongEdge = 1200,
@@ -11,6 +11,10 @@ final class CutoutParams {
     this.minBorderBand = 3,
     this.segmentsPerSide = 4,
     this.clusterDistance = 20,
+    this.plainDistance = 16,
+    this.minPlainBp = 6000,
+    this.edgeDistance = 12,
+    this.maxEdgeBp = 600,
     this.shadowChromaTolerance = 12,
     this.minClusterSegments = 3,
     this.maxBackgroundColors = 3,
@@ -24,9 +28,12 @@ final class CutoutParams {
     this.closeRadius = 2,
     this.keepComponentBp = 1500,
     this.minComponentBp = 20,
+    this.maxComponents = 3,
     this.minCoverageBp = 50,
     this.maxCoverageBp = 8500,
     this.maxBorderForegroundBp = 4000,
+    this.sideTouchBp = 100,
+    this.maxTouchedSides = 2,
     this.cropMarginBp = 300,
     this.minCropMargin = 4,
     this.edgeBand = 3,
@@ -50,6 +57,14 @@ final class CutoutParams {
   final int segmentsPerSide;
   final int clusterDistance;
 
+  /// Background segments: [minPlainBp] of pixels this close to the median...
+  final int plainDistance;
+  final int minPlainBp;
+
+  /// ...and at most [maxEdgeBp] of neighbour pairs this far apart.
+  final int edgeDistance;
+  final int maxEdgeBp;
+
   /// Chroma drift still treated as a shadow on the background.
   final int shadowChromaTolerance;
   final int minClusterSegments;
@@ -70,9 +85,16 @@ final class CutoutParams {
   /// Components smaller than this share of the largest one are dropped.
   final int keepComponentBp;
   final int minComponentBp;
+
+  /// More separate parts than this (a pair of shoes is two) is a busy photo.
+  final int maxComponents;
   final int minCoverageBp;
   final int maxCoverageBp;
   final int maxBorderForegroundBp;
+
+  /// A side counts as touched when this share of its pixels is foreground.
+  final int sideTouchBp;
+  final int maxTouchedSides;
 
   /// Crop margin, as a share of the source's long edge.
   final int cropMarginBp;

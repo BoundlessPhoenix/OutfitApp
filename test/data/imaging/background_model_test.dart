@@ -70,6 +70,7 @@ void main() {
   test('a plain floor gives one colour from all 16 segments', () {
     final model = _model((x, y) => _dark);
     expect(model.segmentCount, 16);
+    expect(model.plainSegments, 16);
     expect(model.backgroundSegments, 16);
     expect(model.colors, hasLength(1));
     final c = model.colors.single;
@@ -97,7 +98,51 @@ void main() {
     final model = _model((x, y) => x < 3 && y > 30 ? _red : _dark);
     expect(model.colors, hasLength(1));
     expect(model.colors.single.r, _dark.$1);
-    expect(model.backgroundSegments, 15);
+    // It also covers 5 of 12 rows of the segment above, which is too mixed.
+    expect(model.plainSegments, 15);
+    expect(model.backgroundSegments, 14);
+  });
+
+  test('a finely striped border has no plain segment', () {
+    // Three quarters dark, so every median is still the dark colour.
+    final model = _model((x, y) => (x + y) % 4 == 0 ? _light : _dark);
+    expect(model.plainSegments, 0);
+    expect(model.colors, isEmpty);
+    expect(model.backgroundSegments, 0);
+  });
+
+  group('isPlainSegment', () {
+    const rect = (0, 0, 16, 3);
+
+    /// A 16x3 Y'CbCr segment.
+    Uint8List segment(_Color Function(int x) ycc) => Uint8List.fromList([
+      for (var y = 0; y < 3; y++)
+        for (var x = 0; x < 16; x++) ...[ycc(x).$1, ycc(x).$2, ycc(x).$3],
+    ]);
+
+    test('one even colour is plain', () {
+      final ycc = segment((x) => (40, 128, 128));
+      final median = [40, 128, 128, 0, 0, 0];
+      expect(isPlainSegment(ycc, 16, rect, median, _params), isTrue);
+    });
+
+    test('close but sharp stripes are not plain', () {
+      // Every pixel is near the median, but a quarter of columns step by 14.
+      final ycc = segment((x) => (x % 4 == 0 ? 54 : 40, 128, 128));
+      final median = [40, 128, 128, 0, 0, 0];
+      expect(isPlainSegment(ycc, 16, rect, median, _params), isFalse);
+      const softer = CutoutParams(edgeDistance: 15);
+      expect(isPlainSegment(ycc, 16, rect, median, softer), isTrue);
+    });
+
+    test('a smooth but wide colour ramp is not plain', () {
+      // Neighbours differ by about 4; only 9 of 16 columns are near the median.
+      final ycc = segment((x) => (120, 100 + 3 * x, 128));
+      final median = [120, 121, 128, 0, 0, 0];
+      expect(isPlainSegment(ycc, 16, rect, median, _params), isFalse);
+      const looser = CutoutParams(minPlainBp: 4000);
+      expect(isPlainSegment(ycc, 16, rect, median, looser), isTrue);
+    });
   });
 
   test('equal clusters keep the one that starts earlier first', () {

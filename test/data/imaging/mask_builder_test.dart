@@ -231,7 +231,7 @@ void main() {
       '#.....###.',
       '.......##.',
     ]);
-    keepLargeComponents(mask, 10, 7, 5000, 2);
+    expect(keepLargeComponents(mask, 10, 7, 5000, 2), 2);
     expect(_rows(mask, 10), [
       '###.......',
       '###.......',
@@ -317,6 +317,56 @@ void main() {
       final result = _build((x, y) => x < 60 ? 240 : null);
       expect(result.status, CutoutStatus.cutOff);
       expect(result.borderForegroundBp, greaterThan(4000));
+    });
+
+    group('separate parts', () {
+      // 10x10 squares well apart from each other and the edges.
+      const squares = [(10, 10), (45, 10), (80, 10), (45, 55)];
+      int? parts(int count, int x, int y) {
+        for (final (left, top) in squares.take(count)) {
+          if (x >= left && x < left + 10 && y >= top && y < top + 10) {
+            return 240;
+          }
+        }
+        return null;
+      }
+
+      test('up to three are ok, like a pair of shoes', () {
+        for (final count in [1, 2, 3]) {
+          final result = _build((x, y) => parts(count, x, y));
+          expect(result.status, CutoutStatus.ok, reason: '$count parts');
+          expect(result.components, count);
+        }
+      });
+
+      test('four are a busy background', () {
+        final result = _build((x, y) => parts(4, x, y));
+        expect(result.status, CutoutStatus.clutteredBackground);
+        expect(result.components, 4);
+      });
+    });
+
+    group('touched sides', () {
+      // A square with thin arms out to the left, right and top edges.
+      int? arms(int x, int y, {required bool up}) {
+        final body = x >= 35 && x < 65 && y >= 25 && y < 55;
+        final across = y >= 38 && y < 42;
+        final top = up && x >= 48 && x < 52 && y < 25;
+        return body || across || top ? 240 : null;
+      }
+
+      test('two sides are ok', () {
+        final result = _build((x, y) => arms(x, y, up: false));
+        expect(result.status, CutoutStatus.ok);
+        expect(result.touchedSides, 2);
+      });
+
+      test('three sides are cutOff, even with little border', () {
+        final result = _build((x, y) => arms(x, y, up: true));
+        expect(result.status, CutoutStatus.cutOff);
+        expect(result.touchedSides, 3);
+        expect(result.borderForegroundBp, lessThan(4000));
+      });
     });
   });
 }

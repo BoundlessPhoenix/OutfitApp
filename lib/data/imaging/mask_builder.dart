@@ -13,6 +13,8 @@ final class MaskResult {
     required this.separabilityBp,
     required this.coverageBp,
     required this.borderForegroundBp,
+    this.components = 0,
+    this.touchedSides = 0,
   });
 
   final CutoutStatus status;
@@ -21,6 +23,12 @@ final class MaskResult {
   final int separabilityBp;
   final int coverageBp;
   final int borderForegroundBp;
+
+  /// Separate parts of the mask after clean-up.
+  final int components;
+
+  /// Image sides the mask runs into (0 to 4).
+  final int touchedSides;
 }
 
 /// Otsu's threshold on a 256-bin histogram; 0 when no split exists.
@@ -91,7 +99,7 @@ MaskResult buildMask(
   );
   mask = openMask(mask, width, height, params.openRadius);
   mask = closeMask(mask, width, height, params.closeRadius);
-  keepLargeComponents(
+  final components = keepLargeComponents(
     mask,
     width,
     height,
@@ -104,13 +112,33 @@ MaskResult buildMask(
   for (var i = 0; i < n; i++) {
     covered += mask[i];
   }
-  final borderTotal = width * 2 + height * 2 - 4;
-  var borderCovered = 0;
+  // Foreground on the top, right, bottom and left rows; corners count twice.
+  var top = 0;
+  var bottom = 0;
+  var left = 0;
+  var right = 0;
   for (var x = 0; x < width; x++) {
-    borderCovered += mask[x] + mask[(height - 1) * width + x];
+    top += mask[x];
+    bottom += mask[(height - 1) * width + x];
   }
-  for (var y = 1; y < height - 1; y++) {
-    borderCovered += mask[y * width] + mask[y * width + width - 1];
+  for (var y = 0; y < height; y++) {
+    left += mask[y * width];
+    right += mask[y * width + width - 1];
+  }
+  final corners =
+      mask[0] + mask[width - 1] + mask[(height - 1) * width] + mask[n - 1];
+  final borderTotal = width * 2 + height * 2 - 4;
+  final borderCovered = top + bottom + left + right - corners;
+  var touchedSides = 0;
+  for (final (count, length) in [
+    (top, width),
+    (right, height),
+    (bottom, width),
+    (left, height),
+  ]) {
+    if (count * 10000 >= params.sideTouchBp * length && count > 0) {
+      touchedSides++;
+    }
   }
   final coverageBp = covered * 10000 ~/ n;
   final borderBp = borderCovered * 10000 ~/ borderTotal;
@@ -120,7 +148,10 @@ MaskResult buildMask(
     status = CutoutStatus.noItem;
   } else if (coverageBp > params.maxCoverageBp) {
     status = CutoutStatus.fillsFrame;
-  } else if (borderBp > params.maxBorderForegroundBp) {
+  } else if (components > params.maxComponents) {
+    status = CutoutStatus.clutteredBackground;
+  } else if (borderBp > params.maxBorderForegroundBp ||
+      touchedSides > params.maxTouchedSides) {
     status = CutoutStatus.cutOff;
   } else {
     status = CutoutStatus.ok;
@@ -132,6 +163,8 @@ MaskResult buildMask(
     separabilityBp: otsu.separabilityBp,
     coverageBp: coverageBp,
     borderForegroundBp: borderBp,
+    components: components,
+    touchedSides: touchedSides,
   );
 }
 
@@ -336,8 +369,9 @@ Uint8List closeMask(Uint8List mask, int width, int height, int radius) =>
     ? mask
     : erodeMask(dilateMask(mask, width, height, radius), width, height, radius);
 
-/// Drops 8-connected components below [keepBp] of the largest or [minArea].
-void keepLargeComponents(
+/// Drops 8-connected components below [keepBp] of the largest or [minArea];
+/// returns how many are kept.
+int keepLargeComponents(
   Uint8List mask,
   int width,
   int height,
@@ -359,13 +393,18 @@ void keepLargeComponents(
     final area = spans[k + 1] - spans[k];
     if (area > largest) largest = area;
   }
+  var kept = 0;
   for (var k = 0; k < spans.length; k += 2) {
     final area = spans[k + 1] - spans[k];
-    if (area * 10000 >= keepBp * largest && area >= minArea) continue;
+    if (area * 10000 >= keepBp * largest && area >= minArea) {
+      kept++;
+      continue;
+    }
     for (var j = spans[k]; j < spans[k + 1]; j++) {
       mask[queue[j]] = 0;
     }
   }
+  return kept;
 }
 
 /// Fills enclosed 4-connected holes smaller than [maxArea].
