@@ -119,7 +119,7 @@ CutoutResult runCutout(
   CutoutResult failed(CutoutStatus status, CutoutMetrics metrics) =>
       CutoutResult(status: status, original: original(), metrics: metrics);
 
-  if (math.max(image.width, image.height) < params.minLongEdge) {
+  if (math.min(image.width, image.height) < params.minSide) {
     return failed(
       CutoutStatus.tooSmall,
       CutoutMetrics(sourceWidth: image.width, sourceHeight: image.height),
