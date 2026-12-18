@@ -23,8 +23,6 @@ class SavedOutfitScreen extends ConsumerStatefulWidget {
 }
 
 class _SavedOutfitScreenState extends ConsumerState<SavedOutfitScreen> {
-  // Still drawn while the page slides away after an unsave.
-  SavedOutfit? _last;
   var _labels = false;
 
   void _toggleLabels() => setState(() => _labels = !_labels);
@@ -52,14 +50,11 @@ class _SavedOutfitScreenState extends ConsumerState<SavedOutfitScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final saved =
-        ref.watch(
-          savedOutfitsProvider.select(
-            (all) => all.value?.where((o) => o.id == widget.id).firstOrNull,
-          ),
-        ) ??
-        _last;
-    _last = saved;
+    final saved = ref
+        .watch(savedOutfitsProvider)
+        .value
+        ?.where((o) => o.id == widget.id)
+        .firstOrNull;
     return CupertinoPageScaffold(
       backgroundColor: AppColors.pageBackground,
       navigationBar: CupertinoNavigationBar(

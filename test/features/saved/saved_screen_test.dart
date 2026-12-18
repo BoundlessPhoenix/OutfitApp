@@ -10,6 +10,7 @@ import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/outfits/widgets/piece_image.dart';
 import 'package:outfit_app/features/saved/saved_outfit_screen.dart';
 import 'package:outfit_app/features/saved/saved_screen.dart';
+import 'package:outfit_engine/outfit_engine.dart';
 
 import '../../helpers/fixture_wardrobe.dart';
 import '../../helpers/test_app.dart';
@@ -239,5 +240,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(label, findsNothing);
     semantics.dispose();
+  });
+
+  testWidgets('an open outfit follows a category change that keeps its order', (
+    tester,
+  ) async {
+    final app = await pumpSaved(tester, [
+      ['tee-white', 'sneakers-white'],
+    ]);
+    await openRow(tester, 0);
+
+    await app.repository.updateItem(
+      'tee-white',
+      category: ClothingCategory.dress,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<OutfitCard>(pageCard).outfit.pieces.map((p) => p.category),
+      [ClothingCategory.dress, ClothingCategory.shoes],
+    );
   });
 }
