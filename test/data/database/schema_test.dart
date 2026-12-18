@@ -18,11 +18,4 @@ void main() {
     addTearDown(db.close);
     await verifier.migrateAndValidate(db, 2);
   });
-
-  test('a v1 database migrates to the committed schema v2', () async {
-    final verifier = SchemaVerifier(GeneratedHelper());
-    final db = AppDatabase(await verifier.startAt(1));
-    addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 2);
-  });
 }
