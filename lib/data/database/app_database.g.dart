@@ -82,6 +82,17 @@ class $ClothingItemsTable extends ClothingItems
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _photoHashMeta = const VerificationMeta(
+    'photoHash',
+  );
+  @override
+  late final GeneratedColumn<String> photoHash = GeneratedColumn<String>(
+    'photo_hash',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -91,6 +102,7 @@ class $ClothingItemsTable extends ClothingItems
     originalPath,
     createdAt,
     updatedAt,
+    photoHash,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -155,6 +167,12 @@ class $ClothingItemsTable extends ClothingItems
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('photo_hash')) {
+      context.handle(
+        _photoHashMeta,
+        photoHash.isAcceptableOrUnknown(data['photo_hash']!, _photoHashMeta),
+      );
+    }
     return context;
   }
 
@@ -214,6 +232,7 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
   final Value<String> originalPath;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
+  final Value<String?> photoHash;
   final Value<int> rowid;
   const ClothingItemsCompanion({
     this.id = const Value.absent(),
@@ -223,6 +242,7 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     this.originalPath = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.photoHash = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ClothingItemsCompanion.insert({
@@ -233,6 +253,7 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     required String originalPath,
     required DateTime createdAt,
     required DateTime updatedAt,
+    this.photoHash = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        category = Value(category),
@@ -249,6 +270,7 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     Expression<String>? originalPath,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
+    Expression<String>? photoHash,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -259,6 +281,7 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
       if (originalPath != null) 'original_path': originalPath,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (photoHash != null) 'photo_hash': photoHash,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -271,6 +294,7 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     Value<String>? originalPath,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
+    Value<String?>? photoHash,
     Value<int>? rowid,
   }) {
     return ClothingItemsCompanion(
@@ -281,6 +305,7 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
       originalPath: originalPath ?? this.originalPath,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      photoHash: photoHash ?? this.photoHash,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -311,6 +336,9 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (photoHash.present) {
+      map['photo_hash'] = Variable<String>(photoHash.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -327,6 +355,7 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
           ..write('originalPath: $originalPath, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('photoHash: $photoHash, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -546,6 +575,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ClothingItemsTable clothingItems = $ClothingItemsTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
+  late final Index clothingItemsPhotoHash = Index(
+    'clothing_items_photo_hash',
+    'CREATE INDEX clothing_items_photo_hash ON clothing_items (photo_hash)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -553,6 +586,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     clothingItems,
     appSettings,
+    clothingItemsPhotoHash,
   ];
   @override
   DriftDatabaseOptions get options =>
@@ -568,6 +602,7 @@ typedef $$ClothingItemsTableCreateCompanionBuilder =
       required String originalPath,
       required DateTime createdAt,
       required DateTime updatedAt,
+      Value<String?> photoHash,
       Value<int> rowid,
     });
 typedef $$ClothingItemsTableUpdateCompanionBuilder =
@@ -579,6 +614,7 @@ typedef $$ClothingItemsTableUpdateCompanionBuilder =
       Value<String> originalPath,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
+      Value<String?> photoHash,
       Value<int> rowid,
     });
 
@@ -626,6 +662,11 @@ class $$ClothingItemsTableFilterComposer
     column: $table.updatedAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get photoHash => $composableBuilder(
+    column: $table.photoHash,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$ClothingItemsTableOrderingComposer
@@ -671,6 +712,11 @@ class $$ClothingItemsTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get photoHash => $composableBuilder(
+    column: $table.photoHash,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ClothingItemsTableAnnotationComposer
@@ -706,6 +752,9 @@ class $$ClothingItemsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get photoHash =>
+      $composableBuilder(column: $table.photoHash, builder: (column) => column);
 }
 
 class $$ClothingItemsTableTableManager
@@ -746,6 +795,7 @@ class $$ClothingItemsTableTableManager
                 Value<String> originalPath = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<String?> photoHash = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ClothingItemsCompanion(
                 id: id,
@@ -755,6 +805,7 @@ class $$ClothingItemsTableTableManager
                 originalPath: originalPath,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                photoHash: photoHash,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -766,6 +817,7 @@ class $$ClothingItemsTableTableManager
                 required String originalPath,
                 required DateTime createdAt,
                 required DateTime updatedAt,
+                Value<String?> photoHash = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ClothingItemsCompanion.insert(
                 id: id,
@@ -775,6 +827,7 @@ class $$ClothingItemsTableTableManager
                 originalPath: originalPath,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                photoHash: photoHash,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
