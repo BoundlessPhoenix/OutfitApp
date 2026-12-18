@@ -11,19 +11,28 @@ import 'package:outfit_app/features/wardrobe/category_ui.dart';
 
 /// A piece's cutout decoded at its box's pixel size; a missing file shows the category silhouette.
 class PieceImage extends ConsumerWidget {
-  const PieceImage({super.key, required this.item, required this.size});
+  const PieceImage({
+    super.key,
+    required this.item,
+    required this.size,
+    this.thumbnail = false,
+  });
 
   final ClothingItem item;
   final Size size;
+
+  /// Decodes the small copy, for boxes well under its size.
+  final bool thumbnail;
 
   /// The decode key for [item] in a box of [size]; precaching must use the same one.
   static ImageProvider<Object> providerFor(
     ImageProvider<Object> Function(String) resolve,
     ClothingItem item,
     Size size,
-    double devicePixelRatio,
-  ) => ResizeImage(
-    resolve(item.imagePath),
+    double devicePixelRatio, {
+    bool thumbnail = false,
+  }) => ResizeImage(
+    resolve(thumbnail ? item.thumbnailPath : item.imagePath),
     width: math.max(1, (size.width * devicePixelRatio).round()),
     height: math.max(1, (size.height * devicePixelRatio).round()),
     policy: ResizeImagePolicy.fit,
@@ -39,6 +48,7 @@ class PieceImage extends ConsumerWidget {
           item,
           size,
           MediaQuery.devicePixelRatioOf(context),
+          thumbnail: thumbnail,
         ),
         errorBuilder: (context, error, stack) => PieceArt(
           shape: item.category.shape,

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/tab_shell.dart';
+import 'package:outfit_app/features/saved/saved_outfit_screen.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_screen.dart';
 import 'package:outfit_app/features/wardrobe/piece_detail_screen.dart';
 
@@ -46,6 +47,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => CupertinoPage(
           key: state.pageKey,
           child: PieceDetailScreen(id: state.pathParameters['id']!),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.savedOutfitTemplate,
+        parentNavigatorKey: rootNavigator,
+        pageBuilder: (context, state) => CupertinoPage(
+          key: state.pageKey,
+          child: SavedOutfitScreen(id: state.pathParameters['id']!),
         ),
       ),
     ],

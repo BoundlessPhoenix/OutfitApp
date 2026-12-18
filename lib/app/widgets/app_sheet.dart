@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/app_button.dart';
 
 /// Opens a bottom sheet over the whole app (tab bar included); [builder] usually returns an [AppSheetFrame].
 Future<T?> showAppSheet<T>(
@@ -15,6 +16,37 @@ Future<T?> showAppSheet<T>(
     ),
   );
 }
+
+/// Asks before an action that can't be undone; true only when [action] is tapped.
+Future<bool> showConfirmSheet(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String action,
+}) async =>
+    await showAppSheet<bool>(
+      context,
+      builder: (context) => AppSheetFrame(
+        title: title,
+        message: message,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppButton(
+              label: action,
+              kind: AppButtonKind.destructive,
+              onPressed: () => closeAppSheet(context, true),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppButton(
+              label: 'Cancel',
+              onPressed: () => closeAppSheet(context, false),
+            ),
+          ],
+        ),
+      ),
+    ) ??
+    false;
 
 /// Closes the sheet [context] is in with [result]; later calls while it's closing are ignored.
 void closeAppSheet<T>(BuildContext context, [T? result]) {

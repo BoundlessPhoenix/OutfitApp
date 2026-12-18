@@ -15,6 +15,8 @@ abstract final class AppRoutes {
   static const add = '/add';
   static const pieceTemplate = '/piece/:id';
   static String piece(String id) => '/piece/$id';
+  static const savedOutfitTemplate = '/saved-outfit/:id';
+  static String savedOutfit(String id) => '/saved-outfit/$id';
 }
 
 class AppTab {

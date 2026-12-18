@@ -365,6 +365,17 @@ abstract final class AppOutfitCard {
   static const Duration nudgeSwing = Duration(milliseconds: 550);
 }
 
+// ---- Saved tab ----
+
+abstract final class AppSaved {
+  /// A saved outfit's row: pictures this tall, in slots sized so five fit across.
+  static const double rowArtHeight = 88;
+  static const int rowSlots = 5;
+
+  /// An unsaved card folding out of the list.
+  static const Duration leave = Duration(milliseconds: 280);
+}
+
 /// The Save / Skip wash behind a swiped card.
 abstract final class AppSwipeWash {
   /// Label fades in over the last part of the drag, after the colour.
