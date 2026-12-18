@@ -570,11 +570,230 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   }
 }
 
+class $SavedOutfitsTable extends SavedOutfits
+    with TableInfo<$SavedOutfitsTable, SavedOutfitRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SavedOutfitsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _pieceIdsMeta = const VerificationMeta(
+    'pieceIds',
+  );
+  @override
+  late final GeneratedColumn<String> pieceIds = GeneratedColumn<String>(
+    'piece_ids',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _savedAtMeta = const VerificationMeta(
+    'savedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> savedAt = GeneratedColumn<DateTime>(
+    'saved_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [pieceIds, savedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'saved_outfits';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SavedOutfitRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('piece_ids')) {
+      context.handle(
+        _pieceIdsMeta,
+        pieceIds.isAcceptableOrUnknown(data['piece_ids']!, _pieceIdsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pieceIdsMeta);
+    }
+    if (data.containsKey('saved_at')) {
+      context.handle(
+        _savedAtMeta,
+        savedAt.isAcceptableOrUnknown(data['saved_at']!, _savedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_savedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {pieceIds};
+  @override
+  SavedOutfitRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SavedOutfitRow(
+      pieceIds: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}piece_ids'],
+      )!,
+      savedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}saved_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SavedOutfitsTable createAlias(String alias) {
+    return $SavedOutfitsTable(attachedDatabase, alias);
+  }
+}
+
+class SavedOutfitRow extends DataClass implements Insertable<SavedOutfitRow> {
+  final String pieceIds;
+  final DateTime savedAt;
+  const SavedOutfitRow({required this.pieceIds, required this.savedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['piece_ids'] = Variable<String>(pieceIds);
+    map['saved_at'] = Variable<DateTime>(savedAt);
+    return map;
+  }
+
+  SavedOutfitsCompanion toCompanion(bool nullToAbsent) {
+    return SavedOutfitsCompanion(
+      pieceIds: Value(pieceIds),
+      savedAt: Value(savedAt),
+    );
+  }
+
+  factory SavedOutfitRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SavedOutfitRow(
+      pieceIds: serializer.fromJson<String>(json['pieceIds']),
+      savedAt: serializer.fromJson<DateTime>(json['savedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'pieceIds': serializer.toJson<String>(pieceIds),
+      'savedAt': serializer.toJson<DateTime>(savedAt),
+    };
+  }
+
+  SavedOutfitRow copyWith({String? pieceIds, DateTime? savedAt}) =>
+      SavedOutfitRow(
+        pieceIds: pieceIds ?? this.pieceIds,
+        savedAt: savedAt ?? this.savedAt,
+      );
+  SavedOutfitRow copyWithCompanion(SavedOutfitsCompanion data) {
+    return SavedOutfitRow(
+      pieceIds: data.pieceIds.present ? data.pieceIds.value : this.pieceIds,
+      savedAt: data.savedAt.present ? data.savedAt.value : this.savedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedOutfitRow(')
+          ..write('pieceIds: $pieceIds, ')
+          ..write('savedAt: $savedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(pieceIds, savedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SavedOutfitRow &&
+          other.pieceIds == this.pieceIds &&
+          other.savedAt == this.savedAt);
+}
+
+class SavedOutfitsCompanion extends UpdateCompanion<SavedOutfitRow> {
+  final Value<String> pieceIds;
+  final Value<DateTime> savedAt;
+  final Value<int> rowid;
+  const SavedOutfitsCompanion({
+    this.pieceIds = const Value.absent(),
+    this.savedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SavedOutfitsCompanion.insert({
+    required String pieceIds,
+    required DateTime savedAt,
+    this.rowid = const Value.absent(),
+  }) : pieceIds = Value(pieceIds),
+       savedAt = Value(savedAt);
+  static Insertable<SavedOutfitRow> custom({
+    Expression<String>? pieceIds,
+    Expression<DateTime>? savedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (pieceIds != null) 'piece_ids': pieceIds,
+      if (savedAt != null) 'saved_at': savedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SavedOutfitsCompanion copyWith({
+    Value<String>? pieceIds,
+    Value<DateTime>? savedAt,
+    Value<int>? rowid,
+  }) {
+    return SavedOutfitsCompanion(
+      pieceIds: pieceIds ?? this.pieceIds,
+      savedAt: savedAt ?? this.savedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (pieceIds.present) {
+      map['piece_ids'] = Variable<String>(pieceIds.value);
+    }
+    if (savedAt.present) {
+      map['saved_at'] = Variable<DateTime>(savedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedOutfitsCompanion(')
+          ..write('pieceIds: $pieceIds, ')
+          ..write('savedAt: $savedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ClothingItemsTable clothingItems = $ClothingItemsTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
+  late final $SavedOutfitsTable savedOutfits = $SavedOutfitsTable(this);
   late final Index clothingItemsPhotoHash = Index(
     'clothing_items_photo_hash',
     'CREATE INDEX clothing_items_photo_hash ON clothing_items (photo_hash)',
@@ -586,6 +805,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     clothingItems,
     appSettings,
+    savedOutfits,
     clothingItemsPhotoHash,
   ];
   @override
@@ -1011,6 +1231,158 @@ typedef $$AppSettingsTableProcessedTableManager =
       AppSetting,
       PrefetchHooks Function()
     >;
+typedef $$SavedOutfitsTableCreateCompanionBuilder =
+    SavedOutfitsCompanion Function({
+      required String pieceIds,
+      required DateTime savedAt,
+      Value<int> rowid,
+    });
+typedef $$SavedOutfitsTableUpdateCompanionBuilder =
+    SavedOutfitsCompanion Function({
+      Value<String> pieceIds,
+      Value<DateTime> savedAt,
+      Value<int> rowid,
+    });
+
+class $$SavedOutfitsTableFilterComposer
+    extends Composer<_$AppDatabase, $SavedOutfitsTable> {
+  $$SavedOutfitsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get pieceIds => $composableBuilder(
+    column: $table.pieceIds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get savedAt => $composableBuilder(
+    column: $table.savedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SavedOutfitsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SavedOutfitsTable> {
+  $$SavedOutfitsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get pieceIds => $composableBuilder(
+    column: $table.pieceIds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get savedAt => $composableBuilder(
+    column: $table.savedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SavedOutfitsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SavedOutfitsTable> {
+  $$SavedOutfitsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get pieceIds =>
+      $composableBuilder(column: $table.pieceIds, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get savedAt =>
+      $composableBuilder(column: $table.savedAt, builder: (column) => column);
+}
+
+class $$SavedOutfitsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SavedOutfitsTable,
+          SavedOutfitRow,
+          $$SavedOutfitsTableFilterComposer,
+          $$SavedOutfitsTableOrderingComposer,
+          $$SavedOutfitsTableAnnotationComposer,
+          $$SavedOutfitsTableCreateCompanionBuilder,
+          $$SavedOutfitsTableUpdateCompanionBuilder,
+          (
+            SavedOutfitRow,
+            BaseReferences<_$AppDatabase, $SavedOutfitsTable, SavedOutfitRow>,
+          ),
+          SavedOutfitRow,
+          PrefetchHooks Function()
+        > {
+  $$SavedOutfitsTableTableManager(_$AppDatabase db, $SavedOutfitsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SavedOutfitsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SavedOutfitsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SavedOutfitsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> pieceIds = const Value.absent(),
+                Value<DateTime> savedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SavedOutfitsCompanion(
+                pieceIds: pieceIds,
+                savedAt: savedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String pieceIds,
+                required DateTime savedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SavedOutfitsCompanion.insert(
+                pieceIds: pieceIds,
+                savedAt: savedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SavedOutfitsTable, SavedOutfitRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SavedOutfitsTable,
+                    SavedOutfitRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SavedOutfitsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SavedOutfitsTable,
+      SavedOutfitRow,
+      $$SavedOutfitsTableFilterComposer,
+      $$SavedOutfitsTableOrderingComposer,
+      $$SavedOutfitsTableAnnotationComposer,
+      $$SavedOutfitsTableCreateCompanionBuilder,
+      $$SavedOutfitsTableUpdateCompanionBuilder,
+      (
+        SavedOutfitRow,
+        BaseReferences<_$AppDatabase, $SavedOutfitsTable, SavedOutfitRow>,
+      ),
+      SavedOutfitRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1019,4 +1391,6 @@ class $AppDatabaseManager {
       $$ClothingItemsTableTableManager(_db, _db.clothingItems);
   $$AppSettingsTableTableManager get appSettings =>
       $$AppSettingsTableTableManager(_db, _db.appSettings);
+  $$SavedOutfitsTableTableManager get savedOutfits =>
+      $$SavedOutfitsTableTableManager(_db, _db.savedOutfits);
 }

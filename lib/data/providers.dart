@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:outfit_app/data/database/app_database.dart';
+import 'package:outfit_app/data/saved_outfits_repository.dart';
 import 'package:outfit_app/data/settings_repository.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
 import 'package:outfit_app/data/storage/cutout_runner.dart';
@@ -28,6 +29,10 @@ final wardrobeRepositoryProvider = Provider<WardrobeRepository>(
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => SettingsRepository(ref.watch(appDatabaseProvider)),
+);
+
+final savedOutfitsRepositoryProvider = Provider<SavedOutfitsRepository>(
+  (ref) => SavedOutfitsRepository(ref.watch(appDatabaseProvider)),
 );
 
 final cutoutRunnerProvider = Provider<CutoutRunner>(

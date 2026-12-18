@@ -7,12 +7,12 @@ import 'package:outfit_engine/outfit_engine.dart';
 
 part 'app_database.g.dart';
 
-@DriftDatabase(tables: [ClothingItems, AppSettings])
+@DriftDatabase(tables: [ClothingItems, AppSettings, SavedOutfits])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -27,6 +27,7 @@ class AppDatabase extends _$AppDatabase {
           );
           await m.createIndex(schema.clothingItemsPhotoHash);
         },
+        from2To3: (m, schema) => m.createTable(schema.savedOutfits),
       )(m, from, to),
     ),
     beforeOpen: (details) async {
