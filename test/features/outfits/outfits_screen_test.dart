@@ -1081,7 +1081,18 @@ void main() {
       await tester.tap(card);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text(firstLabel(shownOutfit(tester))), findsOne);
+      // Whole words: a label too wide shrinks rather than breaking mid-word.
+      for (final piece in shownOutfit(tester).pieces) {
+        final label = piece.category.label;
+        expect(
+          tester
+              .renderObject<RenderParagraph>(find.text(label))
+              .getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: label.length),
+              ),
+          hasLength(1),
+        );
+      }
 
       await tester.tap(find.text(everyday.label));
       await tester.pumpAndSettle();
