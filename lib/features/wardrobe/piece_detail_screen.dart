@@ -13,6 +13,7 @@ import 'package:outfit_app/app/widgets/piece_art.dart';
 import 'package:outfit_app/app/widgets/piece_surface.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
+import 'package:outfit_app/features/saved/saved_outfits.dart';
 import 'package:outfit_app/features/wardrobe/category_ui.dart';
 import 'package:outfit_app/features/wardrobe/widgets/category_picker.dart';
 
@@ -96,31 +97,20 @@ class _Details extends ConsumerWidget {
     }
   }
 
-  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+  Future<void> _delete(BuildContext context, WidgetRef ref, int wornIn) async {
     final repository = ref.read(wardrobeRepositoryProvider);
-    final confirmed = await showAppSheet<bool>(
+    final also = switch (wornIn) {
+      0 => '',
+      1 => " It's also removed from 1 saved outfit.",
+      final n => " It's also removed from $n saved outfits.",
+    };
+    final confirmed = await showConfirmSheet(
       context,
-      builder: (context) => AppSheetFrame(
-        title: 'Delete This Piece?',
-        message: "It's removed from this phone.",
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppButton(
-              label: 'Delete',
-              kind: AppButtonKind.destructive,
-              onPressed: () => closeAppSheet(context, true),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppButton(
-              label: 'Cancel',
-              onPressed: () => closeAppSheet(context, false),
-            ),
-          ],
-        ),
-      ),
+      title: 'Delete This Piece?',
+      message: "It's removed from this phone.$also",
+      action: 'Delete',
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
     unawaited(HapticFeedback.mediumImpact());
     // Leave first, so the page slides away showing the piece, not a blank screen.
     if (context.mounted) context.pop();
@@ -135,6 +125,7 @@ class _Details extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final secondary = AppColors.secondaryText.resolveFrom(context);
     final scaler = MediaQuery.textScalerOf(context);
+    final wornIn = ref.watch(savedOutfitsWearingProvider(item.id));
     return ListView(
       padding: const EdgeInsets.only(top: AppSpacing.lg),
       children: [
@@ -188,7 +179,7 @@ class _Details extends ConsumerWidget {
                   color: AppColors.destructive.resolveFrom(context),
                 ),
               ),
-              onTap: () => _delete(context, ref),
+              onTap: () => _delete(context, ref, wornIn),
             ),
           ],
         ),
