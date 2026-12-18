@@ -91,6 +91,46 @@ Future<AppDatabase> _openUpgradedV1(SchemaVerifier verifier) async {
   return AppDatabase(schema.newConnection());
 }
 
+Future<void> _writeV1File(AppStorage storage) async {
+  final old = v1.DatabaseAtV1(NativeDatabase(File(storage.databasePath)));
+  try {
+    await _insertV1Data(old.customStatement);
+    expect(await _userVersion(old), 1);
+  } finally {
+    await old.close();
+  }
+}
+
+// Crashes right after the first statement starting with [failAfter].
+class _CrashingDatabase extends AppDatabase {
+  _CrashingDatabase(super.e, this.failAfter);
+
+  final String failAfter;
+  var crashed = false;
+
+  Never _crash() {
+    crashed = true;
+    throw StateError('simulated crash after $failAfter');
+  }
+
+  @override
+  Future<void> customStatement(String statement, [List<Object?>? args]) async {
+    await super.customStatement(statement, args);
+    if (!crashed && statement.toLowerCase().startsWith(failAfter)) _crash();
+  }
+
+  // drift ignores errors from its user_version pragma, so crash before commit.
+  @override
+  Future<T> transaction<T>(
+    Future<T> Function() action, {
+    bool requireNew = false,
+  }) => super.transaction(() async {
+    final result = await action();
+    if (crashed) _crash();
+    return result;
+  }, requireNew: requireNew);
+}
+
 Future<int> _userVersion(GeneratedDatabase db) async =>
     (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
       'user_version',
@@ -217,14 +257,7 @@ void main() {
       final root = await Directory.systemTemp.createTemp('photo_hash_mig');
       addTearDown(() => root.delete(recursive: true));
       final storage = AppStorage(root.path);
-
-      final old = v1.DatabaseAtV1(NativeDatabase(File(storage.databasePath)));
-      try {
-        await _insertV1Data(old.customStatement);
-        expect(await _userVersion(old), 1);
-      } finally {
-        await old.close();
-      }
+      await _writeV1File(storage);
 
       final upgraded = AppDatabase(openAppDatabaseConnection(storage));
       try {
@@ -243,6 +276,72 @@ void main() {
         await reopened.close();
       }
     });
+  });
+
+  group('a crash mid-upgrade', () {
+    for (final failAfter in [
+      'alter table',
+      'create index',
+      'pragma user_version',
+    ]) {
+      test('after "$failAfter" leaves v1 as it was, then upgrades', () async {
+        final root = await Directory.systemTemp.createTemp('photo_hash_crash');
+        addTearDown(() => root.delete(recursive: true));
+        final storage = AppStorage(root.path);
+        await _writeV1File(storage);
+
+        final crashing = _CrashingDatabase(
+          openAppDatabaseConnection(storage),
+          failAfter,
+        );
+        try {
+          await expectLater(
+            crashing.customSelect('SELECT 1').get(),
+            throwsA(predicate((e) => '$e'.contains('simulated crash'))),
+          );
+          expect(crashing.crashed, isTrue);
+        } finally {
+          await crashing.close();
+        }
+
+        // Read as-is: no migration runs and user_version isn't touched.
+        final raw = v1.DatabaseAtV1(
+          NativeDatabase(File(storage.databasePath), enableMigrations: false),
+        );
+        try {
+          Future<List<String>> names(String pragma) async => [
+            for (final row in await raw.customSelect(pragma).get())
+              row.read<String>('name'),
+          ];
+          expect(await _userVersion(raw), 1);
+          expect(
+            await names("PRAGMA table_info('clothing_items')"),
+            isNot(contains('photo_hash')),
+          );
+          expect(
+            await names("PRAGMA index_list('clothing_items')"),
+            isNot(contains('clothing_items_photo_hash')),
+          );
+          final rows = await raw
+              .customSelect('SELECT * FROM clothing_items ORDER BY id')
+              .get();
+          expect(rows.map((r) => r.data).toList(), [
+            for (final piece in _v1Pieces) _v1Row(piece),
+          ]);
+        } finally {
+          await raw.close();
+        }
+
+        final upgraded = AppDatabase(openAppDatabaseConnection(storage));
+        try {
+          await _expectV1DataIntact(upgraded);
+          await _expectPlainPhotoHashIndex(upgraded);
+          expect(await _userVersion(upgraded), 2);
+        } finally {
+          await upgraded.close();
+        }
+      });
+    }
   });
 
   group('backfill after the upgrade', () {
