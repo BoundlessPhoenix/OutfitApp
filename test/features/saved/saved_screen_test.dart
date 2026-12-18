@@ -1,6 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/app_list_section.dart';
 import 'package:outfit_app/app/widgets/piece_surface.dart';
@@ -46,18 +45,8 @@ Future<TestApp> pumpSaved(
   for (final ids in outfits) {
     await repository.save(ids);
   }
-  await openSaved(tester);
+  await openTab(tester, 'Saved');
   return app;
-}
-
-Future<void> openSaved(WidgetTester tester) async {
-  await tester.tap(
-    find.descendant(
-      of: find.byType(FloatingTabBar),
-      matching: find.text('Saved'),
-    ),
-  );
-  await tester.pumpAndSettle();
 }
 
 /// Each card's piece ids, top to bottom.
@@ -100,7 +89,7 @@ void main() {
     );
     await tester.fling(find.byType(OutfitCard), const Offset(200, 0), 1500);
     await tester.pumpAndSettle();
-    await openSaved(tester);
+    await openTab(tester, 'Saved');
     expect(savedRows(tester), [fixtureIdea(0)]);
 
     await openRow(tester, 0);

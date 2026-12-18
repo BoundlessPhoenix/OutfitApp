@@ -1008,13 +1008,7 @@ void main() {
       );
 
       await app.repository.seed(fixtureWardrobe);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(FloatingTabBar),
-          matching: find.text('Outfits'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await openTab(tester, 'Outfits');
       expect(checklist, findsNothing);
       expect(shownIds(tester), fixtureIdea(0));
       expect(find.text(everyday.label), findsOneWidget);

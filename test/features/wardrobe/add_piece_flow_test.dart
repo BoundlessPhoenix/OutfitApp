@@ -23,16 +23,6 @@ import '../../helpers/test_app.dart';
 const _phone = Size(393, 852);
 const _shirt = PickedPhoto('photos/shirt.jpg');
 
-Future<void> openWardrobe(WidgetTester tester) async {
-  await tester.tap(
-    find.descendant(
-      of: find.byType(FloatingTabBar),
-      matching: find.text('Wardrobe'),
-    ),
-  );
-  await tester.pumpAndSettle();
-}
-
 Future<void> tapAddAPiece(WidgetTester tester) async {
   final button = find.text('Add a Piece').first;
   await tester.ensureVisible(button);
@@ -77,7 +67,7 @@ Future<TestApp> openNewPiece(
     items: items,
   );
   app.repository.photoOf.addAll(photoOf);
-  await openWardrobe(tester);
+  await openTab(tester, 'Wardrobe');
   await tapAddAPiece(tester);
   await tester.ensureVisible(find.text('Choose Photo'));
   await tester.pumpAndSettle();
@@ -97,7 +87,7 @@ void main() {
     tester,
   ) async {
     final app = await pumpTestApp(tester, size: _phone);
-    await openWardrobe(tester);
+    await openTab(tester, 'Wardrobe');
     expect(find.text('Your Wardrobe Is Empty'), findsOneWidget);
 
     await tapAddAPiece(tester);
@@ -120,7 +110,7 @@ void main() {
       size: _phone,
       photos: FakePhotoSource(canTakePhoto: false),
     );
-    await openWardrobe(tester);
+    await openTab(tester, 'Wardrobe');
     await tapAddAPiece(tester);
     expect(find.text('Take Photo'), findsNothing);
     expect(find.text('Choose Photo'), findsOneWidget);
@@ -130,7 +120,7 @@ void main() {
     tester,
   ) async {
     final app = await pumpTestApp(tester, size: _phone);
-    await openWardrobe(tester);
+    await openTab(tester, 'Wardrobe');
     await tapAddAPiece(tester);
     await tester.tap(find.text('Take Photo'));
     await tester.pumpAndSettle();
@@ -150,7 +140,7 @@ void main() {
   testWidgets('Save needs both a good cutout and a category', (tester) async {
     final photos = FakePhotoSource()..chosen.add(_shirt);
     await pumpTestApp(tester, size: _phone, photos: photos);
-    await openWardrobe(tester);
+    await openTab(tester, 'Wardrobe');
     await tapAddAPiece(tester);
 
     await tester.tap(find.text('Dress'));
@@ -342,7 +332,7 @@ void main() {
       size: _phone,
       photos: FakePhotoSource(cameraDenied: true),
     );
-    await openWardrobe(tester);
+    await openTab(tester, 'Wardrobe');
     await tapAddAPiece(tester);
     await tester.tap(find.text('Take Photo'));
     await tester.pumpAndSettle();
@@ -384,7 +374,7 @@ void main() {
     tester,
   ) async {
     await pumpTestApp(tester, size: _phone);
-    await openWardrobe(tester);
+    await openTab(tester, 'Wardrobe');
     await tapAddAPiece(tester);
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
 
@@ -406,7 +396,7 @@ void main() {
     testWidgets('says what Save needs until it turns on', (tester) async {
       final photos = FakePhotoSource()..chosen.add(_shirt);
       await pumpTestApp(tester, size: _phone, photos: photos);
-      await openWardrobe(tester);
+      await openTab(tester, 'Wardrobe');
       await tapAddAPiece(tester);
       expect(hint(tester), 'Add a photo and choose a category.');
 
@@ -474,7 +464,7 @@ void main() {
       ..chosen.add(_shirt)
       ..hold = Completer<void>();
     final app = await pumpTestApp(tester, size: _phone, photos: photos);
-    await openWardrobe(tester);
+    await openTab(tester, 'Wardrobe');
     await tapAddAPiece(tester);
 
     await tester.tap(find.text('Choose Photo'));
@@ -530,7 +520,7 @@ void main() {
       );
       app.repository.photoOf['staged-1'] = 'photo-a';
       app.repository.hasher.hold = Completer<void>();
-      await openWardrobe(tester);
+      await openTab(tester, 'Wardrobe');
       await tapAddAPiece(tester);
       await tester.tap(find.text('Choose Photo'));
       for (var i = 0; i < 12; i++) {
@@ -724,7 +714,7 @@ void main() {
           .read(appBrightnessProvider.notifier)
           .setDark(true);
       await tester.pumpAndSettle();
-      await openWardrobe(tester);
+      await openTab(tester, 'Wardrobe');
       await tapAddAPiece(tester);
       await tester.tap(find.text('Choose Photo'));
       for (var i = 0; i < 12; i++) {

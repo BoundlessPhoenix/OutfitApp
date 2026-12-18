@@ -31,13 +31,7 @@ Future<TestApp> pumpWardrobe(
   Size size = _phone,
 }) async {
   final app = await pumpTestApp(tester, size: size, items: items ?? _wardrobe);
-  await tester.tap(
-    find.descendant(
-      of: find.byType(FloatingTabBar),
-      matching: find.text('Wardrobe'),
-    ),
-  );
-  await tester.pumpAndSettle();
+  await openTab(tester, 'Wardrobe');
   return app;
 }
 

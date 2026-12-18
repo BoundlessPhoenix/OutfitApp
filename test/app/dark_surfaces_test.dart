@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:outfit_app/app/app.dart';
 import 'package:outfit_app/app/app_brightness.dart';
-import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/add_piece_button.dart';
 import 'package:outfit_app/app/widgets/piece_surface.dart';
@@ -24,16 +23,6 @@ Future<void> goDark(WidgetTester tester) async {
   ProviderScope.containerOf(tester.element(find.byType(OutfitApp)))
       .read(appBrightnessProvider.notifier)
       .setDark(true);
-  await tester.pumpAndSettle();
-}
-
-Future<void> openTab(WidgetTester tester, String label) async {
-  await tester.tap(
-    find.descendant(
-      of: find.byType(FloatingTabBar),
-      matching: find.text(label),
-    ),
-  );
   await tester.pumpAndSettle();
 }
 

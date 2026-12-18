@@ -35,11 +35,6 @@ Finder tabBarItem(String label) => find.descendant(
   matching: find.text(label),
 );
 
-Future<void> tapTab(WidgetTester tester, String label) async {
-  await tester.tap(tabBarItem(label));
-  await tester.pumpAndSettle();
-}
-
 double pagePixels(WidgetTester tester) => tester
     .state<ScrollableState>(
       find
@@ -143,9 +138,9 @@ void main() {
           await pumpApp(tester);
           // Visit every tab so their pages stay alive offscreen.
           for (final tab in appTabs) {
-            await tapTab(tester, tab.label);
+            await openTab(tester, tab.label);
           }
-          await tapTab(tester, start);
+          await openTab(tester, start);
 
           for (final (key, control) in keys) {
             if (control) {
@@ -186,9 +181,9 @@ void main() {
         (tester) async {
           await pumpApp(tester);
           for (final tab in appTabs) {
-            await tapTab(tester, tab.label);
+            await openTab(tester, tab.label);
           }
-          await tapTab(tester, start);
+          await openTab(tester, start);
           final index = appTabs.indexWhere((t) => t.label == start);
           final scrollables = find.descendant(
             of: find.byType(screen),
@@ -265,7 +260,7 @@ void main() {
         'after Tab focuses a button on $start, arrows keep it there',
         (tester) async {
           await pumpApp(tester);
-          await tapTab(tester, start);
+          await openTab(tester, start);
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await tester.pumpAndSettle();
           expect(focusInside(screen), isTrue);
@@ -300,7 +295,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pumpApp(tester);
       tester.view.physicalSize = const Size(pageWidth, 600);
-      await tapTab(tester, 'Wardrobe');
+      await openTab(tester, 'Wardrobe');
       final wardrobe = tester.state<ScrollableState>(
         find.descendant(
           of: find.byType(WardrobeScreen),
@@ -446,14 +441,14 @@ void main() {
         expect(pagePixels(tester), pageWidth);
 
         // The router followed: tapping Outfits still works from here.
-        await tapTab(tester, 'Outfits');
+        await openTab(tester, 'Outfits');
         expect(find.byType(OutfitsScreen), findsOneWidget);
       },
     );
 
     testWidgets('a fling moves on to the next tab', (tester) async {
       await pumpApp(tester);
-      await tapTab(tester, 'Wardrobe');
+      await openTab(tester, 'Wardrobe');
 
       await flingPill(tester);
       await tester.pumpAndSettle();
@@ -466,7 +461,7 @@ void main() {
         tester,
       ) async {
         await pumpApp(tester);
-        await tapTab(tester, 'Wardrobe');
+        await openTab(tester, 'Wardrobe');
         final slot = highlight(tester).width;
 
         await tester.flingFrom(
@@ -491,7 +486,7 @@ void main() {
       tester,
     ) async {
       await pumpApp(tester);
-      await tapTab(tester, 'Wardrobe');
+      await openTab(tester, 'Wardrobe');
       final router = GoRouter.of(tester.element(find.byType(TabShell)));
       unawaited(router.push(AppRoutes.wardrobe));
       await tester.pumpAndSettle();
@@ -528,7 +523,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(OutfitsScreen), findsOneWidget);
 
-      await tapTab(tester, 'Settings');
+      await openTab(tester, 'Settings');
       await dragPill(tester, slot * 2);
       await tester.pumpAndSettle();
       expect(pagePixels(tester), 3 * pageWidth);
@@ -584,7 +579,7 @@ void main() {
     ) async {
       reduceMotion(tester);
       await pumpApp(tester);
-      await tapTab(tester, 'Wardrobe');
+      await openTab(tester, 'Wardrobe');
 
       await flingPill(tester);
       await tester.pump();
