@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
@@ -8,6 +9,9 @@ import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/database/connection.dart';
 import 'package:outfit_app/data/database/converters.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
+import 'package:outfit_app/data/storage/photo_hash.dart';
+import 'package:outfit_app/data/storage/staged_piece.dart';
+import 'package:outfit_app/data/wardrobe_repository.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_engine/outfit_engine.dart';
 import 'package:path/path.dart' as p;
@@ -92,12 +96,16 @@ Future<int> _userVersion(GeneratedDatabase db) async =>
       'user_version',
     );
 
-Future<void> _expectV1DataIntact(AppDatabase db) async {
+Future<void> _expectV1DataIntact(
+  AppDatabase db, {
+  Map<String, String> hashes = const {},
+}) async {
   final rows = await db
       .customSelect('SELECT * FROM clothing_items ORDER BY id')
       .get();
   expect(rows.map((r) => r.data).toList(), [
-    for (final piece in _v1Pieces) {..._v1Row(piece), 'photo_hash': null},
+    for (final piece in _v1Pieces)
+      {..._v1Row(piece), 'photo_hash': hashes[piece.id]},
   ]);
   expect(
     await (db.select(
@@ -237,5 +245,95 @@ void main() {
     });
   });
 
-  // The repository backfill tests for these rows go here, reusing _openUpgradedV1.
+  group('backfill after the upgrade', () {
+    // a and b share this original; c's folder is gone.
+    final photo = List<int>.generate(512, (i) => (i * 7) & 0xff);
+    late Directory root;
+    late AppStorage storage;
+    late AppDatabase db;
+    late WardrobeRepository repo;
+
+    setUp(() async {
+      root = await Directory.systemTemp.createTemp('photo_hash_backfill');
+      storage = AppStorage(root.path);
+      for (final id in ['a', 'b']) {
+        for (final name in PieceFiles.all) {
+          final file = File(p.join(storage.itemDir(id), name));
+          await file.create(recursive: true);
+          await file.writeAsBytes(
+            name == PieceFiles.original ? photo : utf8.encode('$id/$name'),
+          );
+          await file.setLastModified(DateTime(2026, 12, 8, 9));
+        }
+      }
+      db = await _openUpgradedV1(verifier);
+      repo = WardrobeRepository(db, storage);
+    });
+
+    tearDown(() async {
+      await db.close();
+      await root.delete(recursive: true);
+    });
+
+    // Every file under [dir] as (hash, mtime), so any write or touch shows.
+    Map<String, (String, DateTime)> files(String dir) => {
+      for (final file in Directory(dir).listSync(recursive: true))
+        if (file is File)
+          p.relative(file.path, from: root.path): (
+            photoHash(file.readAsBytesSync()),
+            file.lastModifiedSync(),
+          ),
+    };
+
+    Future<StagedPiece> stage(String id, List<int> original) async {
+      final dir = await storage.createStagingDir(id);
+      for (final name in PieceFiles.all) {
+        await File(p.join(dir.path, name)).writeAsBytes(
+          name == PieceFiles.original ? original : utf8.encode('$id/$name'),
+        );
+      }
+      return StagedPiece(id: id);
+    }
+
+    test('gives duplicates equal hashes and leaves c NULL', () async {
+      final before = files(root.path);
+
+      await repo.backfillPhotoHashes();
+
+      final hash = photoHash(photo);
+      await _expectV1DataIntact(db, hashes: {'a': hash, 'b': hash});
+      expect(files(root.path), before);
+    });
+
+    test('refuses a re-add of the shared photo, accepts a new one', () async {
+      final wardrobe = files(storage.wardrobeRoot);
+      final copy = await stage('copy', photo);
+      final staged = files(storage.stagingDir('copy'));
+
+      expect(await repo.isDuplicate(copy), isTrue);
+      await expectLater(
+        repo.addFromStaged(copy, category: ClothingCategory.bottom),
+        throwsA(isA<DuplicatePieceException>()),
+      );
+
+      expect(files(storage.stagingDir('copy')), staged);
+      expect(Directory(storage.itemDir('copy')).existsSync(), isFalse);
+      expect(files(storage.wardrobeRoot), wardrobe);
+      final hash = photoHash(photo);
+      await _expectV1DataIntact(db, hashes: {'a': hash, 'b': hash});
+
+      final item = await repo.addFromStaged(
+        await stage('fresh', [1, 2, 3]),
+        category: ClothingCategory.shoes,
+      );
+      final row = await db
+          .customSelect(
+            "SELECT photo_hash FROM clothing_items WHERE id = 'fresh'",
+          )
+          .getSingle();
+      expect(item.id, 'fresh');
+      expect(row.read<String>('photo_hash'), photoHash([1, 2, 3]));
+      expect(await db.select(db.clothingItems).get(), hasLength(4));
+    });
+  });
 }
