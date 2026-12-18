@@ -41,9 +41,10 @@ class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
     setState(() => _occasion = picked);
   }
 
-  // Saved is still a placeholder, so both choices just move on.
-  void _onSwiped(SwipeChoice choice) =>
-      unawaited(ref.read(outfitDeckProvider.notifier).advance());
+  void _onSwiped(SwipeChoice choice) {
+    final deck = ref.read(outfitDeckProvider.notifier);
+    unawaited(choice == SwipeChoice.save ? deck.save() : deck.advance());
+  }
 
   @override
   Widget build(BuildContext context) {
