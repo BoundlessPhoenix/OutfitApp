@@ -1,6 +1,5 @@
 import 'package:outfit_app/data/database/app_database.dart';
 
-/// The piece ids of saved outfit [id].
 List<String> savedOutfitPieceIds(String id) => id.split(',');
 
 class SavedOutfitsRepository {
