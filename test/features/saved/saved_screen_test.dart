@@ -115,8 +115,12 @@ void main() {
       expect(findPieceImage('wardrobe/$id/thumb.png'), findsOneWidget);
     }
     final slots = tester
-        .widgetList<PieceImage>(find.byType(PieceImage))
-        .where((p) => p.thumbnail)
+        .widgetList<PieceImage>(
+          find.descendant(
+            of: find.byType(SavedScreen),
+            matching: find.byType(PieceImage),
+          ),
+        )
         .map((p) => p.size)
         .toSet();
     // (393 - 2 x 16 list - 2 x 12 card - 4 x 8 gaps) / 5.

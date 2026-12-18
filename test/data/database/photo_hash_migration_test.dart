@@ -220,7 +220,7 @@ void main() {
     verifier = SchemaVerifier(GeneratedHelper());
   });
 
-  group('schema v1 to v2', () {
+  group('schema v1 upgrade', () {
     test('keeps every v1 row and setting, duplicates included', () async {
       final db = await _openUpgradedV1(verifier);
       addTearDown(db.close);

@@ -1,7 +1,8 @@
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/saved_outfits_repository.dart';
+
+import '../helpers/test_app.dart';
 
 void main() {
   late AppDatabase db;
@@ -9,7 +10,7 @@ void main() {
   late DateTime now;
 
   setUp(() {
-    db = AppDatabase(NativeDatabase.memory());
+    db = openTestDatabase();
     now = DateTime.utc(2026, 12, 18, 9);
     repo = SavedOutfitsRepository(db, clock: () => now);
   });
