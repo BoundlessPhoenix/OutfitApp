@@ -241,6 +241,18 @@ void main() {
     expect(await saved.watchIds().first, ['p11,p2', 'p2,p3']);
   });
 
+  test('a failed deleteItem keeps the saved outfits wearing it', () async {
+    await add('p1', ClothingCategory.top);
+    final saved = SavedOutfitsRepository(db, clock: () => now);
+    await saved.save(['p1', 'p2']);
+    await db.customStatement(
+      "CREATE TRIGGER t BEFORE DELETE ON clothing_items BEGIN SELECT RAISE(ABORT,'full'); END",
+    );
+
+    await expectLater(repo.deleteItem('p1'), throwsA(isA<SqliteException>()));
+    expect(await saved.watchIds().first, ['p1,p2']);
+  });
+
   test('stores the pinned category code', () async {
     await add('p1', ClothingCategory.bottom);
     final row = await db
