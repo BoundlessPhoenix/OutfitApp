@@ -105,16 +105,7 @@ class _SavedOutfitScreenState extends ConsumerState<SavedOutfitScreen> {
                       AppSpacing.sm,
                     ),
                     children: [
-                      CupertinoListTile(
-                        backgroundColorActivated: AppColors.chipBackground,
-                        title: Text(
-                          'Unsave Outfit',
-                          style: TextStyle(
-                            color: AppColors.destructive.resolveFrom(context),
-                          ),
-                        ),
-                        onTap: _unsave,
-                      ),
+                      AppDestructiveRow(label: 'Unsave Outfit', onTap: _unsave),
                     ],
                   ),
                 ],

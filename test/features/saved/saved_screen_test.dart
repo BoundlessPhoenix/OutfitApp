@@ -227,6 +227,10 @@ void main() {
       tester.getSemantics(pageCard),
       isSemantics(label: 'Outfit', onTapHint: 'Show labels'),
     );
+    expect(
+      tester.getSemantics(find.text('Unsave Outfit')),
+      isSemantics(label: 'Unsave Outfit', isButton: true, hasTapAction: true),
+    );
 
     await tester.tap(pageCard);
     await tester.pumpAndSettle();

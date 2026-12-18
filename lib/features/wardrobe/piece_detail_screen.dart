@@ -171,14 +171,8 @@ class _Details extends ConsumerWidget {
         AppListSection(
           margin: _rowMargin,
           children: [
-            CupertinoListTile(
-              backgroundColorActivated: AppColors.chipBackground,
-              title: Text(
-                'Delete Piece',
-                style: TextStyle(
-                  color: AppColors.destructive.resolveFrom(context),
-                ),
-              ),
+            AppDestructiveRow(
+              label: 'Delete Piece',
               onTap: () => _delete(context, ref),
             ),
           ],

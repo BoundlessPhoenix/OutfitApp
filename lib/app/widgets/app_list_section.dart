@@ -36,6 +36,33 @@ class AppListSection extends StatelessWidget {
   }
 }
 
+/// A red row for an action that can't be undone.
+class AppDestructiveRow extends StatelessWidget {
+  const AppDestructiveRow({
+    super.key,
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: CupertinoListTile(
+        backgroundColorActivated: AppColors.chipBackground,
+        title: Text(
+          label,
+          style: TextStyle(color: AppColors.destructive.resolveFrom(context)),
+        ),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
 /// A row's right-hand value; capped so large text truncates instead of overflowing.
 class AppListValue extends StatelessWidget {
   const AppListValue(this.text, {super.key});
