@@ -17,11 +17,17 @@ class AppDatabase extends _$AppDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
-    onUpgrade: stepByStep(
-      from1To2: (m, schema) async {
-        await m.addColumn(schema.clothingItems, schema.clothingItems.photoHash);
-        await m.createIndex(schema.clothingItemsPhotoHash);
-      },
+    // One transaction, so a crash mid-upgrade also rolls back user_version.
+    onUpgrade: (m, from, to) => transaction(
+      () => stepByStep(
+        from1To2: (m, schema) async {
+          await m.addColumn(
+            schema.clothingItems,
+            schema.clothingItems.photoHash,
+          );
+          await m.createIndex(schema.clothingItemsPhotoHash);
+        },
+      )(m, from, to),
     ),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
