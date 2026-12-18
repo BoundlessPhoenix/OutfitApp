@@ -21,17 +21,6 @@ final savedOutfitsProvider = StreamProvider<List<SavedOutfit>>((ref) async* {
   );
 });
 
-/// How many shown saved outfits wear piece [pieceId]; 0 while they load.
-final savedOutfitsWearingProvider = Provider.autoDispose.family<int, String>(
-  (ref, pieceId) =>
-      ref
-          .watch(savedOutfitsProvider)
-          .value
-          ?.where((saved) => saved.outfit.ids.contains(pieceId))
-          .length ??
-      0,
-);
-
 OutfitView? _resolve(String id, Map<String, ClothingItem> byId) {
   final pieceIds = savedOutfitPieceIds(id);
   final pieces = [for (final pieceId in pieceIds) ?byId[pieceId]];

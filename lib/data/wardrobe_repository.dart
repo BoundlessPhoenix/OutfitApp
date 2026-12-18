@@ -166,13 +166,16 @@ class WardrobeRepository {
             );
       });
 
+  /// The ids of the saved outfits wearing piece [id].
+  Future<List<String>> savedOutfitsWearing(String id) async => [
+    for (final row in await _db.select(_db.savedOutfits).get())
+      if (savedOutfitPieceIds(row.pieceIds).contains(id)) row.pieceIds,
+  ];
+
   /// Deletes [id]'s row and the saved outfits wearing it, in one transaction.
   @protected
   Future<void> deletePieceRows(String id) => _db.transaction(() async {
-    final wearing = [
-      for (final row in await _db.select(_db.savedOutfits).get())
-        if (savedOutfitPieceIds(row.pieceIds).contains(id)) row.pieceIds,
-    ];
+    final wearing = await savedOutfitsWearing(id);
     await (_db.delete(
       _db.savedOutfits,
     )..where((t) => t.pieceIds.isIn(wearing))).go();

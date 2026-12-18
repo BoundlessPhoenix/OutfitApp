@@ -23,10 +23,6 @@ void main() {
       await db.close();
     });
     final saved = container.listen(savedOutfitsProvider, (_, _) {});
-    final wearingTop = container.listen(
-      savedOutfitsWearingProvider('top'),
-      (_, _) {},
-    );
     final outfits = container.read(savedOutfitsRepositoryProvider);
     await outfits.save(['boots', 'top', 'jeans']);
     await outfits.save(['top', 'gone']);
@@ -38,7 +34,6 @@ void main() {
     expect(shown(), {
       'boots,jeans,top': ['top', 'jeans', 'boots'],
     });
-    expect(wearingTop.read(), 1);
 
     await repository.updateItem('boots', category: ClothingCategory.outerwear);
     await pumpEventQueue();
