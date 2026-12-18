@@ -237,11 +237,11 @@ void main() {
     tester,
   ) async {
     tester.view.padding = const FakeViewPadding(top: 47);
-    await pumpAppAt(tester, AppRoutes.settings, size: const Size(393, 400));
+    await pumpAppAt(tester, AppRoutes.settings, size: const Size(393, 300));
     ScrollPosition settings() => pageScroll(tester, SettingsScreen);
-    expect(settings().maxScrollExtent, greaterThan(100));
+    expect(settings().maxScrollExtent, greaterThan(50));
 
-    await tester.dragFrom(const Offset(200, 300), const Offset(0, -200));
+    await tester.dragFrom(const Offset(200, 180), const Offset(0, -150));
     await tester.pumpAndSettle();
     expect(settings().pixels, greaterThan(0));
 

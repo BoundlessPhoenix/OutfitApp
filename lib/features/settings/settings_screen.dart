@@ -6,7 +6,7 @@ import 'package:outfit_app/app/widgets/app_list_section.dart';
 import 'package:outfit_app/app/widgets/tab_page.dart';
 import 'package:outfit_app/app/widgets/theme_toggle.dart';
 
-/// Dark Mode works; the other rows are placeholders.
+/// Look (Dark Mode) and About.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -33,19 +33,6 @@ class SettingsScreen extends ConsumerWidget {
                           .read(appBrightnessProvider.notifier)
                           .setDark,
                     ),
-                  ),
-                ],
-              ),
-              AppListSection(
-                header: 'Your Data',
-                footer: Text(
-                  'Your wardrobe stays on this phone.',
-                  style: AppText.footnote(context),
-                ),
-                children: const [
-                  CupertinoListTile(
-                    title: Text('Back Up Wardrobe'),
-                    additionalInfo: AppListValue('Coming Soon'),
                   ),
                 ],
               ),
