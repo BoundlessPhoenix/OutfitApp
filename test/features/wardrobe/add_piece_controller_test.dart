@@ -323,6 +323,22 @@ void main() {
       expect(runner.discarded.map((s) => s.id), ['staged-1']);
     });
 
+    test('leaving while lost files are discarded sets no state', () async {
+      await raceToSave();
+      runner
+        ..filesIntact = false
+        ..holdDiscard = Completer<void>();
+      final saving = controller().save();
+      await pumpEventQueue();
+      expect(runner.discarded.map((s) => s.id), ['staged-1']);
+      sub.close();
+      await pumpEventQueue();
+
+      runner.holdDiscard!.complete();
+      expect(await saving, isFalse);
+      expect(runner.discarded.map((s) => s.id), ['staged-1']);
+    });
+
     test('after leaving, discards the intact files', () async {
       await raceToSave();
       repository.holdAdd = Completer<void>();

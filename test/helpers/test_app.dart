@@ -279,8 +279,14 @@ class FakeCutoutRunner implements CutoutRunner {
     },
   );
 
+  /// When set, discards wait for it once recorded.
+  Completer<void>? holdDiscard;
+
   @override
-  Future<void> discard(StagedPiece staged) async => discarded.add(staged);
+  Future<void> discard(StagedPiece staged) async {
+    discarded.add(staged);
+    await holdDiscard?.future;
+  }
 
   /// What [hasFiles] reports, as if the files were checked on disk.
   bool filesIntact = true;
