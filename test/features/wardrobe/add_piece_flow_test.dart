@@ -691,6 +691,31 @@ void main() {
     });
   });
 
+  testWidgets('VoiceOver announces each tip when it appears', (tester) async {
+    final handle = tester.ensureSemantics();
+    final app = await openNewPiece(
+      tester,
+      runner: FakeCutoutRunner(autoStatus: CutoutStatus.lowContrast),
+      items: [testItem('a', ClothingCategory.top)],
+      photoOf: {'staged-2': 'photo-a'},
+    );
+    final failed = cutoutTip(CutoutStatus.lowContrast)!;
+    expect(
+      tester.getSemantics(find.text(failed)),
+      isSemantics(label: failed, isLiveRegion: true),
+    );
+
+    app.runner.autoStatus = CutoutStatus.ok;
+    app.photos.chosen.add(_shirt);
+    await tester.tap(find.text('Choose Another'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.text(duplicatePhotoTip)),
+      isSemantics(label: duplicatePhotoTip, isLiveRegion: true),
+    );
+    handle.dispose();
+  });
+
   group('in dark mode the preview draws in light-surface colours', () {
     Future<void> openDark(WidgetTester tester, FakeCutoutRunner runner) async {
       final photos = FakePhotoSource()..chosen.add(_shirt);
