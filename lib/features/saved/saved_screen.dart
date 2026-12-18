@@ -100,16 +100,19 @@ class _SavedListState extends State<_SavedList>
     return SliverSafeArea(
       top: false,
       sliver: SliverPadding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg - AppSpacing.md,
+        ),
         sliver: SliverList.builder(
           itemCount: _shown.length,
           itemBuilder: (context, i) {
             final saved = _shown[i];
             final card = Padding(
               // Below each card, so a folding card takes its gap with it.
-              padding: EdgeInsets.only(
-                bottom: i == _shown.length - 1 ? 0 : AppSpacing.md,
-              ),
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: _SavedCard(saved: saved),
             );
             if (!_leaving.contains(saved.id)) return card;
