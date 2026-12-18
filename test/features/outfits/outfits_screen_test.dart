@@ -1,48 +1,152 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:outfit_app/app/shell/app_tabs.dart';
+import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/theme.dart';
-import 'package:outfit_app/features/outfits/outfit_preview_models.dart';
+import 'package:outfit_app/app/widgets/add_piece_button.dart';
+import 'package:outfit_app/app/widgets/empty_state.dart';
+import 'package:outfit_app/data/database/app_database.dart';
+import 'package:outfit_app/data/providers.dart';
+import 'package:outfit_app/data/settings_repository.dart';
+import 'package:outfit_app/domain/clothing_item.dart';
+import 'package:outfit_app/features/outfits/occasions.dart';
+import 'package:outfit_app/features/outfits/outfit_deck_controller.dart';
+import 'package:outfit_app/features/outfits/outfit_view.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
-import 'package:outfit_app/features/outfits/sample_outfits.dart';
+import 'package:outfit_app/features/outfits/widgets/occasion_selector.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
+import 'package:outfit_app/features/outfits/widgets/outfit_needs.dart';
+import 'package:outfit_app/features/outfits/widgets/piece_image.dart';
 import 'package:outfit_app/features/outfits/widgets/swipe_wash.dart';
+import 'package:outfit_app/features/wardrobe/add_piece/add_piece_screen.dart';
+import 'package:outfit_app/features/wardrobe/category_ui.dart';
+import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
+import 'package:outfit_app/platform/photo_source.dart';
+import 'package:outfit_engine/outfit_engine.dart';
 
-Future<void> pumpOutfits(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(393, 852);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(const CupertinoApp(home: OutfitsScreen()));
-  await tester.pumpAndSettle();
+import '../../helpers/fixture_wardrobe.dart';
+import '../../helpers/test_app.dart';
+
+/// An in-memory database holding [items] and the fixture seed, closed after the test.
+Future<AppDatabase> fixtureDatabase(
+  WidgetTester tester, {
+  List<ClothingItem>? items,
+  int? index,
+}) async {
+  final db = openTestDatabase();
+  await FakeWardrobeRepository(db).seed(items ?? fixtureWardrobe);
+  await saveOutfitPosition(db, seed: fixtureSeed, index: index);
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox());
+    await db.close();
+  });
+  return db;
 }
 
-Future<void> pumpOutfitsNoSettle(
+/// The Outfits screen alone on [db] (the fixture wardrobe by default).
+Future<AppDatabase> pumpOutfitsNoSettle(
   WidgetTester tester, {
+  AppDatabase? db,
   bool reduceMotion = false,
+  List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  final database = db ?? await fixtureDatabase(tester);
   await tester.pumpWidget(
-    CupertinoApp(
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(reduceMotion: reduceMotion),
-        child: child!,
+    ProviderScope(
+      overrides: [...testOverrides(database), ...overrides],
+      child: CupertinoApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(reduceMotion: reduceMotion),
+          child: child!,
+        ),
+        home: const OutfitsScreen(),
       ),
-      home: const OutfitsScreen(),
     ),
   );
-  // The nudge's ticker starts on the frame after the first.
+  // The wardrobe loads over a few frames.
+  for (var i = 0; i < 20 && card.evaluate().isEmpty; i++) {
+    await tester.pump();
+  }
+  // The nudge's ticker starts on the frame after the deck's first.
   await tester.pump();
+  return database;
+}
+
+Future<AppDatabase> pumpOutfits(
+  WidgetTester tester, {
+  AppDatabase? db,
+  bool reduceMotion = false,
+  List<Override> overrides = const [],
+}) async {
+  final database = await pumpOutfitsNoSettle(
+    tester,
+    db: db,
+    reduceMotion: reduceMotion,
+    overrides: overrides,
+  );
+  await tester.pumpAndSettle();
+  return database;
 }
 
 final card = find.byType(OutfitCard);
 
-SampleOutfit shownOutfit(WidgetTester tester) =>
+/// Real settings whose seed reads and position writes a test can hold or fail.
+class ControlledSettings extends SettingsRepository {
+  ControlledSettings(super.db);
+
+  Completer<void>? holdSeed;
+  Completer<void>? holdWrite;
+  Exception? failWrite;
+
+  @override
+  Future<int> getOrCreateOutfitSeed() async {
+    await holdSeed?.future;
+    return super.getOrCreateOutfitSeed();
+  }
+
+  @override
+  Future<void> setOutfitIndex(int index) async {
+    await holdWrite?.future;
+    if (failWrite case final error?) throw error;
+    return super.setOutfitIndex(index);
+  }
+
+  Override get asOverride => settingsRepositoryProvider.overrideWithValue(this);
+}
+
+OutfitDeckState deckState(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(card))
+        .read(outfitDeckProvider)
+        .requireValue;
+
+Future<void> skip(WidgetTester tester) async {
+  await tester.fling(card, const Offset(-200, 0), 1500);
+  await tester.pumpAndSettle();
+}
+
+final skirt = testItem('skirt-plaid', ClothingCategory.bottom, minute: 12);
+
+/// The fixture wardrobe's sequence once [skirt] is added.
+final grown = fixtureGenerator(wardrobe: [...fixtureWardrobe, skirt]);
+
+OutfitView shownOutfit(WidgetTester tester) =>
     tester.widget<OutfitCard>(card).outfit;
 
-final everyday = sampleOccasions.first;
+List<String> shownIds(WidgetTester tester) => shownOutfit(tester).ids;
+
+String firstLabel(OutfitView outfit) => outfit.pieces.first.category.label;
+
+final everyday = occasions.first;
 
 final sheetTitle = find.text('Occasion');
 
@@ -58,48 +162,73 @@ Finder tile(String label) => find.ancestor(
   matching: find.byType(CupertinoButton),
 );
 
-void main() {
-  setUp(() => OutfitDeck.nudged = true);
+Future<void> chooseOccasion(WidgetTester tester, Occasion occasion) async {
+  await tester.tap(find.byType(OccasionSelector).hitTestable());
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(tile(occasion.label));
+  await tester.pumpAndSettle();
+  await tester.tap(tile(occasion.label));
+  await tester.pumpAndSettle();
+}
 
-  testWidgets('pieces stack head to toe: outerwear, top, bottom, shoes', (
+void main() {
+  setUp(() {
+    OutfitDeck.nudged = true;
+    imageCache
+      ..clear()
+      ..clearLiveImages();
+  });
+
+  test('the fixture sequence covers full outfits and a dress', () {
+    final categories = [
+      for (var i = 0; i < 5; i++)
+        fixtureGenerator().ideaAt(i)!.pieces.map((p) => p.category).toList(),
+    ];
+    expect(categories[0], [
+      for (final c in ClothingCategory.values)
+        if (c != ClothingCategory.dress) c,
+    ]);
+    expect(categories[4], contains(ClothingCategory.dress));
+  });
+
+  testWidgets('shows the engine\'s ideas as real pictures, head to toe', (
     tester,
   ) async {
     await pumpOutfits(tester);
+    expect(shownIds(tester), fixtureIdea(0));
 
     final rows = tester.widgetList<PieceRow>(find.byType(PieceRow)).toList();
-    final slots = [for (final r in rows) r.piece.slot];
-    expect(slots, [
-      PieceSlot.outerwear,
-      PieceSlot.top,
-      PieceSlot.bottom,
-      PieceSlot.shoes,
-    ]);
-
-    double topOf(PieceSlot slot) => tester
-        .getTopLeft(
-          find.byWidgetPredicate((w) => w is PieceRow && w.piece.slot == slot),
-        )
+    expect([for (final r in rows) r.piece.id], fixtureIdea(0));
+    for (final row in rows) {
+      expect(findPieceImage(row.piece.imagePath), findsOneWidget);
+    }
+    double topOf(PieceRow row) => tester
+        .getTopLeft(find.byWidgetPredicate((w) => w is PieceRow && w == row))
         .dy;
-    expect(topOf(PieceSlot.outerwear), lessThan(topOf(PieceSlot.top)));
-    expect(topOf(PieceSlot.top), lessThan(topOf(PieceSlot.bottom)));
-    expect(topOf(PieceSlot.bottom), lessThan(topOf(PieceSlot.shoes)));
+    for (var i = 1; i < rows.length; i++) {
+      expect(
+        rows[i].piece.category.index,
+        greaterThan(rows[i - 1].piece.category.index),
+      );
+      expect(topOf(rows[i]), greaterThan(topOf(rows[i - 1])));
+    }
   });
 
-  test('body order holds even when sample data is out of order', () {
-    const shoes = SamplePiece(
-      name: 'Shoes',
-      slot: PieceSlot.shoes,
-      shape: PieceShape.sneakers,
-      color: SampleColors.white,
+  test('a dress takes the room of a top and bottoms', () {
+    expect(
+      PieceRow.weightFor(ClothingCategory.dress),
+      PieceRow.weightFor(ClothingCategory.top) +
+          PieceRow.weightFor(ClothingCategory.bottom),
     );
-    const top = SamplePiece(
-      name: 'Top',
-      slot: PieceSlot.top,
-      shape: PieceShape.tee,
-      color: SampleColors.white,
+    // Five pieces with top and bottoms is the tallest shape; the dress never raises the floor.
+    const pieces = 5;
+    const weight = 100 + 100 + 116 + 64 + 64;
+    expect(
+      OutfitCard.minHeight,
+      OutfitCard.padding * 2 +
+          OutfitCard.gap * (pieces - 1) +
+          weight * AppOutfitCard.minArtUnit,
     );
-    const outfit = SampleOutfit(pieces: [shoes, top]);
-    expect(outfit.piecesInBodyOrder, [top, shoes]);
   });
 
   for (final scale in [1.0, 3.0]) {
@@ -116,42 +245,49 @@ void main() {
       expect(AppOutfitCard.sideMargin, greaterThanOrEqualTo(32));
       if (scale == 1) expect(rect.height, greaterThan(500));
 
-      var current = everyday;
-      for (final occasion in sampleOccasions) {
-        if (occasion != current) {
-          await tester.tap(find.text(current.label));
-          await tester.pumpAndSettle();
-          await tester.ensureVisible(tile(occasion.label));
-          await tester.pumpAndSettle();
-          await tester.tap(tile(occasion.label));
-          await tester.pumpAndSettle();
-          current = occasion;
-        }
-        for (final outfit in occasion.outfits) {
-          expect(shownOutfit(tester), outfit);
-          expect(tester.getRect(card), rect, reason: occasion.label);
-          // Pictures fit without scrolling inside the card.
-          final inner = tester.state<ScrollableState>(
-            find.descendant(of: card, matching: find.byType(Scrollable)),
-          );
-          expect(
-            inner.position.maxScrollExtent,
-            closeTo(0, 0.01),
-            reason: occasion.label,
-          );
-          await tester.fling(card, const Offset(-200, 0), 1500);
-          await tester.pumpAndSettle();
-        }
+      for (var i = 0; i < 6; i++) {
+        if (i == 2) await chooseOccasion(tester, occasions[1]);
+        if (i == 4) await chooseOccasion(tester, occasions[3]);
+        expect(shownIds(tester), fixtureIdea(i), reason: 'idea $i');
+        expect(tester.getRect(card), rect, reason: 'idea $i');
+        // Pictures fit without scrolling inside the card.
+        final inner = tester.state<ScrollableState>(
+          find.descendant(of: card, matching: find.byType(Scrollable)),
+        );
+        expect(
+          inner.position.maxScrollExtent,
+          closeTo(0, 0.01),
+          reason: 'idea $i',
+        );
+        await tester.fling(card, const Offset(-200, 0), 1500);
+        await tester.pumpAndSettle();
       }
     });
   }
+
+  testWidgets('a dress outfit gives the dress a top and bottoms\' height', (
+    tester,
+  ) async {
+    final db = await fixtureDatabase(tester, index: 4);
+    await pumpOutfits(tester, db: db);
+    expect(shownIds(tester), fixtureIdea(4));
+
+    final outfit = shownOutfit(tester);
+    final unit = OutfitCard.artUnitFor(outfit, tester.getSize(card).height);
+    final dress = tester.widget<PieceRow>(
+      find.byWidgetPredicate(
+        (w) => w is PieceRow && w.piece.category == ClothingCategory.dress,
+      ),
+    );
+    expect(dress.picture.height, (216 * unit).floorToDouble());
+  });
 
   testWidgets('pictures alone never make the card scroll inside', (
     tester,
   ) async {
     await pumpOutfits(tester);
     final inner = find.descendant(of: card, matching: find.byType(Scrollable));
-    for (var i = 0; i < everyday.outfits.length; i++) {
+    for (var i = 0; i < 5; i++) {
       final position = tester.state<ScrollableState>(inner).position;
       expect(position.maxScrollExtent, 0, reason: 'outfit $i');
       await tester.drag(card, const Offset(0, -200));
@@ -166,9 +302,10 @@ void main() {
     }
   });
 
-  testWidgets('names are hidden until the outfit is tapped', (tester) async {
+  testWidgets('labels are hidden until the outfit is tapped', (tester) async {
     await pumpOutfits(tester);
-    final name = everyday.outfits.first.pieces.first.name;
+    final outfit = shownOutfit(tester);
+    final name = firstLabel(outfit);
     expect(find.text(name), findsNothing);
 
     await tester.tap(card);
@@ -178,29 +315,20 @@ void main() {
       tester.getTopLeft(find.text(name)).dx,
       greaterThan(tester.getCenter(card).dx),
     );
+    for (final piece in outfit.pieces) {
+      expect(find.text(piece.category.label), findsOneWidget);
+    }
 
     await tester.tap(card);
     await tester.pumpAndSettle();
     expect(find.text(name), findsNothing);
   });
 
-  testWidgets('with Reduce Motion, names and swipes snap without animating', (
+  testWidgets('with Reduce Motion, labels and swipes snap without animating', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(393, 852);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      CupertinoApp(
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(reduceMotion: true),
-          child: child!,
-        ),
-        home: const OutfitsScreen(),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final name = everyday.outfits.first.pieces.first.name;
+    await pumpOutfits(tester, reduceMotion: true);
+    final name = firstLabel(shownOutfit(tester));
     final before = tester.getTopLeft(card);
 
     await tester.tap(card);
@@ -220,7 +348,7 @@ void main() {
     await tester.fling(card, const Offset(-200, 0), 1500);
     await tester.pump();
     await tester.pump();
-    expect(shownOutfit(tester), everyday.outfits[1]);
+    expect(shownIds(tester), fixtureIdea(1));
     final landedAt = tester.getTopLeft(card);
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(card), landedAt);
@@ -230,7 +358,7 @@ void main() {
     tester,
   ) async {
     await pumpOutfits(tester);
-    expect(shownOutfit(tester), everyday.outfits[0]);
+    expect(shownIds(tester), fixtureIdea(0));
 
     final gesture = await tester.startGesture(tester.getCenter(card));
     await gesture.moveBy(const Offset(30, 0));
@@ -247,7 +375,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Saved'), findsNothing);
     expect(card, findsOneWidget);
-    expect(shownOutfit(tester), everyday.outfits[1]);
+    expect(shownIds(tester), fixtureIdea(1));
   });
 
   testWidgets('swiping left shows the next idea without saving', (
@@ -264,7 +392,7 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
     expect(find.text('Saved'), findsNothing);
-    expect(shownOutfit(tester), everyday.outfits[1]);
+    expect(shownIds(tester), fixtureIdea(1));
   });
 
   testWidgets('a quick short fling also counts as a swipe', (tester) async {
@@ -272,7 +400,7 @@ void main() {
 
     await tester.fling(card, const Offset(-80, 0), 1500);
     await tester.pumpAndSettle();
-    expect(shownOutfit(tester), everyday.outfits[1]);
+    expect(shownIds(tester), fixtureIdea(1));
   });
 
   testWidgets('a short slow drag springs back to the same outfit', (
@@ -289,46 +417,176 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(card, findsOneWidget);
-    expect(shownOutfit(tester), everyday.outfits[0]);
+    expect(shownIds(tester), fixtureIdea(0));
     expect(tester.getTopLeft(card), before);
   });
 
-  testWidgets('a swipe or a new occasion goes back to pictures only', (
+  testWidgets('a swipe goes back to pictures only; a new occasion keeps both', (
     tester,
   ) async {
     await pumpOutfits(tester);
-    String firstName(SampleOutfit o) => o.pieces.first.name;
 
     await tester.tap(card);
     await tester.pumpAndSettle();
-    expect(find.text(firstName(everyday.outfits[0])), findsOneWidget);
+    expect(find.text(firstLabel(shownOutfit(tester))), findsOneWidget);
 
     await tester.fling(card, const Offset(200, 0), 1500);
     await tester.pumpAndSettle();
-    expect(shownOutfit(tester), everyday.outfits[1]);
-    expect(find.text(firstName(everyday.outfits[1])), findsNothing);
+    expect(shownIds(tester), fixtureIdea(1));
+    expect(find.text(firstLabel(shownOutfit(tester))), findsNothing);
 
     await tester.tap(card);
     await tester.pumpAndSettle();
-    expect(find.text(firstName(everyday.outfits[1])), findsOneWidget);
+    expect(find.text(firstLabel(shownOutfit(tester))), findsOneWidget);
 
-    final interview = sampleOccasions[1];
-    await tester.tap(find.text(everyday.label));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(interview.label));
-    await tester.pumpAndSettle();
-    expect(shownOutfit(tester), interview.outfits[0]);
-    expect(find.text(firstName(interview.outfits[0])), findsNothing);
+    // Picks ignore the occasion for now.
+    await chooseOccasion(tester, occasions[1]);
+    expect(find.text(occasions[1].label), findsOneWidget);
+    expect(shownIds(tester), fixtureIdea(1));
+    expect(find.text(firstLabel(shownOutfit(tester))), findsOneWidget);
   });
 
-  testWidgets('swipes cycle back to the first idea', (tester) async {
-    await pumpOutfits(tester);
+  testWidgets('swipes carry on down the sequence and save the position', (
+    tester,
+  ) async {
+    final db = await pumpOutfits(tester);
 
-    for (var i = 0; i < everyday.outfits.length; i++) {
+    for (var i = 1; i <= 3; i++) {
       await tester.fling(card, const Offset(-200, 0), 1500);
       await tester.pumpAndSettle();
+      expect(shownIds(tester), fixtureIdea(i));
     }
-    expect(shownOutfit(tester), everyday.outfits[0]);
+    expect(await SettingsRepository(db).outfitIndex(), 3);
+  });
+
+  testWidgets('after a restart the same idea shows and swiping continues', (
+    tester,
+  ) async {
+    final db = await fixtureDatabase(tester);
+    await pumpOutfits(tester, db: db);
+    await tester.fling(card, const Offset(-200, 0), 1500);
+    await tester.pumpAndSettle();
+    await tester.fling(card, const Offset(200, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(shownIds(tester), fixtureIdea(2));
+
+    // A fresh provider scope on the same database is a relaunch.
+    await tester.pumpWidget(const SizedBox());
+    await pumpOutfits(tester, db: db);
+    expect(shownIds(tester), fixtureIdea(2));
+
+    await tester.fling(card, const Offset(-200, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(shownIds(tester), fixtureIdea(3));
+    expect(await SettingsRepository(db).outfitIndex(), 3);
+  });
+
+  testWidgets('the next idea\'s pictures are decoded before the swipe', (
+    tester,
+  ) async {
+    await pumpOutfits(tester);
+    final next = fixtureGenerator().ideaAt(1)!;
+    final size = tester.getSize(card);
+    final view = OutfitView([
+      for (final piece in next.pieces)
+        fixtureWardrobe.firstWhere((item) => item.id == piece.id),
+    ]);
+    final boxes = OutfitCard.pictureSizes(view, size);
+
+    for (final (i, item) in view.pieces.indexed) {
+      final provider = PieceImage.providerFor(
+        FakePieceImage.new,
+        item,
+        boxes[i],
+        1,
+      );
+      final key = await provider.obtainKey(ImageConfiguration.empty);
+      expect(imageCache.statusForKey(key).tracked, isTrue, reason: item.id);
+    }
+  });
+
+  testWidgets('a new piece keeps the position even before it is saved', (
+    tester,
+  ) async {
+    final db = await fixtureDatabase(tester);
+    final settings = ControlledSettings(db);
+    await pumpOutfits(tester, db: db, overrides: [settings.asOverride]);
+    await skip(tester);
+    settings.holdWrite = Completer();
+    await skip(tester);
+    expect(deckState(tester).index, 2);
+    expect(await SettingsRepository(db).outfitIndex(), 1);
+    expect(grown.ideaAt(2)!.ids, isNot(fixtureIdea(2)));
+
+    await FakeWardrobeRepository(db).seed([skirt]);
+    await tester.pumpAndSettle();
+    expect(deckState(tester).index, 2);
+    expect(shownIds(tester), grown.ideaAt(2)!.ids);
+
+    settings.holdWrite!.complete();
+    await tester.pumpAndSettle();
+    expect(await SettingsRepository(db).outfitIndex(), 2);
+    await skip(tester);
+    expect(shownIds(tester), grown.ideaAt(3)!.ids);
+    expect(await SettingsRepository(db).outfitIndex(), 3);
+  });
+
+  testWidgets('deleting a piece on the card moves to a valid idea', (
+    tester,
+  ) async {
+    final db = await pumpOutfits(tester);
+    await skip(tester);
+    final gone = shownIds(tester).first;
+    final left = fixtureGenerator(
+      wardrobe: [
+        for (final item in fixtureWardrobe)
+          if (item.id != gone) item,
+      ],
+    );
+
+    await FakeWardrobeRepository(db).deleteItem(gone);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(deckState(tester).index, 1);
+    expect(shownIds(tester), left.ideaAt(1)!.ids);
+    expect(shownIds(tester), isNot(contains(gone)));
+
+    await skip(tester);
+    expect(shownIds(tester), left.ideaAt(2)!.ids);
+  });
+
+  testWidgets('a wardrobe change during the first load shows the newer one', (
+    tester,
+  ) async {
+    final db = await fixtureDatabase(tester);
+    final settings = ControlledSettings(db)..holdSeed = Completer();
+    await pumpOutfitsNoSettle(tester, db: db, overrides: [settings.asOverride]);
+    expect(card, findsNothing);
+
+    await FakeWardrobeRepository(db).seed([skirt]);
+    await tester.pump();
+    settings.holdSeed!.complete();
+    await tester.pumpAndSettle();
+    expect(shownIds(tester), grown.ideaAt(0)!.ids);
+
+    await skip(tester);
+    expect(shownIds(tester), grown.ideaAt(1)!.ids);
+  });
+
+  testWidgets('a failed position save keeps swiping without an error', (
+    tester,
+  ) async {
+    final db = await fixtureDatabase(tester);
+    final settings = ControlledSettings(db)..failWrite = Exception('disk full');
+    await pumpOutfits(tester, db: db, overrides: [settings.asOverride]);
+
+    for (var i = 1; i <= 2; i++) {
+      await skip(tester);
+      expect(shownIds(tester), fixtureIdea(i));
+      expect(deckState(tester).index, i);
+    }
+    expect(tester.takeException(), isNull);
+    expect(await SettingsRepository(db).outfitIndex(), 0);
   });
 
   testWidgets('VoiceOver actions save or skip without swiping', (tester) async {
@@ -340,14 +598,14 @@ void main() {
       OutfitDeck.saveAction,
     );
     await tester.pumpAndSettle();
-    expect(shownOutfit(tester), everyday.outfits[1]);
+    expect(shownIds(tester), fixtureIdea(1));
 
     tester.semantics.customAction(
       find.semantics.byLabel('Outfit idea'),
       OutfitDeck.skipAction,
     );
     await tester.pumpAndSettle();
-    expect(shownOutfit(tester), everyday.outfits[0]);
+    expect(shownIds(tester), fixtureIdea(2));
     handle.dispose();
   });
 
@@ -355,7 +613,7 @@ void main() {
     tester,
   ) async {
     await pumpOutfits(tester);
-    final interview = sampleOccasions[1];
+    final interview = occasions[1];
     expect(
       find.byWidgetPredicate(
         (w) =>
@@ -369,7 +627,7 @@ void main() {
     await tester.tap(find.text(everyday.label));
     await tester.pumpAndSettle();
     expect(sheetTitle, findsOneWidget);
-    for (final o in sampleOccasions) {
+    for (final o in occasions) {
       expect(find.semantics.byLabel(o.label), findsOne, reason: o.label);
       expect(
         find.descendant(of: sheet, matching: find.byIcon(o.icon)),
@@ -392,7 +650,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(sheetTitle, findsNothing);
     expect(find.text(interview.label), findsOneWidget);
-    expect(shownOutfit(tester), interview.outfits[0]);
+    expect(shownIds(tester), fixtureIdea(0));
   });
 
   testWidgets('tapping outside the occasion sheet closes it', (tester) async {
@@ -404,7 +662,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(sheetTitle, findsNothing);
-    expect(shownOutfit(tester), everyday.outfits[0]);
+    expect(shownIds(tester), fixtureIdea(0));
   });
 
   for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
@@ -428,7 +686,7 @@ void main() {
       await tester.dragFrom(top, const Offset(0, 300), kind: kind);
       await tester.pumpAndSettle();
       expect(sheetTitle, findsNothing);
-      expect(shownOutfit(tester), everyday.outfits[0]);
+      expect(shownIds(tester), fixtureIdea(0));
     });
   }
 
@@ -498,7 +756,7 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
       expect(washColor(tester), isNull);
-      expect(shownOutfit(tester), everyday.outfits[0]);
+      expect(shownIds(tester), fixtureIdea(0));
     });
 
     testWidgets('the Save and Skip labels sit clear of the dragged card', (
@@ -532,7 +790,7 @@ void main() {
     testWidgets('leans right, then left, then settles, once per run', (
       tester,
     ) async {
-      await pumpOutfitsNoSettle(tester);
+      final db = await pumpOutfitsNoSettle(tester);
       final rest = tester.getTopLeft(card).dx;
 
       await tester.pump(const Duration(milliseconds: 600));
@@ -545,11 +803,11 @@ void main() {
 
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(card).dx, rest);
-      expect(shownOutfit(tester), everyday.outfits[0]);
+      expect(shownIds(tester), fixtureIdea(0));
       expect(OutfitDeck.nudged, isTrue);
 
       await tester.pumpWidget(const SizedBox());
-      await pumpOutfitsNoSettle(tester);
+      await pumpOutfitsNoSettle(tester, db: db);
       await tester.pump(const Duration(milliseconds: 600));
       expect(tester.getTopLeft(card).dx, rest);
       expect(tester.binding.hasScheduledFrame, isFalse);
@@ -570,18 +828,208 @@ void main() {
 
       await tester.fling(card, const Offset(-200, 0), 1500);
       await tester.pumpAndSettle();
-      expect(shownOutfit(tester), everyday.outfits[1]);
+      expect(shownIds(tester), fixtureIdea(1));
     });
   });
 
-  test('every sample occasion has at least one outfit', () {
-    for (final occasion in sampleOccasions) {
-      expect(occasion.outfits, isNotEmpty, reason: occasion.label);
+  group('empty state', () {
+    final checklist = find.byType(OutfitNeeds);
+
+    /// The instruction's three lines, top to bottom.
+    List<String> lines(WidgetTester tester) => [
+      for (final text in tester.widgetList<Text>(
+        find.descendant(of: checklist, matching: find.byType(Text)),
+      ))
+        text.data!,
+    ];
+
+    /// Nothing on the empty state reacts to a tap except Add a Piece.
+    void expectOnlyAddIsTappable(WidgetTester tester) {
+      final add = find.byType(AddPieceButton);
+      expect(add, findsOneWidget);
+      final tappable = find.descendant(
+        of: find.byType(EmptyStateSliver),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              (w is GestureDetector && w.onTap != null) ||
+              w is CupertinoButton ||
+              (w is Semantics && w.properties.button == true),
+        ),
+      );
+      final insideAdd = find.descendant(of: add, matching: tappable);
+      expect(tappable.evaluate().length, insideAdd.evaluate().length);
+      expect(insideAdd, findsWidgets);
+    }
+
+    for (final (name, items, title, first) in [
+      (
+        'an empty wardrobe',
+        <ClothingItem>[],
+        'Add Your Clothes',
+        'Add a top and bottoms',
+      ),
+      (
+        'only accessories',
+        [testItem('bag', ClothingCategory.accessory)],
+        'Add Your Clothes',
+        'Add a top and bottoms',
+      ),
+      (
+        'tops and shoes but no bottoms',
+        [
+          testItem('tee', ClothingCategory.top),
+          testItem('coat', ClothingCategory.outerwear),
+          testItem('sneakers', ClothingCategory.shoes),
+        ],
+        'Almost There',
+        'Add bottoms',
+      ),
+      (
+        'bottoms but no top',
+        [testItem('jeans', ClothingCategory.bottom)],
+        'Almost There',
+        'Add a top',
+      ),
+    ]) {
+      testWidgets('with $name, says in plain text what to add', (tester) async {
+        final handle = tester.ensureSemantics();
+        final db = await fixtureDatabase(tester, items: items);
+        await pumpOutfits(tester, db: db);
+
+        expect(find.text(title), findsOneWidget);
+        expect(lines(tester), [first, 'or', 'a dress']);
+        expect(
+          find.descendant(of: checklist, matching: find.byType(Icon)),
+          findsNothing,
+          reason: 'no ticks or rings',
+        );
+        expectOnlyAddIsTappable(tester);
+        expect(
+          tester.getSemantics(checklist),
+          isSemantics(label: '$first, or a dress'),
+        );
+        expect(find.text('Add a Piece'), findsOneWidget);
+        expect(card, findsNothing);
+        expect(find.byType(OccasionSelector), findsNothing);
+        expect(find.text(everyday.label), findsNothing);
+        handle.dispose();
+      });
+    }
+
+    test('the first line follows what is owned', () {
+      expect(outfitNeedsFirstChoice({}), 'Add a top and bottoms');
+      expect(outfitNeedsFirstChoice({ClothingCategory.top}), 'Add bottoms');
+      expect(outfitNeedsFirstChoice({ClothingCategory.bottom}), 'Add a top');
+      expect(
+        outfitNeedsFirstChoice({ClothingCategory.shoes}),
+        'Add a top and bottoms',
+      );
+    });
+
+    testWidgets('a single dress is enough for an outfit', (tester) async {
+      final db = await fixtureDatabase(
+        tester,
+        items: [testItem('dress', ClothingCategory.dress)],
+      );
+      await pumpOutfits(tester, db: db);
+
+      expect(checklist, findsNothing);
+      expect(shownIds(tester), ['dress']);
+      expect(find.text(everyday.label), findsOneWidget);
+    });
+
+    testWidgets('Add a Piece jumps to Wardrobe and opens New Piece over it', (
+      tester,
+    ) async {
+      final app = await pumpTestApp(
+        tester,
+        size: const Size(393, 852),
+        outfitSeed: fixtureSeed,
+      );
+      final onOutfits = find.descendant(
+        of: find.byType(OutfitsScreen),
+        matching: find.text('Add a Piece'),
+      );
+      expect(checklist, findsOneWidget);
+
+      await tester.tap(onOutfits);
+      await tester.pumpAndSettle();
+      expect(find.byType(AddPieceScreen), findsOneWidget);
+      expect(app.photos.takeCalls + app.photos.chooseCalls, 0);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AddPieceScreen), findsNothing);
+      expect(find.byType(WardrobeScreen).hitTestable(), findsOneWidget);
+      expect(
+        tester.widget<FloatingTabBar>(find.byType(FloatingTabBar)).currentIndex,
+        appTabs.indexWhere((t) => t.path == AppRoutes.wardrobe),
+      );
+
+      await app.repository.seed(fixtureWardrobe);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(FloatingTabBar),
+          matching: find.text('Outfits'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(checklist, findsNothing);
+      expect(shownIds(tester), fixtureIdea(0));
+      expect(find.text(everyday.label), findsOneWidget);
+    });
+
+    testWidgets('saving a piece added from Outfits lands on Wardrobe', (
+      tester,
+    ) async {
+      final photos = FakePhotoSource()
+        ..chosen.add(const PickedPhoto('photos/tee.jpg'));
+      final app = await pumpTestApp(
+        tester,
+        size: const Size(393, 852),
+        photos: photos,
+        outfitSeed: fixtureSeed,
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(OutfitsScreen),
+          matching: find.text('Add a Piece'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose Photo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Top'));
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AddPieceScreen), findsNothing);
+      expect((await app.items()).single.category, ClothingCategory.top);
+      expect(find.byType(WardrobeScreen).hitTestable(), findsOneWidget);
+      expect(
+        tester.widget<FloatingTabBar>(find.byType(FloatingTabBar)).currentIndex,
+        appTabs.indexWhere((t) => t.path == AppRoutes.wardrobe),
+      );
+    });
+
+    for (final scale in [2.0, 3.0]) {
+      testWidgets('lays out at ${scale}x text', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final db = await fixtureDatabase(
+          tester,
+          items: [testItem('tee', ClothingCategory.top)],
+        );
+        await pumpOutfits(tester, db: db);
+        expect(tester.takeException(), isNull);
+        expect(checklist, findsOneWidget);
+      });
     }
   });
 
   for (final scale in [2.0, 3.0]) {
-    testWidgets('lays out at ${scale}x text, with and without names', (
+    testWidgets('lays out at ${scale}x text, with and without labels', (
       tester,
     ) async {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -592,7 +1040,7 @@ void main() {
       await tester.tap(card);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text(everyday.outfits.first.pieces.first.name), findsOne);
+      expect(find.text(firstLabel(shownOutfit(tester))), findsOne);
 
       await tester.tap(find.text(everyday.label));
       await tester.pumpAndSettle();
@@ -601,7 +1049,9 @@ void main() {
   }
 
   for (final brightness in Brightness.values) {
-    testWidgets('builds in ${brightness.name} mode', (tester) async {
+    testWidgets('builds in ${brightness.name} mode, labels readable', (
+      tester,
+    ) async {
       tester.platformDispatcher.platformBrightnessTestValue = brightness;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       await pumpOutfits(tester);
@@ -610,6 +1060,15 @@ void main() {
       await tester.tap(card);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+
+      // The card is off-white in both modes, so its labels stay dark ink.
+      final label = tester.renderObject<RenderParagraph>(
+        find.text(firstLabel(shownOutfit(tester))),
+      );
+      expect(
+        label.text.style!.color!.toARGB32(),
+        AppColors.primaryText.color.toARGB32(),
+      );
     });
   }
 }

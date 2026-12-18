@@ -2,35 +2,27 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:outfit_app/app/theme.dart';
-import 'package:outfit_app/features/outfits/sample_outfits.dart';
+import 'package:outfit_app/app/widgets/empty_state.dart';
+import 'package:outfit_app/features/outfits/occasions.dart';
+import 'package:outfit_app/features/outfits/outfit_deck_controller.dart';
 import 'package:outfit_app/features/outfits/widgets/occasion_selector.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
+import 'package:outfit_app/features/outfits/widgets/outfit_needs.dart';
 import 'package:outfit_app/features/outfits/widgets/swipe_wash.dart';
 
-/// Home tab: placeholder recommender cycling through hard-coded sample outfits.
-class OutfitsScreen extends StatefulWidget {
+/// Home tab: outfits picked at random from the wardrobe, one swipe at a time.
+class OutfitsScreen extends ConsumerStatefulWidget {
   const OutfitsScreen({super.key});
 
   @override
-  State<OutfitsScreen> createState() => _OutfitsScreenState();
+  ConsumerState<OutfitsScreen> createState() => _OutfitsScreenState();
 }
 
-class _OutfitsScreenState extends State<OutfitsScreen> {
+class _OutfitsScreenState extends ConsumerState<OutfitsScreen> {
   int _occasion = 0;
-  final Map<int, int> _ideaByOccasion = {};
   final _swipeProgress = ValueNotifier<double>(0);
-
-  int get _idea => _ideaByOccasion[_occasion] ?? 0;
-
-  @override
-  void initState() {
-    super.initState();
-    assert(
-      sampleOccasions.every((o) => o.outfits.isNotEmpty),
-      'Each sample occasion needs at least one outfit.',
-    );
-  }
 
   @override
   void dispose() {
@@ -41,7 +33,7 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
   Future<void> _chooseOccasion() async {
     final picked = await showOccasionSheet(
       context,
-      occasions: sampleOccasions,
+      occasions: occasions,
       selectedIndex: _occasion,
     );
     if (picked == null || picked == _occasion || !mounted) return;
@@ -49,16 +41,15 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
     setState(() => _occasion = picked);
   }
 
-  // Placeholder: nothing is stored yet, so both choices show the next idea.
-  void _onSwiped(SwipeChoice choice) {
-    final count = sampleOccasions[_occasion].outfits.length;
-    setState(() => _ideaByOccasion[_occasion] = (_idea + 1) % count);
-  }
+  // Saved is still a placeholder, so both choices just move on.
+  void _onSwiped(SwipeChoice choice) =>
+      unawaited(ref.read(outfitDeckProvider.notifier).advance());
 
   @override
   Widget build(BuildContext context) {
-    final occasion = sampleOccasions[_occasion];
-    final outfits = occasion.outfits;
+    final deck = ref.watch(outfitDeckProvider);
+    final state = deck.value;
+    final current = state?.current;
     return CupertinoPageScaffold(
       backgroundColor: AppColors.pageBackground,
       // Clear, so the swipe wash reaches the top; nothing scrolls under it here.
@@ -75,38 +66,53 @@ class _OutfitsScreenState extends State<OutfitsScreen> {
         children: [
           SwipeWash(progress: _swipeProgress),
           SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    // As tall as the tallest occasion's pill, so the card never resizes.
-                    child: IndexedStack(
-                      index: _occasion,
-                      alignment: AlignmentDirectional.centerStart,
-                      children: [
-                        for (final o in sampleOccasions)
-                          OccasionSelector(
-                            occasion: o,
-                            onPressed: _chooseOccasion,
+            child: current == null
+                ? CustomScrollView(
+                    primary: false,
+                    slivers: [
+                      if (state != null)
+                        const OutfitNeedsSliver()
+                      else if (deck.hasError)
+                        const EmptyStateSliver(
+                          icon: CupertinoIcons.exclamationmark_triangle,
+                          title: "Your Wardrobe Didn't Open",
+                          message: 'Close the app and open it again.',
+                        ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          // As tall as the tallest occasion's pill, so the card never resizes.
+                          child: IndexedStack(
+                            index: _occasion,
+                            alignment: AlignmentDirectional.centerStart,
+                            children: [
+                              for (final o in occasions)
+                                OccasionSelector(
+                                  occasion: o,
+                                  onPressed: _chooseOccasion,
+                                ),
+                            ],
                           ),
-                      ],
-                    ),
+                        ),
+                      ),
+                      Expanded(
+                        child: OutfitDeck(
+                          outfit: current,
+                          next: state?.next,
+                          onSwiped: _onSwiped,
+                          swipeProgress: _swipeProgress,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                Expanded(
-                  child: OutfitDeck(
-                    outfit: outfits[_idea],
-                    onSwiped: _onSwiped,
-                    swipeProgress: _swipeProgress,
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
       ),

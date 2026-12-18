@@ -35,7 +35,7 @@ jobs:
         run: flutter pub get --enforce-lockfile
 
       - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed lib test integration_test packages/outfit_engine
+        run: dart format --output=none --set-exit-if-changed lib test integration_test packages/outfit_engine tool
 
       - name: Analyze app
         run: flutter analyze

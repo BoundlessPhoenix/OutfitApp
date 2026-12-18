@@ -32,6 +32,33 @@ void main() {
     }
   });
 
+  test('clothes sit on off-white in both modes, dimmer in dark', () {
+    const surface = AppColors.pieceSurface;
+    final light = surface.color.computeLuminance();
+    final dark = surface.darkColor.computeLuminance();
+    expect(dark, greaterThan(0.5), reason: 'still off-white in dark mode');
+    expect(dark, lessThan(light));
+    expect(surface.darkColor.toARGB32(), _offWhiteOrOffBlack);
+  });
+
+  test('filled buttons keep readable labels in both modes', () {
+    double contrast(Color a, Color b) {
+      final (hi, lo) = (a.computeLuminance(), b.computeLuminance());
+      return hi > lo ? (hi + 0.05) / (lo + 0.05) : (lo + 0.05) / (hi + 0.05);
+    }
+
+    for (final (fill, ink) in [
+      (AppColors.accentFill, AppColors.onAccentFill),
+      (AppColors.destructiveFill, AppColors.onDestructiveFill),
+    ]) {
+      expect(contrast(fill.color, ink.color), greaterThanOrEqualTo(4.5));
+      expect(
+        contrast(fill.darkColor, ink.darkColor),
+        greaterThanOrEqualTo(4.5),
+      );
+    }
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('the ${brightness.name} theme uses off-white and off-black', (
       tester,

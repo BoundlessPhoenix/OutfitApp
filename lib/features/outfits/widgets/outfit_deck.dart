@@ -4,22 +4,29 @@ import 'dart:math' as math;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:outfit_app/app/theme.dart';
-import 'package:outfit_app/features/outfits/outfit_preview_models.dart';
+import 'package:outfit_app/data/providers.dart';
+import 'package:outfit_app/features/outfits/outfit_view.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
+import 'package:outfit_app/features/outfits/widgets/piece_image.dart';
 
 enum SwipeChoice { save, skip }
 
-/// Swipeable outfit card: right saves, left skips, tap shows piece names.
-class OutfitDeck extends StatefulWidget {
+/// Swipeable outfit card: right saves, left skips, tap shows piece labels.
+class OutfitDeck extends ConsumerStatefulWidget {
   const OutfitDeck({
     super.key,
     required this.outfit,
     required this.onSwiped,
+    this.next,
     this.swipeProgress,
   });
 
-  final SampleOutfit outfit;
+  final OutfitView outfit;
+
+  /// Shown after the next swipe; its pictures are decoded ahead of time.
+  final OutfitView? next;
   final ValueChanged<SwipeChoice> onSwiped;
 
   /// Receives -1 (skip) .. 1 (save) as the card is dragged, for the page wash.
@@ -42,10 +49,11 @@ class OutfitDeck extends StatefulWidget {
   );
 
   @override
-  State<OutfitDeck> createState() => _OutfitDeckState();
+  ConsumerState<OutfitDeck> createState() => _OutfitDeckState();
 }
 
-class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
+class _OutfitDeckState extends ConsumerState<OutfitDeck>
+    with TickerProviderStateMixin {
   late final AnimationController _swipe = AnimationController.unbounded(
     vsync: this,
   );
@@ -78,6 +86,7 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
   bool _committing = false;
   bool _pastThreshold = false;
   int _exitDirection = 0;
+  (OutfitView, Size, double)? _precached;
 
   double get _threshold => _cardWidth * AppOutfitCard.commitFraction;
 
@@ -115,8 +124,32 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(OutfitDeck oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // A new outfit (e.g. another occasion) starts as pictures only.
-    if (!identical(oldWidget.outfit, widget.outfit)) _labels.value = 0;
+    // A different outfit (e.g. after a wardrobe change) starts as pictures only.
+    if (widget.outfit != oldWidget.outfit) _labels.value = 0;
+  }
+
+  // Decodes the next idea's pictures with the card's own keys, so a swipe never shows a blank card.
+  void _precacheNext(Size card, double dpr) {
+    final next = widget.next;
+    if (next == null) return;
+    final key = (next, card, dpr);
+    if (key == _precached) return;
+    _precached = key;
+    final resolve = ref.read(pieceImageProvider);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final sizes = OutfitCard.pictureSizes(next, card);
+      for (final (i, piece) in next.pieces.indexed) {
+        unawaited(
+          precacheImage(
+            PieceImage.providerFor(resolve, piece, sizes[i], dpr),
+            context,
+            // A missing file falls back to the silhouette on the card itself.
+            onError: (error, stack) {},
+          ),
+        );
+      }
+    });
   }
 
   @override
@@ -201,6 +234,7 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
         final area = constraints.biggest;
         final card = OutfitDeck.cardSizeFor(area);
         _cardWidth = math.max(1, card.width);
+        _precacheNext(card, MediaQuery.devicePixelRatioOf(context));
         final height = card.height + AppOutfitCard.verticalMargin * 2;
         final scrolls = height > area.height;
         return AnimatedBuilder(
@@ -241,7 +275,7 @@ class _OutfitDeckState extends State<OutfitDeck> with TickerProviderStateMixin {
       container: true,
       label: 'Outfit idea',
       onTap: _toggleLabels,
-      onTapHint: shown ? 'Hide names' : 'Show names',
+      onTapHint: shown ? 'Hide labels' : 'Show labels',
       customSemanticsActions: {
         OutfitDeck.saveAction: () => _commit(SwipeChoice.save),
         OutfitDeck.skipAction: () => _commit(SwipeChoice.skip),

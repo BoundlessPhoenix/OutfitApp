@@ -86,10 +86,56 @@ abstract final class AppColors {
         color: Color(0xFFFBFAF8),
         darkColor: Color(0xFF181715),
       );
+
+  /// Filled buttons; a deeper teal in dark mode so it doesn't glare.
+  static const CupertinoDynamicColor accentFill =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0xFF1F6B68),
+        darkColor: Color(0xFF27716D),
+      );
+  static const CupertinoDynamicColor onAccentFill =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0xFFFBFAF8),
+        darkColor: Color(0xFFF1EEE8),
+      );
   static const CupertinoDynamicColor accentTint =
       CupertinoDynamicColor.withBrightness(
         color: Color(0x241F6B68),
         darkColor: Color(0x296FC2BC),
+      );
+
+  /// Delete and other actions that can't be undone.
+  static const CupertinoDynamicColor destructive =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0xFFB3261E),
+        darkColor: Color(0xFFFF8A80),
+      );
+  static const CupertinoDynamicColor destructiveFill =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0xFFB3261E),
+        darkColor: Color(0xFFA8392F),
+      );
+  static const CupertinoDynamicColor onDestructiveFill =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0xFFFBFAF8),
+        darkColor: Color(0xFFF1EEE8),
+      );
+
+  /// What clothes sit on: off-white in both modes, dimmer in dark so it doesn't glare.
+  static const CupertinoDynamicColor pieceSurface =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0xFFFBFAF8),
+        darkColor: Color(0xFFD6D1C8),
+      );
+
+  /// Soft shadow traced around a cutout; piece surfaces are light in both modes.
+  static const Color cutoutHalo = Color(0x4D1F1E1B);
+
+  /// Labels on disabled buttons.
+  static const CupertinoDynamicColor disabledText =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0x611F1E1B),
+        darkColor: Color(0x61F1EEE8),
       );
 
   static const CupertinoDynamicColor separator =
@@ -185,6 +231,14 @@ abstract final class AppColors {
     accent,
     onAccent,
     accentTint,
+    destructive,
+    accentFill,
+    onAccentFill,
+    destructiveFill,
+    onDestructiveFill,
+    pieceSurface,
+    cutoutHalo,
+    disabledText,
     separator,
     chipBackground,
     artTile,
@@ -235,6 +289,35 @@ abstract final class AppSizes {
   static const double minTapTarget = 44;
   static const double emptyStateIcon = 56;
   static const double chipHeight = 36;
+}
+
+// ---- Wardrobe: grid, add flow, piece detail ----
+
+abstract final class AppWardrobe {
+  static const int gridColumns = 3;
+
+  /// Space above and below the line between two categories in the grid.
+  static const double groupGap = AppSpacing.lg;
+  static const double groupDivider = 1;
+
+  /// Fewer, wider tiles once text is this large, so labels still fit.
+  static const int largeTextGridColumns = 2;
+  static const double largeTextScale = 1.6;
+
+  /// The photo shrinks to this before the New Piece screen starts scrolling.
+  static const double previewMinHeight = 200;
+  static const double promptIcon = 40;
+  static const double categoryTileMinHeight = 76;
+  static const double categoryArt = 36;
+  static const int categoryColumns = 3;
+
+  /// Category tiles go two to a row above this text scale, one above [AppSheet.oneColumnTextScale].
+  static const double categoryTwoColumnScale = 1.2;
+
+  /// Share of the screen height the detail photo may take.
+  static const double detailImageFraction = 0.5;
+  static const Duration previewSwap = Duration(milliseconds: 220);
+  static const double cutoutHaloBlur = 3;
 }
 
 /// Icon sizes before text scaling.
@@ -289,12 +372,13 @@ abstract final class AppSwipeWash {
   static const double maxTextScale = 1.4;
 }
 
-// ---- Occasion sheet ----
+// ---- Bottom sheets ----
 
 abstract final class AppSheet {
   static const double grabberWidth = 36;
   static const double grabberHeight = 5;
   static const double tileMinHeight = 88;
+  static const double buttonMinHeight = 50;
   static const double selectedBorder = 1.5;
   static const double maxHeightFraction = 0.85;
 

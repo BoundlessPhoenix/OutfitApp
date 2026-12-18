@@ -1,0 +1,71 @@
+{
+  "rulesVersion": 1,
+  "wardrobe": [
+    "outerwear outer-blazer",
+    "outerwear outer-trench",
+    "top top-linen",
+    "top top-stripe",
+    "top top-tee",
+    "dress dress-midi",
+    "dress dress-wrap",
+    "bottom bottom-chino",
+    "bottom bottom-denim",
+    "shoes shoes-boot",
+    "shoes shoes-loafer",
+    "shoes shoes-sneaker",
+    "accessory acc-belt",
+    "accessory acc-scarf"
+  ],
+  "runs": [
+    {
+      "seed": 0,
+      "ideas": [
+        "outer-blazer + top-stripe + bottom-chino + shoes-boot",
+        "top-stripe + bottom-chino + shoes-loafer",
+        "outer-trench + dress-wrap + shoes-boot + acc-belt",
+        "top-tee + bottom-denim + shoes-sneaker",
+        "dress-midi + shoes-sneaker + acc-belt",
+        "outer-blazer + dress-midi + shoes-loafer + acc-belt",
+        "top-stripe + bottom-denim + shoes-loafer + acc-belt",
+        "dress-midi + shoes-loafer + acc-belt",
+        "outer-blazer + dress-midi + shoes-sneaker",
+        "outer-trench + dress-wrap + shoes-loafer",
+        "outer-blazer + top-tee + bottom-denim + shoes-sneaker + acc-belt",
+        "dress-midi + shoes-loafer + acc-belt",
+        "top-tee + bottom-denim + shoes-sneaker",
+        "outer-blazer + dress-wrap + shoes-boot + acc-belt",
+        "top-stripe + bottom-chino + shoes-boot",
+        "outer-trench + top-tee + bottom-denim + shoes-boot",
+        "top-tee + bottom-chino + shoes-loafer + acc-belt",
+        "dress-wrap + shoes-boot + acc-scarf",
+        "outer-blazer + dress-wrap + shoes-boot + acc-belt",
+        "dress-midi + shoes-sneaker"
+      ]
+    },
+    {
+      "seed": 3735928559,
+      "ideas": [
+        "outer-trench + top-stripe + bottom-denim + shoes-boot",
+        "top-stripe + bottom-chino + shoes-boot",
+        "top-tee + bottom-chino + shoes-sneaker",
+        "outer-trench + top-linen + bottom-chino + shoes-boot + acc-scarf",
+        "outer-blazer + top-linen + bottom-chino + shoes-sneaker",
+        "outer-trench + dress-midi + shoes-sneaker + acc-belt",
+        "outer-blazer + dress-midi + shoes-boot",
+        "top-stripe + bottom-denim + shoes-boot",
+        "outer-trench + top-linen + bottom-denim + shoes-loafer",
+        "top-tee + bottom-chino + shoes-sneaker",
+        "top-tee + bottom-denim + shoes-sneaker + acc-belt",
+        "top-tee + bottom-chino + shoes-loafer + acc-belt",
+        "top-linen + bottom-denim + shoes-sneaker",
+        "top-linen + bottom-chino + shoes-loafer",
+        "outer-trench + top-linen + bottom-chino + shoes-boot",
+        "dress-wrap + shoes-sneaker + acc-belt",
+        "top-tee + bottom-denim + shoes-loafer + acc-scarf",
+        "outer-trench + dress-midi + shoes-loafer + acc-scarf",
+        "dress-midi + shoes-loafer",
+        "outer-blazer + top-linen + bottom-denim + shoes-sneaker"
+      ]
+    }
+  ]
+}
