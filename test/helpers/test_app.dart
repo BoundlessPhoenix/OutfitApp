@@ -210,7 +210,7 @@ class FakeWardrobeRepository extends WardrobeRepository {
   Future<void> deleteItem(String id) async {
     if (failWith case final error?) throw error;
     deleted.add(id);
-    await (db.delete(db.clothingItems)..where((t) => t.id.equals(id))).go();
+    await deletePieceRows(id);
   }
 
   @override

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show protected;
 import 'package:outfit_app/data/database/app_database.dart';
+import 'package:outfit_app/data/saved_outfits_repository.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
 import 'package:outfit_app/data/storage/photo_hash.dart';
 import 'package:outfit_app/data/storage/staged_piece.dart';
@@ -126,9 +127,9 @@ class WardrobeRepository {
     return count == 0 ? null : getItem(id);
   }
 
-  /// Deletes the row first, then the folder (best effort).
+  /// Deletes the row and every saved outfit wearing it, then the folder (best effort).
   Future<void> deleteItem(String id) async {
-    await (_db.delete(_db.clothingItems)..where((t) => t.id.equals(id))).go();
+    await deletePieceRows(id);
     await _storage.deleteItemFiles(id);
   }
 
@@ -164,6 +165,19 @@ class WardrobeRepository {
               ),
             );
       });
+
+  /// Deletes [id]'s row and the saved outfits wearing it, in one transaction.
+  @protected
+  Future<void> deletePieceRows(String id) => _db.transaction(() async {
+    final wearing = [
+      for (final row in await _db.select(_db.savedOutfits).get())
+        if (savedOutfitPieceIds(row.pieceIds).contains(id)) row.pieceIds,
+    ];
+    await (_db.delete(
+      _db.savedOutfits,
+    )..where((t) => t.pieceIds.isIn(wearing))).go();
+    await (_db.delete(_db.clothingItems)..where((t) => t.id.equals(id))).go();
+  });
 
   Future<bool> _hashTaken(String hash) async {
     final query = _db.select(_db.clothingItems)
