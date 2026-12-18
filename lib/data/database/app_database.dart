@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:outfit_app/data/database/app_database.steps.dart';
 import 'package:outfit_app/data/database/converters.dart';
 import 'package:outfit_app/data/database/tables.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
@@ -11,11 +12,17 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
+    onUpgrade: stepByStep(
+      from1To2: (m, schema) async {
+        await m.addColumn(schema.clothingItems, schema.clothingItems.photoHash);
+        await m.createIndex(schema.clothingItemsPhotoHash);
+      },
+    ),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },

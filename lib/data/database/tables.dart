@@ -3,6 +3,7 @@ import 'package:outfit_app/data/database/converters.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 
 @UseRowClass(ClothingItem)
+@TableIndex(name: 'clothing_items_photo_hash', columns: {#photoHash})
 class ClothingItems extends Table {
   TextColumn get id => text()();
   TextColumn get category => text().map(const ClothingCategoryConverter())();
@@ -11,6 +12,8 @@ class ClothingItems extends Table {
   TextColumn get originalPath => text()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
+  // SHA-256 of original.jpg; not unique, since v1 installs may hold duplicates.
+  TextColumn get photoHash => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
