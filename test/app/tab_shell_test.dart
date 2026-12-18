@@ -30,11 +30,6 @@ Future<void> pumpApp(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Finder tabBarItem(String label) => find.descendant(
-  of: find.byType(FloatingTabBar),
-  matching: find.text(label),
-);
-
 double pagePixels(WidgetTester tester) => tester
     .state<ScrollableState>(
       find

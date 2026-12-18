@@ -86,13 +86,13 @@ Future<TestApp> pumpTestApp(
   return app;
 }
 
+Finder tabBarItem(String label) => find.descendant(
+  of: find.byType(FloatingTabBar),
+  matching: find.text(label),
+);
+
 Future<void> openTab(WidgetTester tester, String label) async {
-  await tester.tap(
-    find.descendant(
-      of: find.byType(FloatingTabBar),
-      matching: find.text(label),
-    ),
-  );
+  await tester.tap(tabBarItem(label));
   await tester.pumpAndSettle();
 }
 
