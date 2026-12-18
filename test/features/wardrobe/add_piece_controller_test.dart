@@ -191,6 +191,185 @@ void main() {
     expect(runner.discarded.map((s) => s.id), ['staged-1']);
   });
 
+  group('a photo already in the wardrobe', () {
+    setUp(() async {
+      await repository.seed([testItem('a', ClothingCategory.top)]);
+      repository.photoOf['staged-1'] = 'photo-a';
+    });
+
+    Future<List<String>> ids() async =>
+        (await db.select(db.clothingItems).get()).map((i) => i.id).toList();
+
+    test('is a duplicate after the spinner; Save stays off', () async {
+      repository.hasher.hold = Completer<void>();
+      runner.finish(CutoutStatus.ok);
+      await pumpEventQueue();
+      expect(state().phase, AddPiecePhase.processing, reason: 'checking');
+
+      repository.hasher.hold!.complete();
+      await pumpEventQueue();
+      expect(state().phase, AddPiecePhase.duplicate);
+      expect(state().staged?.id, 'staged-1');
+      controller().selectCategory(ClothingCategory.dress);
+      expect(state().phase, AddPiecePhase.duplicate);
+      expect(state().canSave, isFalse);
+      expect(await controller().save(), isFalse);
+      expect(runner.discarded, isEmpty);
+      expect(await ids(), ['a']);
+    });
+
+    test('a retake replaces it and leaving discards it', () async {
+      runner.finish(CutoutStatus.ok);
+      await pumpEventQueue();
+      expect(state().phase, AddPiecePhase.duplicate);
+
+      controller().usePhoto(const PickedPhoto('photos/other.jpg'));
+      expect(runner.discarded.map((s) => s.id), ['staged-1']);
+      runner.finish(CutoutStatus.ok);
+      await pumpEventQueue();
+      expect(state().phase, AddPiecePhase.ready);
+      expect(state().staged?.id, 'staged-2');
+
+      repository.photoOf['staged-3'] = 'photo-a';
+      controller().usePhoto(const PickedPhoto('photos/again.jpg'));
+      runner.finish(CutoutStatus.ok);
+      await pumpEventQueue();
+      expect(state().phase, AddPiecePhase.duplicate);
+      sub.close();
+      await pumpEventQueue();
+      expect(runner.discarded.map((s) => s.id), [
+        'staged-1',
+        'staged-2',
+        'staged-3',
+      ]);
+    });
+
+    test('a check that ends after a retake is ignored', () async {
+      final first = Completer<void>();
+      repository.hasher.hold = first;
+      runner.finish(CutoutStatus.ok);
+      await pumpEventQueue();
+      controller().usePhoto(const PickedPhoto('photos/other.jpg'));
+      expect(runner.discarded.map((s) => s.id), ['staged-1']);
+
+      repository.hasher.hold = null;
+      runner.finish(CutoutStatus.ok);
+      await pumpEventQueue();
+      expect(state().phase, AddPiecePhase.ready);
+      expect(state().staged?.id, 'staged-2');
+
+      first.complete();
+      await pumpEventQueue();
+      expect(state().phase, AddPiecePhase.ready, reason: 'stale duplicate');
+      expect(state().staged?.id, 'staged-2');
+    });
+
+    test('leaving during the check discards the staged files', () async {
+      repository.hasher.hold = Completer<void>();
+      runner.finish(CutoutStatus.ok);
+      await pumpEventQueue();
+      sub.close();
+      await pumpEventQueue();
+      expect(runner.discarded.map((s) => s.id), ['staged-1']);
+      repository.hasher.hold!.complete();
+      await pumpEventQueue();
+      expect(runner.discarded.map((s) => s.id), ['staged-1']);
+    });
+
+    test('a check that fails lets the photo through', () async {
+      repository.hasher.failWith = Exception('locked');
+      runner.finish(CutoutStatus.ok);
+      await pumpEventQueue();
+      expect(state().phase, AddPiecePhase.ready);
+    });
+
+    test('a failed cutout is never checked', () async {
+      repository.hasher.hold = Completer<void>();
+      runner.finish(CutoutStatus.noItem);
+      await pumpEventQueue();
+      expect(state().phase, AddPiecePhase.failed);
+    });
+  });
+
+  group('a duplicate found at save', () {
+    Future<void> raceToSave() async {
+      await readyAsTop();
+      expect(state().phase, AddPiecePhase.ready);
+      await repository.seed([testItem('b', ClothingCategory.shoes)]);
+      repository.photoOf['staged-1'] = 'photo-b';
+    }
+
+    test('keeps the intact files and shows the duplicate', () async {
+      await raceToSave();
+      expect(await controller().save(), isFalse);
+      expect(state().phase, AddPiecePhase.duplicate);
+      expect(state().staged?.id, 'staged-1');
+      expect(state().canSave, isFalse);
+      expect(runner.discarded, isEmpty);
+      expect(repository.added, isEmpty);
+      expect((await db.select(db.clothingItems).get()).single.id, 'b');
+
+      sub.close();
+      await pumpEventQueue();
+      expect(runner.discarded.map((s) => s.id), ['staged-1']);
+    });
+
+    test('discards lost files and still shows the duplicate', () async {
+      await raceToSave();
+      runner.filesIntact = false;
+      expect(await controller().save(), isFalse);
+      expect(state().phase, AddPiecePhase.duplicate);
+      expect(state().staged, isNull);
+      expect(runner.discarded.map((s) => s.id), ['staged-1']);
+    });
+
+    test('after leaving, discards the intact files', () async {
+      await raceToSave();
+      repository.holdAdd = Completer<void>();
+      final saving = controller().save();
+      await pumpEventQueue();
+      sub.close();
+      await pumpEventQueue();
+      expect(runner.discarded, isEmpty);
+
+      repository.holdAdd!.complete();
+      expect(await saving, isFalse);
+      expect(runner.discarded.map((s) => s.id), ['staged-1']);
+    });
+  });
+
+  test(
+    'a different photo saves, and a deleted piece can be added again',
+    () async {
+      await repository.seed([testItem('a', ClothingCategory.top)]);
+      await readyAsTop();
+      expect(await controller().save(), isTrue);
+
+      final again = Object();
+      final next = container.listen(addPieceProvider(again), (_, _) {});
+      addTearDown(next.close);
+      final other = container.read(addPieceProvider(again).notifier);
+      repository.photoOf['staged-2'] = 'photo-a';
+      other.usePhoto(const PickedPhoto('photos/a.jpg'));
+      runner.finish(CutoutStatus.ok);
+      await pumpEventQueue();
+      expect(next.read().phase, AddPiecePhase.duplicate);
+
+      await repository.deleteItem('a');
+      repository.photoOf['staged-3'] = 'photo-a';
+      other.usePhoto(const PickedPhoto('photos/a.jpg'));
+      runner.finish(CutoutStatus.ok);
+      await pumpEventQueue();
+      expect(next.read().phase, AddPiecePhase.ready);
+      other.selectCategory(ClothingCategory.top);
+      expect(await other.save(), isTrue);
+      expect(
+        (await db.select(db.clothingItems).get()).map((i) => i.id).toSet(),
+        {'staged-1', 'staged-3'},
+      );
+    },
+  );
+
   test('every failure has its own tip, and no tip once it works', () {
     expect(cutoutTip(CutoutStatus.ok), isNull);
     final tips = {

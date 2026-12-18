@@ -9,6 +9,7 @@ import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/app_button.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
 import 'package:outfit_app/data/storage/staged_piece.dart';
+import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_actions.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_controller.dart';
@@ -43,11 +44,28 @@ Future<void> tapAddAPiece(WidgetTester tester) async {
 AppButton saveButton(WidgetTester tester) =>
     tester.widget<AppButton>(find.widgetWithText(AppButton, 'Save'));
 
+/// The line under Save; null when it's blank.
+String? hint(WidgetTester tester) {
+  final text = tester.widget<Text>(
+    find
+        .descendant(
+          of: find.byWidgetPredicate(
+            (w) => w is Column && w.children.whereType<AppButton>().isNotEmpty,
+          ),
+          matching: find.byType(Text),
+        )
+        .last,
+  );
+  return text.data!.isEmpty ? null : text.data;
+}
+
 /// Wardrobe, Add a Piece, then Choose Photo with a photo queued.
 Future<TestApp> openNewPiece(
   WidgetTester tester, {
   FakeCutoutRunner? runner,
   bool canTakePhoto = true,
+  List<ClothingItem> items = const [],
+  Map<String, String> photoOf = const {},
 }) async {
   final photos = FakePhotoSource(canTakePhoto: canTakePhoto)
     ..chosen.add(_shirt);
@@ -56,7 +74,9 @@ Future<TestApp> openNewPiece(
     size: _phone,
     photos: photos,
     runner: runner,
+    items: items,
   );
+  app.repository.photoOf.addAll(photoOf);
   await openWardrobe(tester);
   await tapAddAPiece(tester);
   await tester.ensureVisible(find.text('Choose Photo'));
@@ -383,21 +403,6 @@ void main() {
   });
 
   group('hint under Save', () {
-    String? hint(WidgetTester tester) {
-      final text = tester.widget<Text>(
-        find
-            .descendant(
-              of: find.byWidgetPredicate(
-                (w) =>
-                    w is Column && w.children.whereType<AppButton>().isNotEmpty,
-              ),
-              matching: find.byType(Text),
-            )
-            .last,
-      );
-      return text.data!.isEmpty ? null : text.data;
-    }
-
     testWidgets('says what Save needs until it turns on', (tester) async {
       final photos = FakePhotoSource()..chosen.add(_shirt);
       await pumpTestApp(tester, size: _phone, photos: photos);
@@ -496,6 +501,161 @@ void main() {
           .onPressed,
       isNotNull,
     );
+  });
+
+  group('a photo already in the wardrobe', () {
+    final saved = testItem('a', ClothingCategory.top);
+    AppButton button(WidgetTester tester, String label) =>
+        tester.widget<AppButton>(find.widgetWithText(AppButton, label));
+
+    void expectDuplicate(WidgetTester tester) {
+      expect(find.text(duplicatePhotoTip), findsOneWidget);
+      expect(findPieceImage('staging/staged-1/display.png'), findsOneWidget);
+      expect(find.bySemanticsLabel('Cutout of the piece'), findsOneWidget);
+      expect(saveButton(tester).onPressed, isNull);
+      expect(hint(tester), isNull);
+      expect(button(tester, 'Retake').kind, AppButtonKind.filled);
+      expect(button(tester, 'Choose Another').kind, AppButtonKind.tinted);
+    }
+
+    testWidgets('shows its tip after the spinner, in any category', (
+      tester,
+    ) async {
+      final photos = FakePhotoSource()..chosen.add(_shirt);
+      final app = await pumpTestApp(
+        tester,
+        size: _phone,
+        photos: photos,
+        items: [saved],
+      );
+      app.repository.photoOf['staged-1'] = 'photo-a';
+      app.repository.hasher.hold = Completer<void>();
+      await openWardrobe(tester);
+      await tapAddAPiece(tester);
+      await tester.tap(find.text('Choose Photo'));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
+      expect(find.text(duplicatePhotoTip), findsNothing);
+
+      app.repository.hasher.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(CupertinoActivityIndicator), findsNothing);
+      for (final category in ['Shoes', 'Top']) {
+        await tester.tap(find.text(category));
+        await tester.pump();
+        expectDuplicate(tester);
+      }
+      expect((await app.items()).map((i) => i.id), ['a']);
+    });
+
+    testWidgets('Choose Another with a new photo turns Save on', (
+      tester,
+    ) async {
+      final app = await openNewPiece(
+        tester,
+        items: [saved],
+        photoOf: {'staged-1': 'photo-a'},
+      );
+      await tester.tap(find.text('Top'));
+      await tester.pump();
+      expectDuplicate(tester);
+
+      app.photos.chosen.add(const PickedPhoto('photos/other.jpg'));
+      await tester.tap(find.text('Choose Another'));
+      await tester.pumpAndSettle();
+      expect(app.runner.discarded.map((s) => s.id), ['staged-1']);
+      expect(find.text(duplicatePhotoTip), findsNothing);
+      expect(findPieceImage('staging/staged-2/display.png'), findsOneWidget);
+      expect(saveButton(tester).onPressed, isNotNull);
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AddPieceScreen), findsNothing);
+      expect((await app.items()).map((i) => i.id), ['staged-2', 'a']);
+    });
+
+    testWidgets('Retake replaces the photo', (tester) async {
+      final app = await openNewPiece(
+        tester,
+        items: [saved],
+        photoOf: {'staged-1': 'photo-a'},
+      );
+      app.photos.taken.add(const PickedPhoto('photos/retake.jpg'));
+      await tester.tap(find.text('Retake'));
+      await tester.pumpAndSettle();
+      expect(app.runner.sources.last, 'photos/retake.jpg');
+      expect(app.runner.discarded.map((s) => s.id), ['staged-1']);
+      expect(find.text(duplicatePhotoTip), findsNothing);
+    });
+
+    testWidgets('Cancel discards the staged files and adds nothing', (
+      tester,
+    ) async {
+      final app = await openNewPiece(
+        tester,
+        items: [saved],
+        photoOf: {'staged-1': 'photo-a'},
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AddPieceScreen), findsNothing);
+      expect(app.runner.discarded.map((s) => s.id), ['staged-1']);
+      expect((await app.items()).map((i) => i.id), ['a']);
+    });
+
+    testWidgets('a copy saved meanwhile is caught at Save', (tester) async {
+      final app = await openNewPiece(tester);
+      await tester.tap(find.text('Top'));
+      await tester.pump();
+      expect(saveButton(tester).onPressed, isNotNull);
+
+      await app.repository.seed([saved]);
+      app.repository.photoOf['staged-1'] = 'photo-a';
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AddPieceScreen), findsOneWidget);
+      expectDuplicate(tester);
+      expect(app.runner.discarded, isEmpty);
+      expect((await app.items()).map((i) => i.id), ['a']);
+    });
+
+    testWidgets('a deleted piece can be added again', (tester) async {
+      final app = await openNewPiece(
+        tester,
+        items: [saved],
+        photoOf: {'staged-1': 'photo-a'},
+      );
+      expect(find.text(duplicatePhotoTip), findsOneWidget);
+      await app.repository.deleteItem('a');
+
+      app.repository.photoOf['staged-2'] = 'photo-a';
+      app.photos.chosen.add(_shirt);
+      await tester.tap(find.text('Choose Another'));
+      await tester.pumpAndSettle();
+      expect(find.text(duplicatePhotoTip), findsNothing);
+      await tester.tap(find.text('Top'));
+      await tester.pump();
+      expect(saveButton(tester).onPressed, isNotNull);
+    });
+
+    testWidgets('looks the same in dark mode', (tester) async {
+      final app = await openNewPiece(
+        tester,
+        items: [saved],
+        photoOf: {'staged-1': 'photo-a'},
+      );
+      ProviderScope.containerOf(tester.element(find.byType(AddPieceScreen)))
+          .read(appBrightnessProvider.notifier)
+          .setDark(true);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Top'));
+      await tester.pump();
+      expectDuplicate(tester);
+      expect(app.runner.discarded, isEmpty);
+    });
   });
 
   group('in dark mode the preview draws in light-surface colours', () {
