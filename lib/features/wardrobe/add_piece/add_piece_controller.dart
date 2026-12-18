@@ -139,6 +139,7 @@ class AddPieceController extends Notifier<AddPieceState> {
         );
       } else {
         await _runner.discard(staged);
+        if (_disposed) return false;
         state = AddPieceState(
           phase: duplicate ? AddPiecePhase.duplicate : AddPiecePhase.saveLost,
           category: state.category,

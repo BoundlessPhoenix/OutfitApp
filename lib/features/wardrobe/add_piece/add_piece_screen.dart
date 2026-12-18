@@ -142,12 +142,15 @@ class _AddPieceScreenState extends ConsumerState<AddPieceScreen> {
                               padding: const EdgeInsets.only(
                                 top: AppSpacing.md,
                               ),
-                              child: Text(
-                                tip,
-                                textAlign: TextAlign.center,
-                                style: AppText.subheadline(context).copyWith(
-                                  color: AppColors.secondaryText.resolveFrom(
-                                    context,
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  tip,
+                                  textAlign: TextAlign.center,
+                                  style: AppText.subheadline(context).copyWith(
+                                    color: AppColors.secondaryText.resolveFrom(
+                                      context,
+                                    ),
                                   ),
                                 ),
                               ),

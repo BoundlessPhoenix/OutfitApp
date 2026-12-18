@@ -165,7 +165,7 @@ class FakeWardrobeRepository extends WardrobeRepository {
   final added = <StagedPiece>[];
   final deleted = <String>[];
 
-  /// Photo hash by id; seeded pieces and other staged ids hash to `photo-<id>`.
+  /// Photo hash by id, read when seeding and hashing; other ids get `photo-<id>`.
   Map<String, String> get photoOf => hasher.photoOf;
 
   /// When set, adds, updates and deletes throw it, as a full disk would.
@@ -233,7 +233,7 @@ class FakeWardrobeRepository extends WardrobeRepository {
           originalPath: item.originalPath,
           createdAt: item.createdAt,
           updatedAt: item.updatedAt,
-          photoHash: Value('photo-${item.id}'),
+          photoHash: Value(photoOf[item.id] ?? 'photo-${item.id}'),
         ),
       );
 }
@@ -279,8 +279,14 @@ class FakeCutoutRunner implements CutoutRunner {
     },
   );
 
+  /// When set, discards wait for it once recorded.
+  Completer<void>? holdDiscard;
+
   @override
-  Future<void> discard(StagedPiece staged) async => discarded.add(staged);
+  Future<void> discard(StagedPiece staged) async {
+    discarded.add(staged);
+    await holdDiscard?.future;
+  }
 
   /// What [hasFiles] reports, as if the files were checked on disk.
   bool filesIntact = true;

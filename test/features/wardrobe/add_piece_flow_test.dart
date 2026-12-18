@@ -621,6 +621,34 @@ void main() {
       expect((await app.items()).map((i) => i.id), ['a']);
     });
 
+    testWidgets('a copy caught at Save that lost the files shows a warning', (
+      tester,
+    ) async {
+      final app = await openNewPiece(tester);
+      await tester.tap(find.text('Top'));
+      await tester.pump();
+
+      app.repository.photoOf
+        ..['b'] = 'same-photo'
+        ..['staged-1'] = 'same-photo';
+      await app.repository.seed([testItem('b', ClothingCategory.shoes)]);
+      app.runner.filesIntact = false;
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AddPieceScreen), findsOneWidget);
+      expect(find.text(duplicatePhotoTip), findsOneWidget);
+      expect(
+        find.byIcon(CupertinoIcons.exclamationmark_triangle),
+        findsOneWidget,
+      );
+      expect(findPieceImage('staging/staged-1/display.png'), findsNothing);
+      expect(saveButton(tester).onPressed, isNull);
+      expect(hint(tester), isNull);
+      expect(button(tester, 'Retake').kind, AppButtonKind.filled);
+      expect(app.runner.discarded.map((s) => s.id), ['staged-1']);
+      expect((await app.items()).map((i) => i.id), ['b']);
+    });
+
     testWidgets('a deleted piece can be added again', (tester) async {
       final app = await openNewPiece(
         tester,
@@ -654,8 +682,38 @@ void main() {
       await tester.tap(find.text('Top'));
       await tester.pump();
       expectDuplicate(tester);
+      final tip = tester.widget<Text>(find.text(duplicatePhotoTip));
+      expect(
+        tip.style!.color!.toARGB32(),
+        AppColors.secondaryText.darkColor.toARGB32(),
+      );
       expect(app.runner.discarded, isEmpty);
     });
+  });
+
+  testWidgets('VoiceOver announces each tip when it appears', (tester) async {
+    final handle = tester.ensureSemantics();
+    final app = await openNewPiece(
+      tester,
+      runner: FakeCutoutRunner(autoStatus: CutoutStatus.lowContrast),
+      items: [testItem('a', ClothingCategory.top)],
+      photoOf: {'staged-2': 'photo-a'},
+    );
+    final failed = cutoutTip(CutoutStatus.lowContrast)!;
+    expect(
+      tester.getSemantics(find.text(failed)),
+      isSemantics(label: failed, isLiveRegion: true),
+    );
+
+    app.runner.autoStatus = CutoutStatus.ok;
+    app.photos.chosen.add(_shirt);
+    await tester.tap(find.text('Choose Another'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.text(duplicatePhotoTip)),
+      isSemantics(label: duplicatePhotoTip, isLiveRegion: true),
+    );
+    handle.dispose();
   });
 
   group('in dark mode the preview draws in light-surface colours', () {
