@@ -27,6 +27,9 @@ enum AddPiecePhase {
   /// Save failed and took the staged files with it: only a new photo helps.
   saveLost,
   saved,
+
+  /// The cutout worked, but a saved piece already has this exact photo.
+  duplicate,
 }
 
 @immutable
@@ -122,7 +125,8 @@ class AddPieceController extends Notifier<AddPieceState> {
     state = _withPhase(AddPiecePhase.saving);
     try {
       await _repository.addFromStaged(staged, category: category);
-    } catch (_) {
+    } catch (error) {
+      final duplicate = error is DuplicatePieceException;
       final intact = await _runner.hasFiles(staged);
       if (_disposed) {
         if (intact) await _runner.discard(staged);
@@ -130,11 +134,13 @@ class AddPieceController extends Notifier<AddPieceState> {
       }
       if (intact) {
         _staged = staged;
-        state = _withPhase(AddPiecePhase.saveFailed);
+        state = _withPhase(
+          duplicate ? AddPiecePhase.duplicate : AddPiecePhase.saveFailed,
+        );
       } else {
         await _runner.discard(staged);
         state = AddPieceState(
-          phase: AddPiecePhase.saveLost,
+          phase: duplicate ? AddPiecePhase.duplicate : AddPiecePhase.saveLost,
           category: state.category,
         );
       }
@@ -163,8 +169,18 @@ class AddPieceController extends Notifier<AddPieceState> {
       return;
     }
     _staged = staged;
+    var duplicate = false;
+    if (staged.status == CutoutStatus.ok) {
+      try {
+        duplicate = await _repository.isDuplicate(staged);
+      } catch (_) {
+        // Fails open: the save transaction still refuses a duplicate.
+      }
+      if (run != _run) return;
+    }
     state = AddPieceState(
       phase: switch (staged.status) {
+        CutoutStatus.ok when duplicate => AddPiecePhase.duplicate,
         CutoutStatus.ok => AddPiecePhase.ready,
         CutoutStatus.unreadable => AddPiecePhase.unreadable,
         _ => AddPiecePhase.failed,

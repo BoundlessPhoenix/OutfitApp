@@ -65,12 +65,14 @@ class _AddPieceScreenState extends ConsumerState<AddPieceScreen> {
       AddPiecePhase.saveFailed => "Couldn't save this piece. Try again.",
       AddPiecePhase.saveLost =>
         "Couldn't save this piece. Take or choose the photo again.",
+      AddPiecePhase.duplicate => duplicatePhotoTip,
       _ => null,
     };
     final retry = switch (state.phase) {
       AddPiecePhase.failed ||
       AddPiecePhase.unreadable ||
-      AddPiecePhase.saveLost => true,
+      AddPiecePhase.saveLost ||
+      AddPiecePhase.duplicate => true,
       _ => false,
     };
 
@@ -236,6 +238,9 @@ String? saveHint(AddPieceState state) {
   };
 }
 
+const duplicatePhotoTip =
+    'This photo is already in your wardrobe. Try a different one.';
+
 /// One short line on how to reshoot; null when the cutout worked.
 String? cutoutTip(CutoutStatus status) => switch (status) {
   CutoutStatus.ok => null,
@@ -266,7 +271,8 @@ class _Preview extends ConsumerWidget {
     final shown = switch (state.phase) {
       AddPiecePhase.saving ||
       AddPiecePhase.saved ||
-      AddPiecePhase.saveFailed => AddPiecePhase.ready,
+      AddPiecePhase.saveFailed ||
+      AddPiecePhase.duplicate => AddPiecePhase.ready,
       final phase => phase,
     };
     final image = path == null ? null : ref.watch(pieceImageProvider)(path);

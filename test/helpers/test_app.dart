@@ -20,6 +20,7 @@ import 'package:outfit_app/data/wardrobe_repository.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/platform/photo_source.dart';
 import 'package:outfit_engine/outfit_engine.dart';
+import 'package:path/path.dart' as p;
 
 /// The fakes behind a pumped app, for tests to drive and inspect.
 class TestApp {
@@ -131,13 +132,41 @@ ClothingItem testItem(String id, ClothingCategory category, {int minute = 0}) {
   );
 }
 
-/// The real repository's queries over the test database; adds and deletes skip the files.
+/// Hashes a path to `photo-<folder id>` unless [photoOf] says otherwise; no isolate.
+class FakeFileHasher {
+  /// Photo hash by piece or staged id.
+  final photoOf = <String, String>{};
+
+  /// When set, hashing waits for it.
+  Completer<void>? hold;
+
+  /// When set, hashing throws it.
+  Exception? failWith;
+
+  Future<List<String?>> call(List<String> absolutePaths) async {
+    await hold?.future;
+    if (failWith case final error?) throw error;
+    return [
+      for (final id in absolutePaths.map((path) => p.basename(p.dirname(path))))
+        photoOf[id] ?? 'photo-$id',
+    ];
+  }
+}
+
+/// The real repository's queries and duplicate check over the test database; adds and deletes skip the files.
 class FakeWardrobeRepository extends WardrobeRepository {
-  FakeWardrobeRepository(this.db) : super(db, storage, clock: _tick);
+  FakeWardrobeRepository(AppDatabase db) : this._(db, FakeFileHasher());
+
+  FakeWardrobeRepository._(this.db, this.hasher)
+    : super(db, storage, clock: _tick, hashFiles: hasher.call);
 
   final AppDatabase db;
+  final FakeFileHasher hasher;
   final added = <StagedPiece>[];
   final deleted = <String>[];
+
+  /// Photo hash by id; seeded pieces and other staged ids hash to `photo-<id>`.
+  Map<String, String> get photoOf => hasher.photoOf;
 
   /// When set, adds, updates and deletes throw it, as a full disk would.
   Exception? failWith;
@@ -165,13 +194,15 @@ class FakeWardrobeRepository extends WardrobeRepository {
   }) async {
     await holdAdd?.future;
     if (failWith case final error?) throw error;
-    added.add(staged);
+    final hash = await photoHashOf(staged);
+    if (hash == null) throw StateError('No original for ${staged.id}');
     final now = _tick();
     final item = testItem(
       staged.id,
       category,
     ).copyWith(createdAt: now, updatedAt: now);
-    await _insert(item);
+    await insertPiece(item, hash);
+    added.add(staged);
     return item;
   }
 
@@ -202,6 +233,7 @@ class FakeWardrobeRepository extends WardrobeRepository {
           originalPath: item.originalPath,
           createdAt: item.createdAt,
           updatedAt: item.updatedAt,
+          photoHash: Value('photo-${item.id}'),
         ),
       );
 }
