@@ -44,13 +44,7 @@ class _PieceDetailScreenState extends ConsumerState<PieceDetailScreen> {
       backgroundColor: AppColors.pageBackground,
       navigationBar: CupertinoNavigationBar(
         previousPageTitle: 'Wardrobe',
-        backgroundColor: AppColors.barBackground,
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.separator.resolveFrom(context),
-            width: 0,
-          ),
-        ),
+        border: AppTheme.barBorder(context),
         middle: item == null ? null : Text(item.category.label),
       ),
       child: item == null

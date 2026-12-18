@@ -25,6 +25,14 @@ abstract final class AppTheme {
       ),
     );
   }
+
+  /// The hairline under a navigation bar.
+  static Border barBorder(BuildContext context) => Border(
+    bottom: BorderSide(
+      color: AppColors.separator.resolveFrom(context),
+      width: 0,
+    ),
+  );
 }
 
 abstract final class AppSpacing {

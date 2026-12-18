@@ -59,13 +59,7 @@ class _SavedOutfitScreenState extends ConsumerState<SavedOutfitScreen> {
       backgroundColor: AppColors.pageBackground,
       navigationBar: CupertinoNavigationBar(
         previousPageTitle: 'Saved',
-        backgroundColor: AppColors.barBackground,
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.separator.resolveFrom(context),
-            width: 0,
-          ),
-        ),
+        border: AppTheme.barBorder(context),
         middle: const Text('Outfit'),
       ),
       child: saved == null
