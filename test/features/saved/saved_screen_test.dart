@@ -102,6 +102,13 @@ void main() {
     expect(find.text('No Saved Outfits Yet'), findsOneWidget);
   });
 
+  testWidgets("a list that can't be read says so", (tester) async {
+    final app = await pumpTestApp(tester, size: _phone);
+    await app.db.customStatement('DROP TABLE saved_outfits');
+    await openTab(tester, 'Saved');
+    expect(find.text("Your Saved Outfits Didn't Open"), findsOneWidget);
+  });
+
   testWidgets('cards are newest first, thumbnails head to toe in equal slots, '
       'each one button', (tester) async {
     final semantics = tester.ensureSemantics();
