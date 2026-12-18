@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -8,6 +9,7 @@ import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
 import 'package:outfit_app/data/storage/cutout_runner.dart';
+import 'package:outfit_app/data/storage/photo_hash.dart';
 import 'package:outfit_app/data/wardrobe_repository.dart';
 import 'package:outfit_engine/outfit_engine.dart';
 import 'package:path/path.dart' as p;
@@ -72,6 +74,63 @@ void main() {
     expect(item.id, staged.id);
     expect(File(storage.absolute(item.imagePath)).existsSync(), isTrue);
   });
+
+  test(
+    'the stored hash is the staged original\'s and catches re-adds',
+    () async {
+      final scene = renderScene(navyOnLight());
+      Uint8List encode([void Function(img.ExifData exif)? edit]) {
+        final image = scene.toImage();
+        edit?.call(image.exif);
+        return img.encodeJpg(image);
+      }
+
+      final source = await photo('shirt.jpg', encode());
+      final staged = await runner.stage(source.path);
+      expect(staged.status, CutoutStatus.ok);
+      final stagedHash = photoHash(
+        File(p.join(storage.stagingDir(staged.id), PieceFiles.original))
+            .readAsBytesSync(),
+      );
+
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = WardrobeRepository(db, storage);
+      final item = await repo.addFromStaged(
+        staged,
+        category: ClothingCategory.top,
+      );
+      Future<String?> stored() async {
+        final t = db.clothingItems;
+        final row = await (db.selectOnly(
+          t,
+        )..addColumns([t.photoHash])).getSingle();
+        return row.read(t.photoHash);
+      }
+
+      final moved = File(storage.absolute(item.originalPath)).readAsBytesSync();
+      expect(photoHash(moved), stagedHash);
+      expect(await stored(), stagedHash);
+
+      // A row from before the hash column gets the same value back.
+      await db
+          .update(db.clothingItems)
+          .write(const ClothingItemsCompanion(photoHash: Value(null)));
+      expect(await stored(), isNull);
+      await WardrobeRepository(db, storage).backfillPhotoHashes();
+      expect(await stored(), stagedHash);
+
+      final again = await runner.stage(source.path);
+      final exifOnly = await photo(
+        'copy.jpg',
+        encode((exif) => exif.imageIfd['Make'] = img.IfdValueAscii('Phone')),
+      );
+      final other = await photo('white.jpg', renderScene(whiteOnDark()).jpeg());
+      expect(await repo.isDuplicate(again), isTrue);
+      expect(await repo.isDuplicate(await runner.stage(exifOnly.path)), isTrue);
+      expect(await repo.isDuplicate(await runner.stage(other.path)), isFalse);
+    },
+  );
 
   test('a low-contrast photo stages only the preview original', () async {
     final source = await photo('grey.jpg', renderScene(greyOnGrey()).jpeg());
