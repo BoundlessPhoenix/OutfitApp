@@ -1,7 +1,4 @@
-import 'dart:math' as math;
-
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
@@ -62,25 +59,18 @@ class _SavedListState extends State<_SavedList>
     final before = oldWidget.outfits;
     final after = widget.outfits;
     if (identical(before, after)) return;
-    final byId = {for (final o in after) o.id: o};
+    final ids = {for (final o in after) o.id};
     final gone = {
       for (final o in before)
-        if (!byId.containsKey(o.id)) o.id,
+        if (!ids.contains(o.id)) o.id,
     };
-    final onlyRemoved = listEquals(
-      [
-        for (final o in before)
-          if (!gone.contains(o.id)) o.id,
-      ],
-      [for (final o in after) o.id],
-    );
     // A save happens off screen, so only removals (an unsave, a deleted piece) animate.
-    if (gone.isEmpty || !onlyRemoved || AppMotion.reduced(context)) {
+    if (gone.isEmpty || AppMotion.reduced(context)) {
       _shown = after;
       _leaving = {};
       return;
     }
-    _shown = [for (final o in before) byId[o.id] ?? o];
+    _shown = before;
     _leaving = gone;
     _fold.forward(from: 0).then((_) {
       if (!mounted) return;
@@ -159,7 +149,7 @@ class _SavedCard extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               // Same slots on every card, so a piece is the same size in every row.
-              final slots = math.max(AppSaved.rowSlots, pieces.length);
+              const slots = AppSaved.rowSlots;
               final slot = Size(
                 (constraints.maxWidth - AppSpacing.sm * (slots - 1)) / slots,
                 AppSaved.rowArtHeight,
