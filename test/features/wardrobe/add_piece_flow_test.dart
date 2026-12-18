@@ -621,6 +621,34 @@ void main() {
       expect((await app.items()).map((i) => i.id), ['a']);
     });
 
+    testWidgets('a copy caught at Save that lost the files shows a warning', (
+      tester,
+    ) async {
+      final app = await openNewPiece(tester);
+      await tester.tap(find.text('Top'));
+      await tester.pump();
+
+      app.repository.photoOf
+        ..['b'] = 'same-photo'
+        ..['staged-1'] = 'same-photo';
+      await app.repository.seed([testItem('b', ClothingCategory.shoes)]);
+      app.runner.filesIntact = false;
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AddPieceScreen), findsOneWidget);
+      expect(find.text(duplicatePhotoTip), findsOneWidget);
+      expect(
+        find.byIcon(CupertinoIcons.exclamationmark_triangle),
+        findsOneWidget,
+      );
+      expect(findPieceImage('staging/staged-1/display.png'), findsNothing);
+      expect(saveButton(tester).onPressed, isNull);
+      expect(hint(tester), isNull);
+      expect(button(tester, 'Retake').kind, AppButtonKind.filled);
+      expect(app.runner.discarded.map((s) => s.id), ['staged-1']);
+      expect((await app.items()).map((i) => i.id), ['b']);
+    });
+
     testWidgets('a deleted piece can be added again', (tester) async {
       final app = await openNewPiece(
         tester,
@@ -654,6 +682,11 @@ void main() {
       await tester.tap(find.text('Top'));
       await tester.pump();
       expectDuplicate(tester);
+      final tip = tester.widget<Text>(find.text(duplicatePhotoTip));
+      expect(
+        tip.style!.color!.toARGB32(),
+        AppColors.secondaryText.darkColor.toARGB32(),
+      );
       expect(app.runner.discarded, isEmpty);
     });
   });
