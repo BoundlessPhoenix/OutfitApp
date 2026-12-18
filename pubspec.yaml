@@ -11,6 +11,7 @@ workspace:
   - packages/outfit_engine
 
 dependencies:
+  crypto: ^3.0.8
   cupertino_icons: ^2.0.0
   cupertino_ui: ^1.1.7
   drift: ^2.35.4
