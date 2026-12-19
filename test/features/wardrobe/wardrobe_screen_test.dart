@@ -280,21 +280,6 @@ void main() {
       expect(find.text('Dress'), findsWidgets, reason: 'title and row');
     });
 
-    testWidgets('Delete Piece asks first; Cancel keeps the piece', (
-      tester,
-    ) async {
-      final app = await pumpWardrobe(tester);
-      await openPiece(tester, 'coat');
-      await tester.tap(find.text('Delete Piece'));
-      await tester.pumpAndSettle();
-      expect(find.text('Delete This Piece?'), findsOneWidget);
-
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(app.repository.deleted, isEmpty);
-      expect(find.byType(PieceDetailScreen), findsOneWidget);
-    });
-
     testWidgets('Delete Piece says how many saved outfits go with it, if any', (
       tester,
     ) async {
@@ -330,6 +315,7 @@ void main() {
         GoRouter.of(tester.element(find.byType(PieceDetailScreen))).pop();
         await tester.pumpAndSettle();
       }
+      expect(app.repository.deleted, isEmpty);
     });
 
     testWidgets('confirming deletes the piece and returns to the grid', (
