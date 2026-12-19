@@ -11,12 +11,13 @@ import 'package:outfit_app/app/widgets/app_sheet.dart';
 import 'package:outfit_app/app/widgets/cutout_image.dart';
 import 'package:outfit_app/app/widgets/piece_art.dart';
 import 'package:outfit_app/app/widgets/piece_surface.dart';
+import 'package:outfit_app/app/widgets/warning_mark.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/wardrobe/category_ui.dart';
-import 'package:outfit_app/features/wardrobe/widgets/category_picker.dart';
+import 'package:outfit_app/features/wardrobe/widgets/type_picker.dart';
 
-/// One piece: its cutout, its category, and Delete Piece.
+/// One piece: its cutout, its type, and Delete Piece.
 class PieceDetailScreen extends ConsumerStatefulWidget {
   const PieceDetailScreen({super.key, required this.id});
 
@@ -67,19 +68,22 @@ class _Details extends ConsumerWidget {
 
   final ClothingItem item;
 
-  Future<void> _changeCategory(BuildContext context, WidgetRef ref) async {
+  Future<void> _changeType(BuildContext context, WidgetRef ref) async {
     final repository = ref.read(wardrobeRepositoryProvider);
-    final picked = await showCategorySheet(context, selected: item.category);
-    if (picked == null || picked == item.category) return;
-    unawaited(HapticFeedback.selectionClick());
+    final picked = await showTypeSheet(
+      context,
+      category: item.category,
+      selected: item.type,
+    );
+    if (picked == null || picked == item.type) return;
     try {
-      await repository.updateItem(item.id, category: picked);
+      await repository.updateType(item.id, picked);
     } catch (_) {
       if (!context.mounted) return;
       await showAppSheet<void>(
         context,
         builder: (context) => AppSheetFrame(
-          title: "Couldn't Change Category",
+          title: "Couldn't Change Type",
           message: 'Try again in a moment.',
           child: AppButton(
             label: 'OK',
@@ -131,7 +135,7 @@ class _Details extends ConsumerWidget {
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Semantics(
               image: true,
-              label: item.category.label,
+              label: item.displayLabel,
               child: CutoutImage(
                 image: ref.watch(pieceImageProvider)(item.imagePath),
                 errorBuilder: (context, error, stack) => PieceArt(
@@ -150,14 +154,24 @@ class _Details extends ConsumerWidget {
           children: [
             CupertinoListTile(
               backgroundColorActivated: AppColors.chipBackground,
-              title: const Text('Category'),
-              additionalInfo: AppListValue(item.category.label),
+              title: const Text('Type'),
+              additionalInfo: switch (item.type) {
+                final type? => AppListValue(type.label),
+                null => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: AppSpacing.xs,
+                  children: [
+                    WarningMark(size: scaler.scale(AppIconSize.inline)),
+                    const AppListValue('Not Set'),
+                  ],
+                ),
+              },
               trailing: Icon(
                 CupertinoIcons.chevron_forward,
                 size: scaler.scale(AppIconSize.chevron),
                 color: secondary,
               ),
-              onTap: () => _changeCategory(context, ref),
+              onTap: () => _changeType(context, ref),
             ),
           ],
         ),

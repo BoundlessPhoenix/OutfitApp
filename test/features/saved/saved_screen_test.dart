@@ -225,10 +225,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 20));
     }
     // An unrelated change re-emits the list mid-fold.
-    await app.repository.updateItem(
-      'tee-white',
-      category: ClothingCategory.dress,
-    );
+    await app.repository.updateType('tee-white', GarmentType.casualDress);
     final seen = <double>[];
     for (var i = 0; i < 50; i++) {
       await tester.pump(const Duration(milliseconds: 20));
@@ -301,10 +298,7 @@ void main() {
     ]);
     await openRow(tester, 0);
 
-    await app.repository.updateItem(
-      'tee-white',
-      category: ClothingCategory.dress,
-    );
+    await app.repository.updateType('tee-white', GarmentType.casualDress);
     await tester.pumpAndSettle();
     expect(
       tester.widget<OutfitCard>(pageCard).outfit.pieces.map((p) => p.category),

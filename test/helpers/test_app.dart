@@ -210,7 +210,7 @@ class FakeWardrobeRepository extends WardrobeRepository {
   @override
   Future<ClothingItem> addFromStaged(
     StagedPiece staged, {
-    required ClothingCategory category,
+    required GarmentType type,
   }) async {
     await holdAdd?.future;
     if (failWith case final error?) throw error;
@@ -219,7 +219,8 @@ class FakeWardrobeRepository extends WardrobeRepository {
     final now = _tick();
     final item = testItem(
       staged.id,
-      category,
+      type.category,
+      type: type,
     ).copyWith(createdAt: now, updatedAt: now);
     await insertPiece(item, hash);
     added.add(staged);
@@ -234,12 +235,9 @@ class FakeWardrobeRepository extends WardrobeRepository {
   }
 
   @override
-  Future<ClothingItem?> updateItem(
-    String id, {
-    required ClothingCategory category,
-  }) async {
+  Future<ClothingItem?> updateType(String id, GarmentType type) async {
     if (failWith case final error?) throw error;
-    return super.updateItem(id, category: category);
+    return super.updateType(id, type);
   }
 }
 

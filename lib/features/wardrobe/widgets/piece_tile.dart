@@ -4,11 +4,12 @@ import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/cutout_image.dart';
 import 'package:outfit_app/app/widgets/piece_art.dart';
 import 'package:outfit_app/app/widgets/piece_surface.dart';
+import 'package:outfit_app/app/widgets/warning_mark.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/wardrobe/category_ui.dart';
 
-/// A piece's cutout on a rounded card; fills its grid cell.
+/// A piece's cutout on a rounded card, marked when it needs a type; fills its grid cell.
 class PieceTile extends ConsumerWidget {
   const PieceTile({super.key, required this.item, required this.onPressed});
 
@@ -17,18 +18,35 @@ class PieceTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final untyped = item.type == null;
     return _GridButton(
-      label: item.category.label,
+      label: untyped
+          ? '${item.category.label}, needs a type'
+          : item.displayLabel,
       onPressed: onPressed,
-      child: CutoutImage(
-        image: ref.watch(pieceImageProvider)(item.thumbnailPath),
-        errorBuilder: (context, error, stack) => PieceArt(
-          shape: item.category.shape,
-          color: AppColors.secondaryText.resolveFrom(context),
-          width: double.infinity,
-          height: double.infinity,
-          tile: false,
-        ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CutoutImage(
+            image: ref.watch(pieceImageProvider)(item.thumbnailPath),
+            errorBuilder: (context, error, stack) => PieceArt(
+              shape: item.category.shape,
+              color: AppColors.secondaryText.resolveFrom(context),
+              width: double.infinity,
+              height: double.infinity,
+              tile: false,
+            ),
+          ),
+          if (untyped)
+            PositionedDirectional(
+              top: 0,
+              end: 0,
+              // Resolved out here: the surface's own content uses light-mode colours.
+              child: WarningMark(
+                ring: AppColors.pieceSurface.resolveFrom(context),
+              ),
+            ),
+        ],
       ),
     );
   }

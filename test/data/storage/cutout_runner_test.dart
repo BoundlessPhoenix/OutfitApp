@@ -70,7 +70,7 @@ void main() {
     final item = await WardrobeRepository(
       db,
       storage,
-    ).addFromStaged(staged, category: ClothingCategory.top);
+    ).addFromStaged(staged, type: GarmentType.tShirt);
     expect(item.id, staged.id);
     expect(File(storage.absolute(item.imagePath)).existsSync(), isTrue);
   });
@@ -98,7 +98,7 @@ void main() {
       final repo = WardrobeRepository(db, storage);
       final item = await repo.addFromStaged(
         staged,
-        category: ClothingCategory.top,
+        type: GarmentType.tShirt,
       );
       Future<String?> stored() async {
         final t = db.clothingItems;

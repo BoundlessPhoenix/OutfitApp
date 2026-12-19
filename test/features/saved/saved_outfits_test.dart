@@ -35,7 +35,7 @@ void main() {
       'boots,jeans,top': ['top', 'jeans', 'boots'],
     });
 
-    await repository.updateItem('boots', category: ClothingCategory.outerwear);
+    await repository.updateType('boots', GarmentType.woolCoat);
     await pumpEventQueue();
 
     expect(shown(), {

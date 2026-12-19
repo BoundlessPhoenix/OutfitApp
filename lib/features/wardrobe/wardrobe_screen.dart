@@ -6,6 +6,7 @@ import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/add_piece_button.dart';
 import 'package:outfit_app/app/widgets/empty_state.dart';
 import 'package:outfit_app/app/widgets/tab_page.dart';
+import 'package:outfit_app/app/widgets/warning_mark.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_actions.dart';
@@ -70,6 +71,8 @@ class _Grid extends StatelessWidget {
               gridDelegate: delegate,
               children: [AddPieceTile(onPressed: () => openAddPiece(context))],
             ),
+            if (items.any((item) => item.type == null))
+              const SliverToBoxAdapter(child: UntypedHint()),
             for (final group in groups) ...[
               const SliverToBoxAdapter(child: WardrobeGroupDivider()),
               SliverGrid.builder(
@@ -103,6 +106,42 @@ List<List<ClothingItem>> groupByCategory(List<ClothingItem> items) {
     }
   }
   return groups;
+}
+
+/// Plain text under Add a Piece saying what the marks mean; nothing in it is tappable.
+class UntypedHint extends StatelessWidget {
+  const UntypedHint({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppText.subheadline(
+      context,
+    ).copyWith(color: AppColors.secondaryText.resolveFrom(context));
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: Semantics(
+        container: true,
+        excludeSemantics: true,
+        label:
+            "Pieces that need a type aren't used in outfits yet. Tap one to choose its type.",
+        child: Text.rich(
+          TextSpan(
+            style: style,
+            children: [
+              const TextSpan(text: 'Pieces marked '),
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: WarningMark(size: style.fontSize!),
+              ),
+              const TextSpan(
+                text: " aren't used in outfits yet. Tap one to choose its type.",
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Thin line above each category's rows.

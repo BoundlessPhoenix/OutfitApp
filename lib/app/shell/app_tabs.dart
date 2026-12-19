@@ -1,5 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:outfit_app/app/shell/tshirt_icon.dart';
+import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
 import 'package:outfit_app/features/saved/saved_screen.dart';
 import 'package:outfit_app/features/settings/settings_screen.dart';
@@ -26,6 +28,8 @@ class AppTab {
     required this.activeIcon,
     required this.path,
     required this.builder,
+    this.warning,
+    this.warningLabel,
   });
 
   final String label;
@@ -33,6 +37,10 @@ class AppTab {
   final Widget activeIcon;
   final String path;
   final WidgetBuilder builder;
+
+  /// While true, the tab's icon carries the warning mark and VoiceOver reads [warningLabel].
+  final ProviderListenable<bool>? warning;
+  final String? warningLabel;
 }
 
 /// Bottom tabs, in display order. Reorder, rename or add tabs here.
@@ -50,6 +58,8 @@ final appTabs = <AppTab>[
     activeIcon: const Icon(CupertinoIcons.square_grid_2x2_fill),
     path: AppRoutes.wardrobe,
     builder: (_) => const WardrobeScreen(),
+    warning: hasUntypedPiecesProvider,
+    warningLabel: 'Some pieces need a type',
   ),
   AppTab(
     label: 'Saved',

@@ -51,3 +51,12 @@ final pieceImageProvider = Provider<ImageProvider<Object> Function(String)>((
   final storage = ref.watch(appStorageProvider);
   return (relativePath) => FileImage(File(storage.absolute(relativePath)));
 });
+
+/// Whether any piece still needs a type, so it's left out of outfits.
+final hasUntypedPiecesProvider = Provider<bool>(
+  (ref) => ref.watch(
+    wardrobeItemsProvider.select(
+      (items) => items.value?.any((item) => item.type == null) ?? false,
+    ),
+  ),
+);

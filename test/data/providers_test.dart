@@ -55,7 +55,7 @@ void main() {
         .read(wardrobeRepositoryProvider)
         .addFromStaged(
           const StagedPiece(id: 'p1'),
-          category: ClothingCategory.top,
+          type: GarmentType.tShirt,
         );
     await pumpEventQueue();
 
