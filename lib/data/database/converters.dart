@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:outfit_engine/outfit_engine.dart';
 
@@ -26,4 +28,70 @@ class ClothingCategoryConverter
     ClothingCategory.shoes => 'shoes',
     ClothingCategory.accessory => 'accessory',
   };
+}
+
+/// Stores a piece's measurements as compact JSON; NULL or malformed JSON reads as not analyzed.
+class PieceAnalysisConverter extends TypeConverter<PieceAnalysis?, String?> {
+  const PieceAnalysisConverter();
+
+  @override
+  PieceAnalysis? fromSql(String? fromDb) {
+    if (fromDb == null) return null;
+    final Object? json;
+    try {
+      json = jsonDecode(fromDb);
+    } on FormatException {
+      return null;
+    }
+    if (json case <String, Object?>{
+      'colors': final List<Object?> colors,
+      'edge': final int edge,
+      'strong': final int strong,
+      'frag': final int fragmentation,
+      'aspect': final int aspect,
+      'twoRun': final int twoRun,
+      'legs': final int legs,
+      'profile': final profile && ('srgb' || 'p3'),
+    }) {
+      final measured = [
+        for (final color in colors)
+          if (color case <String, Object?>{
+            'l': final int l,
+            'a': final int a,
+            'b': final int b,
+            'share': final int share,
+          })
+            MeasuredColor(l: l, a: a, b: b, share: share),
+      ];
+      if (measured.length != colors.length) return null;
+      return PieceAnalysis(
+        colors: measured,
+        edge: edge,
+        strong: strong,
+        fragmentation: fragmentation,
+        aspect: aspect,
+        twoRun: twoRun,
+        legs: legs,
+        p3: profile == 'p3',
+      );
+    }
+    return null;
+  }
+
+  @override
+  String? toSql(PieceAnalysis? value) => value == null
+      ? null
+      : jsonEncode({
+          'colors': [
+            for (final c in value.colors)
+              {'l': c.l, 'a': c.a, 'b': c.b, 'share': c.share},
+          ],
+          'edge': value.edge,
+          'strong': value.strong,
+          'frag': value.fragmentation,
+          'aspect': value.aspect,
+          'twoRun': value.twoRun,
+          'legs': value.legs,
+          'profile': value.p3 ? 'p3' : 'srgb',
+        });
 }

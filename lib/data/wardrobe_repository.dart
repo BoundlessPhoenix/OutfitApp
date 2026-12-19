@@ -162,6 +162,9 @@ class WardrobeRepository {
                 createdAt: item.createdAt,
                 updatedAt: item.updatedAt,
                 photoHash: Value(photoHash),
+                typeCode: Value(item.typeCode),
+                analysis: Value(item.analysis),
+                analysisVersion: Value(item.analysisVersion),
               ),
             );
       });

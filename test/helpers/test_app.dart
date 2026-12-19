@@ -130,7 +130,13 @@ AppDatabase openTestDatabase() => AppDatabase(
 );
 
 /// A saved piece with fake paths; [minute] orders pieces by creation time.
-ClothingItem testItem(String id, ClothingCategory category, {int minute = 0}) {
+ClothingItem testItem(
+  String id,
+  ClothingCategory category, {
+  int minute = 0,
+  GarmentType? type,
+  PieceAnalysis? analysis,
+}) {
   final at = DateTime.utc(2026, 12, 1, 9, minute);
   return ClothingItem(
     id: id,
@@ -140,6 +146,9 @@ ClothingItem testItem(String id, ClothingCategory category, {int minute = 0}) {
     originalPath: 'wardrobe/$id/original.jpg',
     createdAt: at,
     updatedAt: at,
+    typeCode: type?.code,
+    analysis: analysis,
+    analysisVersion: analysis == null ? null : 1,
   );
 }
 
@@ -194,7 +203,7 @@ class FakeWardrobeRepository extends WardrobeRepository {
 
   Future<void> seed(List<ClothingItem> items) async {
     for (final item in items) {
-      await _insert(item);
+      await insertPiece(item, photoOf[item.id] ?? 'photo-${item.id}');
     }
   }
 
@@ -232,21 +241,6 @@ class FakeWardrobeRepository extends WardrobeRepository {
     if (failWith case final error?) throw error;
     return super.updateItem(id, category: category);
   }
-
-  Future<void> _insert(ClothingItem item) => db
-      .into(db.clothingItems)
-      .insert(
-        ClothingItemsCompanion.insert(
-          id: item.id,
-          category: item.category,
-          imagePath: item.imagePath,
-          thumbnailPath: item.thumbnailPath,
-          originalPath: item.originalPath,
-          createdAt: item.createdAt,
-          updatedAt: item.updatedAt,
-          photoHash: Value(photoOf[item.id] ?? 'photo-${item.id}'),
-        ),
-      );
 }
 
 /// Stages instantly with [autoStatus], or holds each run until [finish] when it's null.

@@ -12,7 +12,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -28,6 +28,12 @@ class AppDatabase extends _$AppDatabase {
           await m.createIndex(schema.clothingItemsPhotoHash);
         },
         from2To3: (m, schema) => m.createTable(schema.savedOutfits),
+        from3To4: (m, schema) async {
+          final items = schema.clothingItems;
+          await m.addColumn(items, items.typeCode);
+          await m.addColumn(items, items.analysis);
+          await m.addColumn(items, items.analysisVersion);
+        },
       )(m, from, to),
     ),
     beforeOpen: (details) async {
