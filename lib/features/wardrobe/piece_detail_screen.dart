@@ -94,15 +94,14 @@ class _Details extends ConsumerWidget {
     final repository = ref.read(wardrobeRepositoryProvider);
     final wornIn = (await repository.savedOutfitsWearing(item.id)).length;
     if (!context.mounted) return;
-    final also = switch (wornIn) {
-      0 => '',
-      1 => " It's also removed from 1 saved outfit.",
-      final n => " It's also removed from $n saved outfits.",
-    };
     final confirmed = await showConfirmSheet(
       context,
       title: 'Delete This Piece?',
-      message: "It's removed from this phone.$also",
+      message: switch (wornIn) {
+        0 => null,
+        1 => 'This will remove 1 saved outfit.',
+        final n => 'This will remove $n saved outfits.',
+      },
       action: 'Delete',
     );
     if (!confirmed || !context.mounted) return;

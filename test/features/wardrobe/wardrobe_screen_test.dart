@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:outfit_app/app/app_brightness.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/app_sheet.dart';
 import 'package:outfit_app/data/saved_outfits_repository.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
@@ -287,7 +288,6 @@ void main() {
       await tester.tap(find.text('Delete Piece'));
       await tester.pumpAndSettle();
       expect(find.text('Delete This Piece?'), findsOneWidget);
-      expect(find.text("It's removed from this phone."), findsOneWidget);
 
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -295,30 +295,35 @@ void main() {
       expect(find.byType(PieceDetailScreen), findsOneWidget);
     });
 
-    testWidgets('Delete Piece says how many saved outfits go with it', (
+    testWidgets('Delete Piece says how many saved outfits go with it, if any', (
       tester,
     ) async {
       final app = await pumpWardrobe(tester);
       final repository = SavedOutfitsRepository(app.db);
       for (final outfit in [
-        ['coat', 'top-old', 'shoes-1'],
+        ['coat', 'top-old'],
         ['coat', 'top-new'],
-        ['top-old', 'shoes-1'],
       ]) {
         await repository.save(outfit);
       }
-      for (final (id, also) in [
-        ('coat', '2 saved outfits'),
-        ('top-new', '1 saved outfit'),
+      for (final (id, message) in [
+        ('coat', 'This will remove 2 saved outfits.'),
+        ('top-new', 'This will remove 1 saved outfit.'),
+        ('shoes-1', null),
       ]) {
         await openPiece(tester, id);
         await tester.tap(find.text('Delete Piece'));
         await tester.pumpAndSettle();
         expect(
-          find.text(
-            "It's removed from this phone. It's also removed from $also.",
-          ),
-          findsOneWidget,
+          tester
+              .widgetList<Text>(
+                find.descendant(
+                  of: find.byType(AppSheetFrame),
+                  matching: find.byType(Text),
+                ),
+              )
+              .map((t) => t.data),
+          ['Delete This Piece?', ?message, 'Delete', 'Cancel'],
         );
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();

@@ -21,7 +21,7 @@ Future<T?> showAppSheet<T>(
 Future<bool> showConfirmSheet(
   BuildContext context, {
   required String title,
-  required String message,
+  String? message,
   required String action,
 }) async =>
     await showAppSheet<bool>(
