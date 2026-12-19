@@ -29,22 +29,22 @@ enum GarmentFact {
   needsWaist,
 }
 
-enum GarmentLength { cropped, regular, short, knee, full, long, hip }
+enum GarmentLength { cropped, short, knee, full, long }
 
 /// The user-picked type, in chip order. Codes are stored: never change one.
 enum GarmentType {
   // dart format off
-  tShirt(.top, 't-shirt', 'T-Shirt', LevelRange(0, 2), LevelRange(0, 3), .regular),
-  tankTop(.top, 'tank-top', 'Tank Top', LevelRange(0, 1), LevelRange(0, 1), .regular),
+  tShirt(.top, 't-shirt', 'T-Shirt', LevelRange(0, 2), LevelRange(0, 3)),
+  tankTop(.top, 'tank-top', 'Tank Top', LevelRange(0, 1), LevelRange(0, 1)),
   cropTop(.top, 'crop-top', 'Crop Top', LevelRange(1, 2), LevelRange(0, 1), .cropped),
-  polo(.top, 'polo', 'Polo', LevelRange(1, 3), LevelRange(0, 2), .regular),
-  casualShirt(.top, 'casual-shirt', 'Casual Shirt', LevelRange(1, 3), LevelRange(0, 3), .regular, {.collar}),
-  dressShirt(.top, 'dress-shirt', 'Dress Shirt', LevelRange(3, 4), LevelRange(0, 3), .regular, {.collar}),
-  blouse(.top, 'blouse', 'Blouse', LevelRange(2, 4), LevelRange(0, 2), .regular),
-  sweater(.top, 'sweater', 'Sweater', LevelRange(1, 3), LevelRange(2, 3), .regular),
-  sweatshirt(.top, 'sweatshirt-or-hoodie', 'Sweatshirt or Hoodie', LevelRange(0, 1), LevelRange(1, 3), .regular),
-  sportsTop(.top, 'sports-top', 'Sports Top', LevelRange(0, 0), LevelRange(0, 2), .regular),
-  otherTop(.top, 'other', 'Other', LevelRange(1, 2), LevelRange(0, 3), .regular),
+  polo(.top, 'polo', 'Polo', LevelRange(1, 3), LevelRange(0, 2)),
+  casualShirt(.top, 'casual-shirt', 'Casual Shirt', LevelRange(1, 3), LevelRange(0, 3), null, {.collar}),
+  dressShirt(.top, 'dress-shirt', 'Dress Shirt', LevelRange(3, 4), LevelRange(0, 3), null, {.collar}),
+  blouse(.top, 'blouse', 'Blouse', LevelRange(2, 4), LevelRange(0, 2)),
+  sweater(.top, 'sweater', 'Sweater', LevelRange(1, 3), LevelRange(2, 3)),
+  sweatshirt(.top, 'sweatshirt-or-hoodie', 'Sweatshirt or Hoodie', LevelRange(0, 1), LevelRange(1, 3)),
+  sportsTop(.top, 'sports-top', 'Sports Top', LevelRange(0, 0), LevelRange(0, 2)),
+  otherTop(.top, 'other', 'Other', LevelRange(1, 2), LevelRange(0, 3)),
 
   jeans(.bottom, 'jeans', 'Jeans', LevelRange(1, 2), LevelRange(1, 3), .full, {.waist, .denim}),
   chinos(.bottom, 'chinos-or-khakis', 'Chinos or Khakis', LevelRange(1, 3), LevelRange(0, 3), .full, {.waist}),
@@ -52,7 +52,7 @@ enum GarmentType {
   suitTrousers(.bottom, 'suit-trousers', 'Suit Trousers', LevelRange(3, 4), LevelRange(0, 3), .full, {.waist, .suit}),
   shorts(.bottom, 'shorts', 'Shorts', LevelRange(1, 2), LevelRange(0, 1), .short, {.waist}),
   sportsShorts(.bottom, 'sports-shorts', 'Sports Shorts', LevelRange(0, 1), LevelRange(0, 1), .short),
-  joggers(.bottom, 'joggers-or-sweatpants', 'Joggers or Sweatpants', LevelRange(0, 1), LevelRange(1, 3), .full),
+  joggers(.bottom, 'joggers', 'Joggers', LevelRange(0, 1), LevelRange(1, 3), .full),
   leggings(.bottom, 'leggings', 'Leggings', LevelRange(0, 1), LevelRange(0, 3), .full),
   miniSkirt(.bottom, 'mini-skirt', 'Mini Skirt', LevelRange(1, 2), LevelRange(0, 2), .short, {.waist}),
   kneeLengthSkirt(.bottom, 'knee-length-skirt', 'Knee-Length Skirt', LevelRange(1, 3), LevelRange(0, 3), .knee, {.waist}),
@@ -64,19 +64,19 @@ enum GarmentType {
   workDress(.dress, 'work-dress', 'Work Dress', LevelRange(2, 3), LevelRange(0, 3), .knee, {.waist}),
   cocktailDress(.dress, 'cocktail-dress', 'Cocktail Dress', LevelRange(3, 4), LevelRange(0, 2), .knee, {.waist}),
   eveningGown(.dress, 'evening-gown', 'Evening Gown', LevelRange(4, 4), LevelRange(0, 2), .long, {.waist}),
-  jumpsuit(.dress, 'jumpsuit-or-romper', 'Jumpsuit or Romper', LevelRange(1, 3), LevelRange(0, 2), .long, {.waist}),
+  jumpsuit(.dress, 'jumpsuit', 'Jumpsuit', LevelRange(1, 3), LevelRange(0, 2), .long, {.waist}),
   otherDress(.dress, 'other', 'Other', LevelRange(1, 3), LevelRange(0, 3)),
 
-  suitJacket(.outerwear, 'suit-jacket', 'Suit Jacket', LevelRange(3, 4), LevelRange(1, 3), .hip, {.suit}),
-  blazer(.outerwear, 'blazer-or-sport-coat', 'Blazer or Sport Coat', LevelRange(2, 4), LevelRange(1, 3), .hip),
-  cardigan(.outerwear, 'cardigan', 'Cardigan', LevelRange(1, 3), LevelRange(1, 3), .hip),
+  suitJacket(.outerwear, 'suit-jacket', 'Suit Jacket', LevelRange(3, 4), LevelRange(1, 3), null, {.suit}),
+  blazer(.outerwear, 'blazer', 'Blazer', LevelRange(2, 4), LevelRange(1, 3)),
+  cardigan(.outerwear, 'cardigan', 'Cardigan', LevelRange(1, 3), LevelRange(1, 3)),
   denimJacket(.outerwear, 'denim-jacket', 'Denim Jacket', LevelRange(1, 2), LevelRange(1, 2), .short, {.denim}),
   leatherJacket(.outerwear, 'leather-jacket', 'Leather Jacket', LevelRange(1, 2), LevelRange(1, 2), .short),
-  lightJacket(.outerwear, 'light-jacket', 'Light Jacket', LevelRange(0, 2), LevelRange(1, 2), .hip),
-  rainJacket(.outerwear, 'rain-jacket', 'Rain Jacket', LevelRange(0, 2), LevelRange(1, 2), .hip, {.waterproof}),
+  lightJacket(.outerwear, 'light-jacket', 'Light Jacket', LevelRange(0, 2), LevelRange(1, 2)),
+  rainJacket(.outerwear, 'rain-jacket', 'Rain Jacket', LevelRange(0, 2), LevelRange(1, 2), null, {.waterproof}),
   trenchCoat(.outerwear, 'trench-coat', 'Trench Coat', LevelRange(2, 4), LevelRange(1, 2), .long, {.waterproof}),
   woolCoat(.outerwear, 'wool-coat', 'Wool Coat', LevelRange(2, 4), LevelRange(2, 3), .long),
-  puffer(.outerwear, 'puffer-or-parka', 'Puffer or Parka', LevelRange(0, 2), LevelRange(3, 3), .hip),
+  puffer(.outerwear, 'puffer', 'Puffer', LevelRange(0, 2), LevelRange(3, 3)),
   otherOuterwear(.outerwear, 'other', 'Other', LevelRange(1, 3), LevelRange(0, 3)),
 
   dressShoes(.shoes, 'dress-shoes', 'Dress Shoes', LevelRange(3, 4), LevelRange(0, 3), null, {.leather}),
@@ -87,7 +87,7 @@ enum GarmentType {
   sneakers(.shoes, 'sneakers', 'Sneakers', LevelRange(1, 2), LevelRange(0, 3)),
   sportsShoes(.shoes, 'sports-shoes', 'Sports Shoes', LevelRange(0, 1), LevelRange(0, 3)),
   sandals(.shoes, 'sandals', 'Sandals', LevelRange(1, 2), LevelRange(0, 1), null, {.open}),
-  flipFlops(.shoes, 'flip-flops-or-slides', 'Flip-Flops or Slides', LevelRange(0, 1), LevelRange(0, 0), null, {.open}),
+  flipFlops(.shoes, 'flip-flops', 'Flip-Flops', LevelRange(0, 1), LevelRange(0, 0), null, {.open}),
   otherShoes(.shoes, 'other', 'Other', LevelRange(1, 2), LevelRange(0, 3)),
 
   belt(.accessory, 'belt', 'Belt', LevelRange(1, 4), LevelRange(0, 3), null, {.leather, .needsWaist}),
