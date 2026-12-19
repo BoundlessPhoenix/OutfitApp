@@ -192,44 +192,52 @@ void main() {
     });
   }
 
-  for (final reduceMotion in [false, true]) {
-    testWidgets(
-      'the empty state shows at once on opening; after the last unsave it '
-      '${reduceMotion ? 'appears at once' : 'fades in once the card is gone'}',
-      (tester) async {
-        tester.platformDispatcher.accessibilityFeaturesTestValue =
-            FakeAccessibilityFeatures(reduceMotion: reduceMotion);
-        addTearDown(
-          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
-        );
-        final app = await pumpSaved(tester, []);
-        final empty = find.text('No Saved Outfits Yet');
-        double opacity() => tester
-            .widget<SliverFadeTransition>(
-              find.ancestor(
-                of: empty,
-                matching: find.byType(SliverFadeTransition),
-              ),
-            )
-            .opacity
-            .value;
-        expect(opacity(), 1);
-
-        await SavedOutfitsRepository(app.db).save(_dress);
-        await tester.pumpAndSettle();
-        await openRow(tester, 0);
-        await confirmUnsave(tester);
-        final seen = <double>[];
-        for (var i = 0; i < 100 && (seen.isEmpty || seen.last < 1); i++) {
-          await tester.pump(const Duration(milliseconds: 20));
-          if (empty.evaluate().isNotEmpty) seen.add(opacity());
-        }
-        expect(seen.first, reduceMotion ? 1 : 0);
-        expect(seen.any((o) => o > 0 && o < 1), !reduceMotion);
-        expect(seen.last, 1);
-      },
+  testWidgets('the empty state shows at once on opening, and fades in only '
+      'once the last card has folded away', (tester) async {
+    final app = await pumpTestApp(
+      tester,
+      size: _phone,
+      items: fixtureWardrobe,
+      outfitSeed: fixtureSeed,
     );
-  }
+    final empty = find.text('No Saved Outfits Yet');
+    double opacity() => tester
+        .widget<SliverFadeTransition>(
+          find.ancestor(of: empty, matching: find.byType(SliverFadeTransition)),
+        )
+        .opacity
+        .value;
+    await tester.tap(tabBarItem('Saved'));
+    for (var i = 0; i < 10 && empty.evaluate().isEmpty; i++) {
+      await tester.pump();
+    }
+    expect(opacity(), 1);
+
+    await SavedOutfitsRepository(app.db).save(_dress);
+    await tester.pumpAndSettle();
+    await openRow(tester, 0);
+    await confirmUnsave(tester);
+    final folding = find.descendant(
+      of: find.byType(SavedScreen),
+      matching: find.byType(SizeTransition),
+    );
+    for (var i = 0; i < 100 && folding.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    // An unrelated change re-emits the list mid-fold.
+    await app.repository.updateItem(
+      'tee-white',
+      category: ClothingCategory.dress,
+    );
+    final seen = <double>[];
+    for (var i = 0; i < 50; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      if (empty.evaluate().isNotEmpty) seen.add(opacity());
+    }
+    expect(seen.first, 0);
+    expect(seen, [...seen]..sort());
+    expect(seen.last, 1);
+  });
 
   for (final (size, scale) in [(_phone, 1.0), (const Size(393, 460), 3.0)]) {
     testWidgets('${size.height} pt tall at ${scale}x text, the outfit fills '

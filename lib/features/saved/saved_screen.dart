@@ -69,6 +69,8 @@ class _SavedListState extends State<_SavedList>
       for (final o in before)
         if (!ids.contains(o.id)) o.id,
     };
+    // Mid-fold, the fold's end picks up the new list.
+    if (gone.isEmpty && _leaving.isNotEmpty) return;
     // A save happens off screen, so only removals (an unsave, a deleted piece) animate.
     if (gone.isEmpty || AppMotion.reduced(context)) {
       _shown = after;
