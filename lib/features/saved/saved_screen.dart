@@ -46,7 +46,12 @@ class _SavedList extends StatefulWidget {
 
 class _SavedListState extends State<_SavedList>
     with SingleTickerProviderStateMixin {
-  late final _fold = AnimationController(vsync: this, duration: AppSaved.leave);
+  // Starts finished, so a list that opens empty shows its empty state at once.
+  late final _fold = AnimationController(
+    vsync: this,
+    duration: AppSaved.leave,
+    value: 1,
+  );
   late final _left = _fold.drive(
     Tween(begin: 1.0, end: 0.0).chain(CurveTween(curve: Curves.easeOut)),
   );
@@ -78,6 +83,8 @@ class _SavedListState extends State<_SavedList>
         _shown = widget.outfits;
         _leaving = {};
       });
+      // The last card has gone: rerun the fold to fade the empty state in.
+      if (_shown.isEmpty) _fold.forward(from: 0);
     });
   }
 
@@ -90,11 +97,13 @@ class _SavedListState extends State<_SavedList>
   @override
   Widget build(BuildContext context) {
     if (_shown.isEmpty) {
-      return const EmptyStateSliver(
-        icon: CupertinoIcons.heart,
-        title: 'No Saved Outfits Yet',
-        message:
-            'On the Outfits tab, swipe right on one you like to keep it here.',
+      return SliverFadeTransition(
+        opacity: ReverseAnimation(_left),
+        sliver: const EmptyStateSliver(
+          icon: CupertinoIcons.heart,
+          title: 'No Saved Outfits Yet',
+          message: 'On the Outfits tab, swipe right on one you like to keep it here.',
+        ),
       );
     }
     return SliverSafeArea(
