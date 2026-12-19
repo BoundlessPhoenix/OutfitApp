@@ -2,9 +2,12 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:outfit_app/app/app_brightness.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/app_sheet.dart';
+import 'package:outfit_app/data/saved_outfits_repository.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/wardrobe/piece_detail_screen.dart';
@@ -29,13 +32,7 @@ Future<TestApp> pumpWardrobe(
   Size size = _phone,
 }) async {
   final app = await pumpTestApp(tester, size: size, items: items ?? _wardrobe);
-  await tester.tap(
-    find.descendant(
-      of: find.byType(FloatingTabBar),
-      matching: find.text('Wardrobe'),
-    ),
-  );
-  await tester.pumpAndSettle();
+  await openTab(tester, 'Wardrobe');
   return app;
 }
 
@@ -283,20 +280,42 @@ void main() {
       expect(find.text('Dress'), findsWidgets, reason: 'title and row');
     });
 
-    testWidgets('Delete Piece asks first; Cancel keeps the piece', (
+    testWidgets('Delete Piece says how many saved outfits go with it, if any', (
       tester,
     ) async {
       final app = await pumpWardrobe(tester);
-      await openPiece(tester, 'coat');
-      await tester.tap(find.text('Delete Piece'));
-      await tester.pumpAndSettle();
-      expect(find.text('Delete This Piece?'), findsOneWidget);
-      expect(find.text("It's removed from this phone."), findsOneWidget);
-
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+      final repository = SavedOutfitsRepository(app.db);
+      for (final outfit in [
+        ['coat', 'top-old'],
+        ['coat', 'top-new'],
+      ]) {
+        await repository.save(outfit);
+      }
+      for (final (id, message) in [
+        ('coat', 'This will remove 2 saved outfits.'),
+        ('top-new', 'This will remove 1 saved outfit.'),
+        ('shoes-1', null),
+      ]) {
+        await openPiece(tester, id);
+        await tester.tap(find.text('Delete Piece'));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widgetList<Text>(
+                find.descendant(
+                  of: find.byType(AppSheetFrame),
+                  matching: find.byType(Text),
+                ),
+              )
+              .map((t) => t.data),
+          ['Delete This Piece?', ?message, 'Delete', 'Cancel'],
+        );
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        GoRouter.of(tester.element(find.byType(PieceDetailScreen))).pop();
+        await tester.pumpAndSettle();
+      }
       expect(app.repository.deleted, isEmpty);
-      expect(find.byType(PieceDetailScreen), findsOneWidget);
     });
 
     testWidgets('confirming deletes the piece and returns to the grid', (

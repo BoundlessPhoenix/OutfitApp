@@ -159,7 +159,12 @@ class PieceRow extends StatelessWidget {
                 opacity: labels,
                 child: Transform.translate(
                   offset: Offset(AppOutfitCard.labelSlide * (1 - labels), 0),
-                  child: Text(label, style: AppText.headline(context)),
+                  // Shrinks a word too wide for the space rather than breaking it.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(label, style: AppText.headline(context)),
+                  ),
                 ),
               ),
             ),

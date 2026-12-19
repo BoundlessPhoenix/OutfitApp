@@ -160,6 +160,7 @@ Future<void> _expectV1DataIntact(
     for (final row in settings)
       row.read<String>('key'): row.read<String>('value'),
   }, _v1Settings);
+  expect(await db.select(db.savedOutfits).get(), isEmpty);
 }
 
 Future<void> _expectPlainPhotoHashIndex(AppDatabase db) async {
@@ -219,13 +220,13 @@ void main() {
     verifier = SchemaVerifier(GeneratedHelper());
   });
 
-  group('schema v1 to v2', () {
+  group('schema v1 upgrade', () {
     test('keeps every v1 row and setting, duplicates included', () async {
       final db = await _openUpgradedV1(verifier);
       addTearDown(db.close);
 
       await _expectV1DataIntact(db);
-      expect(await _userVersion(db), 2);
+      expect(await _userVersion(db), 3);
     });
 
     test('adds a plain index, so equal hashes are allowed', () async {
@@ -242,7 +243,7 @@ void main() {
       expect(await _countWithHash(db, 'same'), 3);
     });
 
-    test('a fresh v2 database gets the same index', () async {
+    test('a fresh database gets the same index', () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
 
@@ -250,7 +251,7 @@ void main() {
       await _insertWithHash(db, 'x', 'same');
       await _insertWithHash(db, 'y', 'same');
       expect(await _countWithHash(db, 'same'), 2);
-      expect(await _userVersion(db), 2);
+      expect(await _userVersion(db), 3);
     });
 
     test('an on-disk v1 database upgrades in place and reopens', () async {
@@ -263,7 +264,7 @@ void main() {
       try {
         await _expectV1DataIntact(upgraded);
         await _expectPlainPhotoHashIndex(upgraded);
-        expect(await _userVersion(upgraded), 2);
+        expect(await _userVersion(upgraded), 3);
       } finally {
         await upgraded.close();
       }
@@ -271,7 +272,7 @@ void main() {
       final reopened = AppDatabase(openAppDatabaseConnection(storage));
       try {
         await _expectV1DataIntact(reopened);
-        expect(await _userVersion(reopened), 2);
+        expect(await _userVersion(reopened), 3);
       } finally {
         await reopened.close();
       }
@@ -282,6 +283,7 @@ void main() {
     for (final failAfter in [
       'alter table',
       'create index',
+      'create table',
       'pragma user_version',
     ]) {
       test('after "$failAfter" leaves v1 as it was, then upgrades', () async {
@@ -322,6 +324,10 @@ void main() {
             await names("PRAGMA index_list('clothing_items')"),
             isNot(contains('clothing_items_photo_hash')),
           );
+          expect(
+            await names('PRAGMA table_list'),
+            isNot(contains('saved_outfits')),
+          );
           final rows = await raw
               .customSelect('SELECT * FROM clothing_items ORDER BY id')
               .get();
@@ -336,7 +342,7 @@ void main() {
         try {
           await _expectV1DataIntact(upgraded);
           await _expectPlainPhotoHashIndex(upgraded);
-          expect(await _userVersion(upgraded), 2);
+          expect(await _userVersion(upgraded), 3);
         } finally {
           await upgraded.close();
         }

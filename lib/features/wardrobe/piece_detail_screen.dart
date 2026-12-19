@@ -44,13 +44,7 @@ class _PieceDetailScreenState extends ConsumerState<PieceDetailScreen> {
       backgroundColor: AppColors.pageBackground,
       navigationBar: CupertinoNavigationBar(
         previousPageTitle: 'Wardrobe',
-        backgroundColor: AppColors.barBackground,
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.separator.resolveFrom(context),
-            width: 0,
-          ),
-        ),
+        border: AppTheme.barBorder(context),
         middle: item == null ? null : Text(item.category.label),
       ),
       child: item == null
@@ -98,32 +92,22 @@ class _Details extends ConsumerWidget {
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final repository = ref.read(wardrobeRepositoryProvider);
-    final confirmed = await showAppSheet<bool>(
+    final wornIn = (await repository.savedOutfitsWearing(item.id)).length;
+    if (!context.mounted) return;
+    final confirmed = await showConfirmSheet(
       context,
-      builder: (context) => AppSheetFrame(
-        title: 'Delete This Piece?',
-        message: "It's removed from this phone.",
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppButton(
-              label: 'Delete',
-              kind: AppButtonKind.destructive,
-              onPressed: () => closeAppSheet(context, true),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppButton(
-              label: 'Cancel',
-              onPressed: () => closeAppSheet(context, false),
-            ),
-          ],
-        ),
-      ),
+      title: 'Delete This Piece?',
+      message: switch (wornIn) {
+        0 => null,
+        1 => 'This will remove 1 saved outfit.',
+        final n => 'This will remove $n saved outfits.',
+      },
+      action: 'Delete',
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
     unawaited(HapticFeedback.mediumImpact());
     // Leave first, so the page slides away showing the piece, not a blank screen.
-    if (context.mounted) context.pop();
+    context.pop();
     try {
       await repository.deleteItem(item.id);
     } catch (_) {
@@ -180,14 +164,8 @@ class _Details extends ConsumerWidget {
         AppListSection(
           margin: _rowMargin,
           children: [
-            CupertinoListTile(
-              backgroundColorActivated: AppColors.chipBackground,
-              title: Text(
-                'Delete Piece',
-                style: TextStyle(
-                  color: AppColors.destructive.resolveFrom(context),
-                ),
-              ),
+            AppDestructiveRow(
+              label: 'Delete Piece',
               onTap: () => _delete(context, ref),
             ),
           ],

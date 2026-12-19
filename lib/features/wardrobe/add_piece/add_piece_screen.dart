@@ -80,13 +80,7 @@ class _AddPieceScreenState extends ConsumerState<AddPieceScreen> {
       backgroundColor: AppColors.pageBackground,
       navigationBar: CupertinoNavigationBar(
         automaticallyImplyLeading: false,
-        backgroundColor: AppColors.barBackground,
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.separator.resolveFrom(context),
-            width: 0,
-          ),
-        ),
+        border: AppTheme.barBorder(context),
         leading: CupertinoButton(
           padding: EdgeInsets.zero,
           minimumSize: const Size.square(AppSizes.minTapTarget),

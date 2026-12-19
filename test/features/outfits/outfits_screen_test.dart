@@ -13,6 +13,7 @@ import 'package:outfit_app/app/widgets/add_piece_button.dart';
 import 'package:outfit_app/app/widgets/empty_state.dart';
 import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/providers.dart';
+import 'package:outfit_app/data/saved_outfits_repository.dart';
 import 'package:outfit_app/data/settings_repository.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/outfits/occasions.dart';
@@ -124,6 +125,16 @@ class ControlledSettings extends SettingsRepository {
   Override get asOverride => settingsRepositoryProvider.overrideWithValue(this);
 }
 
+/// Outfit saves that wait for [write] and store nothing.
+class HeldSaves extends SavedOutfitsRepository {
+  HeldSaves(super.db);
+
+  final write = Completer<void>();
+
+  @override
+  Future<void> save(Iterable<String> pieceIds) => write.future;
+}
+
 OutfitDeckState deckState(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(card))
         .read(outfitDeckProvider)
@@ -143,6 +154,13 @@ OutfitView shownOutfit(WidgetTester tester) =>
     tester.widget<OutfitCard>(card).outfit;
 
 List<String> shownIds(WidgetTester tester) => shownOutfit(tester).ids;
+
+/// The saved outfit id of fixture idea [index].
+String savedId(int index) => (fixtureIdea(index)..sort()).join(',');
+
+Future<List<String>> savedIds(AppDatabase db) async => [
+  for (final row in await db.select(db.savedOutfits).get()) row.pieceIds,
+];
 
 String firstLabel(OutfitView outfit) => outfit.pieces.first.category.label;
 
@@ -357,7 +375,7 @@ void main() {
   testWidgets('swiping right past the threshold saves and shows the next', (
     tester,
   ) async {
-    await pumpOutfits(tester);
+    final db = await pumpOutfits(tester);
     expect(shownIds(tester), fixtureIdea(0));
 
     final gesture = await tester.startGesture(tester.getCenter(card));
@@ -376,12 +394,13 @@ void main() {
     expect(find.text('Saved'), findsNothing);
     expect(card, findsOneWidget);
     expect(shownIds(tester), fixtureIdea(1));
+    expect(await savedIds(db), [savedId(0)]);
   });
 
   testWidgets('swiping left shows the next idea without saving', (
     tester,
   ) async {
-    await pumpOutfits(tester);
+    final db = await pumpOutfits(tester);
 
     final gesture = await tester.startGesture(tester.getCenter(card));
     await gesture.moveBy(const Offset(-30, 0));
@@ -393,6 +412,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Saved'), findsNothing);
     expect(shownIds(tester), fixtureIdea(1));
+    expect(await savedIds(db), isEmpty);
   });
 
   testWidgets('a quick short fling also counts as a swipe', (tester) async {
@@ -589,9 +609,29 @@ void main() {
     expect(await SettingsRepository(db).outfitIndex(), 0);
   });
 
+  testWidgets('a slow or failed outfit save never holds up the deck', (
+    tester,
+  ) async {
+    final db = await fixtureDatabase(tester);
+    final saves = HeldSaves(db);
+    await pumpOutfits(
+      tester,
+      db: db,
+      overrides: [savedOutfitsRepositoryProvider.overrideWithValue(saves)],
+    );
+
+    await tester.fling(card, const Offset(200, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(shownIds(tester), fixtureIdea(1));
+
+    saves.write.completeError(Exception('disk full'));
+    await tester.pumpAndSettle();
+    expect(await SettingsRepository(db).outfitIndex(), 1);
+  });
+
   testWidgets('VoiceOver actions save or skip without swiping', (tester) async {
     final handle = tester.ensureSemantics();
-    await pumpOutfits(tester);
+    final db = await pumpOutfits(tester);
 
     tester.semantics.customAction(
       find.semantics.byLabel('Outfit idea'),
@@ -606,6 +646,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(shownIds(tester), fixtureIdea(2));
+    expect(await savedIds(db), [savedId(0)]);
     handle.dispose();
   });
 
@@ -967,13 +1008,7 @@ void main() {
       );
 
       await app.repository.seed(fixtureWardrobe);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(FloatingTabBar),
-          matching: find.text('Outfits'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await openTab(tester, 'Outfits');
       expect(checklist, findsNothing);
       expect(shownIds(tester), fixtureIdea(0));
       expect(find.text(everyday.label), findsOneWidget);
@@ -1040,7 +1075,18 @@ void main() {
       await tester.tap(card);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text(firstLabel(shownOutfit(tester))), findsOne);
+      // Whole words: a label too wide shrinks rather than breaking mid-word.
+      for (final piece in shownOutfit(tester).pieces) {
+        final label = piece.category.label;
+        expect(
+          tester
+              .renderObject<RenderParagraph>(find.text(label))
+              .getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: label.length),
+              ),
+          hasLength(1),
+        );
+      }
 
       await tester.tap(find.text(everyday.label));
       await tester.pumpAndSettle();

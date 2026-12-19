@@ -77,6 +77,20 @@ class OutfitDeckController extends AsyncNotifier<OutfitDeckState> {
       debugPrint('Outfit position not saved: $error');
     }
   }
+
+  /// Saves the shown outfit and moves to the next idea.
+  Future<void> save() async {
+    final ids = state.value?.current?.ids;
+    if (ids == null) return;
+    // First, since the deck shows the next card as soon as the swipe ends.
+    final advanced = advance();
+    try {
+      await ref.read(savedOutfitsRepositoryProvider).save(ids);
+    } on Exception catch (error) {
+      debugPrint('Outfit not saved: $error');
+    }
+    await advanced;
+  }
 }
 
 /// Ends a build a newer one replaced; Riverpod discards its result.

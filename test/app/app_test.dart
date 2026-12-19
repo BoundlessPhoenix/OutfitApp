@@ -29,11 +29,6 @@ Future<void> pumpApp(WidgetTester tester, {List<ClothingItem>? items}) async {
   await tester.pumpAndSettle();
 }
 
-Finder tabBarItem(String label) => find.descendant(
-  of: find.byType(FloatingTabBar),
-  matching: find.text(label),
-);
-
 void main() {
   setUp(() => OutfitDeck.nudged = true);
 
@@ -59,8 +54,7 @@ void main() {
       'Outfits': OutfitsScreen,
     };
     for (final MapEntry(key: label, value: type) in screens.entries) {
-      await tester.tap(tabBarItem(label));
-      await tester.pumpAndSettle();
+      await openTab(tester, label);
       expect(find.byType(type), findsOneWidget, reason: label);
     }
   });
@@ -74,8 +68,7 @@ void main() {
       await pumpApp(tester);
 
       for (final tab in [...appTabs.skip(1), appTabs.first]) {
-        await tester.tap(tabBarItem(tab.label));
-        await tester.pumpAndSettle();
+        await openTab(tester, tab.label);
         expect(tester.takeException(), isNull, reason: tab.label);
       }
     });
@@ -93,10 +86,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(interview.label), findsOneWidget);
 
-    await tester.tap(tabBarItem('Wardrobe'));
-    await tester.pumpAndSettle();
-    await tester.tap(tabBarItem('Outfits'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Wardrobe');
+    await openTab(tester, 'Outfits');
 
     expect(find.text(interview.label), findsOneWidget);
   });
@@ -119,8 +110,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(tabBarItem('Settings'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Settings');
     Brightness brightness() => CupertinoTheme.brightnessOf(
       tester.element(find.byType(SettingsScreen)),
     );
@@ -151,8 +141,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(tabBarItem('Settings'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Settings');
 
     final pill = tester.getRect(find.byType(ThemeToggle));
     await tester.dragFrom(
@@ -171,8 +160,7 @@ void main() {
   testWidgets('Wardrobe has "Add a Piece" but no nav-bar plus', (tester) async {
     // Empty, so the grid's own plus tile isn't there to confuse the check.
     await pumpApp(tester, items: const []);
-    await tester.tap(tabBarItem('Wardrobe'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Wardrobe');
 
     expect(find.text('Add a Piece'), findsOneWidget);
     // The only plus is the one on the Add a Piece button itself.
@@ -191,8 +179,7 @@ void main() {
       tester,
     ) async {
       await pumpApp(tester);
-      await tester.tap(tabBarItem('Wardrobe'));
-      await tester.pumpAndSettle();
+      await openTab(tester, 'Wardrobe');
       int highlighted() => tester
           .widget<FloatingTabBar>(find.byType(FloatingTabBar))
           .currentIndex;
@@ -220,18 +207,15 @@ void main() {
 
   testWidgets('tapping a far tab after swiping lands on it', (tester) async {
     await pumpApp(tester);
-    await tester.tap(tabBarItem('Settings'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Settings');
     await tester.dragFrom(const Offset(80, 600), const Offset(250, 0));
     await tester.pumpAndSettle();
     expect(find.byType(SavedScreen), findsOneWidget);
 
-    await tester.tap(tabBarItem('Outfits'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Outfits');
     expect(find.byType(OutfitsScreen), findsOneWidget);
 
-    await tester.tap(tabBarItem('Settings'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Settings');
     expect(find.byType(SettingsScreen), findsOneWidget);
   });
   for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
@@ -292,8 +276,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(tabBarItem('Wardrobe'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Wardrobe');
 
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     await tester.sendEventToBinding(pointer.hover(const Offset(200, 300)));
@@ -307,8 +290,7 @@ void main() {
       2,
     );
 
-    await tester.tap(tabBarItem('Outfits'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Outfits');
     expect(find.byType(OutfitsScreen), findsOneWidget);
   });
 
@@ -362,8 +344,7 @@ void main() {
 
     testWidgets('the highlight follows the page mid-swipe', (tester) async {
       await pumpApp(tester);
-      await tester.tap(tabBarItem('Wardrobe'));
-      await tester.pumpAndSettle();
+      await openTab(tester, 'Wardrobe');
       final wardrobe = highlight(tester);
       expect(
         wardrobe.center.dx,
@@ -396,8 +377,7 @@ void main() {
           tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
         );
         await pumpApp(tester);
-        await tester.tap(tabBarItem('Wardrobe'));
-        await tester.pumpAndSettle();
+        await openTab(tester, 'Wardrobe');
 
         final gesture = await tester.startGesture(const Offset(320, 300));
         await gesture.moveBy(const Offset(-20, 0));
@@ -435,8 +415,7 @@ void main() {
         tab('Saved', selected: false),
       );
 
-      await tester.tap(tabBarItem('Saved'));
-      await tester.pumpAndSettle();
+      await openTab(tester, 'Saved');
       expect(
         tester.getSemantics(tabBarItem('Saved')),
         tab('Saved', selected: true),
@@ -446,10 +425,8 @@ void main() {
 
     testWidgets('tapping the current tab again stays on it', (tester) async {
       await pumpApp(tester);
-      await tester.tap(tabBarItem('Wardrobe'));
-      await tester.pumpAndSettle();
-      await tester.tap(tabBarItem('Wardrobe'));
-      await tester.pumpAndSettle();
+      await openTab(tester, 'Wardrobe');
+      await openTab(tester, 'Wardrobe');
       expect(find.byType(WardrobeScreen), findsOneWidget);
     });
 
@@ -469,8 +446,7 @@ void main() {
       tester,
     ) async {
       await pumpApp(tester);
-      await tester.tap(tabBarItem('Settings'));
-      await tester.pumpAndSettle();
+      await openTab(tester, 'Settings');
       expect(find.text('Light Mode'), findsOneWidget);
       expect(find.text('Dark Mode'), findsNothing);
 
@@ -489,8 +465,7 @@ void main() {
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
       await pumpApp(tester);
-      await tester.tap(tabBarItem('Settings'));
-      await tester.pumpAndSettle();
+      await openTab(tester, 'Settings');
 
       await tester.tap(find.byType(ThemeToggle));
       await tester.pump();

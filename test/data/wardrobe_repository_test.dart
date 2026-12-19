@@ -6,6 +6,7 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfit_app/data/database/app_database.dart';
+import 'package:outfit_app/data/saved_outfits_repository.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
 import 'package:outfit_app/data/storage/photo_hash.dart';
 import 'package:outfit_app/data/storage/staged_piece.dart';
@@ -223,9 +224,13 @@ void main() {
     );
   });
 
-  test('deleteItem removes the row and the folder only', () async {
+  test('deleteItem removes only its row, folder and outfits', () async {
     await add('p1', ClothingCategory.top);
     final other = await add('p2', ClothingCategory.bottom);
+    final saved = SavedOutfitsRepository(db, clock: () => now);
+    await saved.save(['p1', 'p2']);
+    await saved.save(['p11', 'p2']);
+    await saved.save(['p2', 'p3']);
 
     await repo.deleteItem('p1');
 
@@ -233,6 +238,19 @@ void main() {
     expect(Directory(storage.itemDir('p1')).existsSync(), isFalse);
     expect(await repo.getItem('p2'), other);
     expect(File(storage.absolute(other.imagePath)).existsSync(), isTrue);
+    expect(await saved.watchIds().first, ['p11,p2', 'p2,p3']);
+  });
+
+  test('a failed deleteItem keeps the saved outfits wearing it', () async {
+    await add('p1', ClothingCategory.top);
+    final saved = SavedOutfitsRepository(db, clock: () => now);
+    await saved.save(['p1', 'p2']);
+    await db.customStatement(
+      "CREATE TRIGGER t BEFORE DELETE ON clothing_items BEGIN SELECT RAISE(ABORT,'full'); END",
+    );
+
+    await expectLater(repo.deleteItem('p1'), throwsA(isA<SqliteException>()));
+    expect(await saved.watchIds().first, ['p1,p2']);
   });
 
   test('stores the pinned category code', () async {

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:outfit_app/app/app.dart';
+import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/widgets/cutout_image.dart';
 import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
@@ -83,6 +84,16 @@ Future<TestApp> pumpTestApp(
     await db.close();
   });
   return app;
+}
+
+Finder tabBarItem(String label) => find.descendant(
+  of: find.byType(FloatingTabBar),
+  matching: find.text(label),
+);
+
+Future<void> openTab(WidgetTester tester, String label) async {
+  await tester.tap(tabBarItem(label));
+  await tester.pumpAndSettle();
 }
 
 /// The database, repository and picture fakes, for pumping a single screen.
@@ -210,7 +221,7 @@ class FakeWardrobeRepository extends WardrobeRepository {
   Future<void> deleteItem(String id) async {
     if (failWith case final error?) throw error;
     deleted.add(id);
-    await (db.delete(db.clothingItems)..where((t) => t.id.equals(id))).go();
+    await deletePieceRows(id);
   }
 
   @override

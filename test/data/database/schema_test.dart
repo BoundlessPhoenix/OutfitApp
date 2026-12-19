@@ -12,10 +12,10 @@ void main() {
     await db.validateDatabaseSchema();
   });
 
-  test('the code matches the committed schema v2', () async {
+  test('the code matches the committed schema v3', () async {
     final verifier = SchemaVerifier(GeneratedHelper());
-    final db = AppDatabase(await verifier.startAt(2));
+    final db = AppDatabase(await verifier.startAt(3));
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 2);
+    await verifier.migrateAndValidate(db, 3);
   });
 }

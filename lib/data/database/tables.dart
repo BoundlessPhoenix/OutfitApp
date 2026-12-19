@@ -27,3 +27,13 @@ class AppSettings extends Table {
   @override
   Set<Column<Object>> get primaryKey => {key};
 }
+
+@DataClassName('SavedOutfitRow')
+class SavedOutfits extends Table {
+  // The piece ids sorted by code unit and comma-joined, so a combination is saved once.
+  TextColumn get pieceIds => text()();
+  DateTimeColumn get savedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {pieceIds};
+}

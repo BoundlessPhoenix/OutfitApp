@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfit_app/app/app_brightness.dart';
-import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/theme_crossfade.dart';
 import 'package:outfit_app/app/widgets/theme_toggle.dart';
@@ -21,13 +20,7 @@ Future<void> pumpSettings(WidgetTester tester) async {
   addTearDown(tester.view.reset);
   await pumpTestApp(tester, items: fixtureWardrobe, outfitSeed: fixtureSeed);
   await tester.pumpAndSettle();
-  await tester.tap(
-    find.descendant(
-      of: find.byType(FloatingTabBar),
-      matching: find.text('Settings'),
-    ),
-  );
-  await tester.pumpAndSettle();
+  await openTab(tester, 'Settings');
 }
 
 final overlay = find.descendant(
