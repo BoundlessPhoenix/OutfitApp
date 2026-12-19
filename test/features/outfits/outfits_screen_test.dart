@@ -30,7 +30,7 @@ import 'package:outfit_app/features/wardrobe/add_piece/add_piece_screen.dart';
 import 'package:outfit_app/features/wardrobe/category_ui.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
 import 'package:outfit_app/platform/photo_source.dart';
-import 'package:outfit_engine/outfit_engine.dart';
+import 'package:outfit_engine/outfit_engine.dart' hide Occasion;
 
 import '../../helpers/fixture_wardrobe.dart';
 import '../../helpers/test_app.dart';
