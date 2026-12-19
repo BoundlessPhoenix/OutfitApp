@@ -92,10 +92,10 @@ final class _Cluster {
 }
 
 // L counts half, so shading spreads a cluster instead of splitting it.
-int _distance(int l1, int a1, int b1, int l2, int a2, int b2) {
-  final dl = l1 - l2;
-  final da = a1 - a2;
-  final db = b1 - b2;
+int _distance(int l, int a, int b, _Cluster c) {
+  final dl = l - c.l;
+  final da = a - c.a;
+  final db = b - c.b;
   return ((dl * dl) >> 2) + da * da + db * db;
 }
 
@@ -110,7 +110,6 @@ int _roundDiv(int sum, int n) =>
 ) {
   final n = interior.length;
   final labels = Int8List(n)..fillRange(0, n, -1);
-  if (total == 0) return (<_Cluster>[], labels);
 
   // Seeds: means of the fullest (L, a, b) bins of 8x16x16, far enough apart.
   int clamp(int v, int max) => v < 0 ? 0 : (v > max ? max : v);
@@ -147,7 +146,7 @@ int _roundDiv(int sum, int n) =>
     final a = _roundDiv(binSum[bin * 3 + 1], count);
     final b = _roundDiv(binSum[bin * 3 + 2], count);
     if (centres.every(
-      (c) => _distance(l, a, b, c.l, c.a, c.b) >= _seedDistance * _seedDistance,
+      (c) => _distance(l, a, b, c) >= _seedDistance * _seedDistance,
     )) {
       centres.add(_Cluster(l, a, b));
     }
@@ -161,15 +160,7 @@ int _roundDiv(int sum, int n) =>
       var best = 0;
       var bestDistance = -1;
       for (var c = 0; c < centres.length; c++) {
-        final centre = centres[c];
-        final d = _distance(
-          lab[p],
-          lab[p + 1],
-          lab[p + 2],
-          centre.l,
-          centre.a,
-          centre.b,
-        );
+        final d = _distance(lab[p], lab[p + 1], lab[p + 2], centres[c]);
         if (bestDistance < 0 || d < bestDistance) {
           bestDistance = d;
           best = c;
@@ -211,7 +202,7 @@ int _roundDiv(int sum, int n) =>
       for (var j = i + 1; j < centres.length; j++) {
         final x = centres[i];
         final y = centres[j];
-        final d = _distance(x.l, x.a, x.b, y.l, y.a, y.b);
+        final d = _distance(x.l, x.a, x.b, y);
         if (d >= _mergeDistance * _mergeDistance && !_sameInShade(x, y)) {
           continue;
         }
