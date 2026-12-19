@@ -60,7 +60,6 @@ class _SavedOutfitScreenState extends ConsumerState<SavedOutfitScreen> {
       navigationBar: CupertinoNavigationBar(
         previousPageTitle: 'Saved',
         border: AppTheme.barBorder(context),
-        middle: const Text('Outfit'),
       ),
       child: saved == null
           ? const SizedBox.shrink()
