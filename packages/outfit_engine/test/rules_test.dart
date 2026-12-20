@@ -6,6 +6,7 @@ import 'support/fixture_wardrobes.dart';
 final whiteTee = piece('white-tee', .tShirt, .white);
 final redTee = piece('red-tee', .tShirt, .red);
 final jeans = piece('jeans', .jeans, .denim);
+final redJeans = piece('red-jeans', .jeans, .red);
 final khakis = piece('khakis', .chinos, .khaki);
 final sageChinos = piece('sage-chinos', .chinos, .sage);
 final navyChinos = piece('navy-chinos', .chinos, .navy);
@@ -60,6 +61,12 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
       '-10 color.clash: '
           'The red casual shirt clashes with the pink chinos or khakis.',
     ],
+  ),
+  (
+    'color.clash',
+    [piece('hot-pink-tank', .tankTop, .hotPink), redJeans],
+    .everyday,
+    ['-10 color.clash: The hot pink tank top clashes with the red jeans.'],
   ),
   (
     'occasion.off',
@@ -197,21 +204,24 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
   ),
   (
     'color.clashMinor',
-    [
-      whiteTee,
-      piece('red-jeans', .jeans, .red),
-      piece('pink-sneakers', .sneakers, .pink),
-    ],
+    [whiteTee, redJeans, piece('hot-pink-sneakers', .sneakers, .hotPink)],
     .everyday,
-    ['-8 color.clashMinor: The red jeans clash with the pink sneakers.'],
+    ['-8 color.clashMinor: The red jeans clash with the hot pink sneakers.'],
   ),
   (
     'color.brights',
-    [redTee, piece('blue-chinos', .chinos, .blue)],
+    [
+      redTee,
+      piece('green-chinos', .chinos, .green),
+      piece('blue-sneakers', .sneakers, .blue),
+    ],
     .everyday,
     [
       '-6 color.brights: '
-          'The red t-shirt and the blue chinos or khakis compete.',
+          'The red t-shirt and the green chinos or khakis compete.',
+      '-6 color.brights: The red t-shirt and the blue sneakers compete.',
+      '-6 color.brights: '
+          'The green chinos or khakis and the blue sneakers compete.',
     ],
   ),
   (
