@@ -264,6 +264,7 @@ bool _sameInShade(_Cluster x, _Cluster y) {
   // 3x3 mode filter of the labels; a tie keeps the pixel's own label.
   final filtered = Int8List(w * h)..fillRange(0, w * h, -1);
   final votes = Int32List(clusterCount);
+  final counts = Int32List(clusterCount);
   for (var y = 0; y < h; y++) {
     for (var x = 0; x < w; x++) {
       final i = y * w + x;
@@ -282,6 +283,7 @@ bool _sameInShade(_Cluster x, _Cluster y) {
         if (votes[c] > votes[best]) best = c;
       }
       filtered[i] = best;
+      counts[best]++;
     }
   }
   var pairs = 0;
@@ -309,15 +311,10 @@ bool _sameInShade(_Cluster x, _Cluster y) {
     }
   }
   // Label boundary over 4 sqrt(pixels outside the main color): one blob is about 100.
-  final counts = Int32List(clusterCount);
   var core = 0;
-  for (final label in filtered) {
-    if (label < 0) continue;
-    core++;
-    counts[label]++;
-  }
   var dominant = 0;
   for (final count in counts) {
+    core += count;
     if (count > dominant) dominant = count;
   }
   final root = isqrt(core - dominant);
@@ -349,6 +346,7 @@ bool _sameInShade(_Cluster x, _Cluster y) {
   // Runs per row, ignoring gaps and runs under 3% of the box width.
   final minGap = bw * 300 ~/ 10000 + 1;
   final runs = Int32List(bh);
+  var twoRun = 0;
   for (var r = 0; r < bh; r++) {
     final row = (y0 + r) * w;
     var count = 0;
@@ -366,6 +364,7 @@ bool _sameInShade(_Cluster x, _Cluster y) {
     }
     if (start >= 0 && last - start + 1 >= minGap) count++;
     runs[r] = count;
+    if (count >= 2) twoRun++;
   }
   // Legs: the lowest unbroken stretch of 2+-run rows (5% slack), from 3% above the hem.
   var legStart = bh;
@@ -378,10 +377,6 @@ bool _sameInShade(_Cluster x, _Cluster y) {
     } else if (++misses > slack) {
       break;
     }
-  }
-  var twoRun = 0;
-  for (final count in runs) {
-    if (count >= 2) twoRun++;
   }
   return (
     bh * 100 ~/ bw,
