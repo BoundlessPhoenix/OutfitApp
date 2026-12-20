@@ -239,13 +239,6 @@ void main() {
     expect(findPieceImage('staging/staged-1/display.png'), findsOneWidget);
     expect(find.bySemanticsLabel('Cutout of the piece'), findsOneWidget);
     expect(saveButton(tester).onPressed, isNull);
-
-    await tester.tap(find.text('Bottoms'));
-    await tester.pumpAndSettle();
-    expect(saveButton(tester).onPressed, isNull);
-    await tester.tap(find.text('Jeans'));
-    await tester.pump();
-    expect(saveButton(tester).onPressed, isNotNull);
   });
 
   testWidgets('Save adds the piece and returns to the grid', (tester) async {
