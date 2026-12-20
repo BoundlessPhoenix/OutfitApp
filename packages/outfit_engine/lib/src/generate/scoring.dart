@@ -62,9 +62,9 @@ final class Profile {
   static int _gap(GarmentType type, Occasion occasion) {
     final gap = type.level.gap(occasion.level);
     // A short bottom below the occasion is off, never just a stretch.
-    return gap > 0 &&
-            type.category == ClothingCategory.bottom &&
-            type.length == GarmentLength.short
+    return type.category == ClothingCategory.bottom &&
+            type.length == GarmentLength.short &&
+            type.level.max < occasion.level.min
         ? gap + 1
         : gap;
   }
