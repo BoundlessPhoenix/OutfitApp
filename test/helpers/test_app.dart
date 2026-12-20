@@ -14,7 +14,6 @@ import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
 import 'package:outfit_app/data/imaging/piece_analyzer.dart';
 import 'package:outfit_app/data/providers.dart';
-import 'package:outfit_app/data/settings_repository.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
 import 'package:outfit_app/data/storage/cutout_runner.dart';
 import 'package:outfit_app/data/storage/staged_piece.dart';
@@ -50,8 +49,6 @@ Future<TestApp> pumpTestApp(
   FakePhotoSource? photos,
   FakeCutoutRunner? runner,
   Size? size,
-  int? outfitSeed,
-  int? outfitIndex,
 }) async {
   if (size != null) {
     tester.view.physicalSize = size;
@@ -61,7 +58,6 @@ Future<TestApp> pumpTestApp(
   final db = openTestDatabase();
   final repository = FakeWardrobeRepository(db);
   await repository.seed(items);
-  await saveOutfitPosition(db, seed: outfitSeed, index: outfitIndex);
   final app = TestApp(
     db: db,
     repository: repository,
@@ -109,21 +105,6 @@ List<Override> testOverrides(
   ),
   pieceImageProvider.overrideWithValue(FakePieceImage.new),
 ];
-
-/// Stores the outfit seed and position as if an earlier run had saved them.
-Future<void> saveOutfitPosition(AppDatabase db, {int? seed, int? index}) async {
-  for (final (key, value) in [
-    (SettingsRepository.outfitSeedKey, seed),
-    (SettingsRepository.outfitIndexKey, index),
-  ]) {
-    if (value == null) continue;
-    await db
-        .into(db.appSettings)
-        .insertOnConflictUpdate(
-          AppSettingsCompanion.insert(key: key, value: '$value'),
-        );
-  }
-}
 
 /// An empty in-memory database whose streams close with it.
 AppDatabase openTestDatabase() => AppDatabase(

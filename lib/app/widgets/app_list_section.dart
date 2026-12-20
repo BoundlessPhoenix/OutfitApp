@@ -65,15 +65,18 @@ class AppDestructiveRow extends StatelessWidget {
 
 /// A row's right-hand value; capped so large text truncates instead of overflowing.
 class AppListValue extends StatelessWidget {
-  const AppListValue(this.text, {super.key});
+  const AppListValue(this.text, {super.key, this.widthShare = 0.4});
 
   final String text;
+
+  /// The most of the screen's width the value may take.
+  final double widthShare;
 
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+        maxWidth: MediaQuery.sizeOf(context).width * widthShare,
       ),
       child: Text(
         text,

@@ -1,13 +1,16 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/add_piece_button.dart';
+import 'package:outfit_app/app/widgets/app_button.dart';
 import 'package:outfit_app/app/widgets/empty_state.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_actions.dart';
 import 'package:outfit_engine/outfit_engine.dart';
 
-/// Outfits' empty state: plain text saying what to add for a first outfit.
+/// Outfits' empty state: what to add for a first outfit, or that pieces need a type.
 class OutfitNeedsSliver extends ConsumerWidget {
   const OutfitNeedsSliver({super.key});
 
@@ -20,6 +23,20 @@ class OutfitNeedsSliver extends ConsumerWidget {
     );
     final hasTop = owned.contains(ClothingCategory.top);
     final hasBottoms = owned.contains(ClothingCategory.bottom);
+    // Shown only when typed pieces make no outfit, so these pieces can't all have a type.
+    if (hasTop && hasBottoms || owned.contains(ClothingCategory.dress)) {
+      return EmptyStateSliver(
+        icon: CupertinoIcons.exclamationmark_circle_fill,
+        iconColor: AppColors.warning,
+        title: 'Choose a Type for Each Piece',
+        message: 'Outfits only use pieces with a type. Tap a marked piece in your wardrobe to choose one.',
+        action: AppButton(
+          label: 'Open Wardrobe',
+          kind: AppButtonKind.accentTinted,
+          onPressed: () => context.go(AppRoutes.wardrobe),
+        ),
+      );
+    }
     return EmptyStateSliver(
       title: hasTop || hasBottoms ? 'Almost There' : 'Add Your Clothes',
       detail: OutfitNeeds(firstChoice: outfitNeedsFirstChoice(owned)),

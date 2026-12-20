@@ -92,7 +92,6 @@ void main() {
       tester,
       size: _phone,
       items: fixtureWardrobe,
-      outfitSeed: fixtureSeed,
       photos: photos,
     );
     await goDark(tester);
