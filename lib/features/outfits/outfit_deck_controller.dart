@@ -30,18 +30,17 @@ final class OutfitDeckState {
   }
 
   OutfitDeckState._(this._ranking, this._byId, this._saved, this._index)
-    : current = _view(_ranking.ideaAt(_index), _byId),
-      next = _view(
-        _ranking.ideaAt(_unsavedFrom(_ranking, _saved, _index + 1)),
-        _byId,
-      );
+    : current = _view(_ranking.ideaAt(_index), _byId);
 
   final OutfitRanking _ranking;
   final Map<String, ClothingItem> _byId;
   final Set<String> _saved;
   final int _index;
   final OutfitView? current;
-  final OutfitView? next;
+
+  /// The idea after a save, so never [current] while there are others.
+  OutfitView? get next =>
+      current == null ? null : advanced(saving: true).current;
 
   /// The next idea that isn't saved, saving [current] first if [saving].
   OutfitDeckState advanced({bool saving = false}) {
@@ -61,7 +60,7 @@ final class OutfitDeckState {
       final at = (from + i) % ideas.length;
       if (!saved.contains(savedOutfitId(ideas[at].ids))) return at;
     }
-    return ideas.isEmpty ? 0 : from % ideas.length;
+    return from;
   }
 
   static OutfitView? _view(OutfitIdea? idea, Map<String, ClothingItem> byId) =>

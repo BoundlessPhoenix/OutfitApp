@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfit_app/data/database/converters.dart';
+import 'package:outfit_app/data/imaging/piece_analyzer.dart';
 import 'package:outfit_engine/outfit_engine.dart';
 
 import '../../helpers/test_app.dart';
@@ -95,6 +96,8 @@ void main() {
         json.replaceFirst('"edge":643', '"edge":"643"'),
         json.replaceFirst('"srgb"', '"adobe"'),
         json.replaceFirst('"share":900', '"shares":900'),
+        json.replaceFirst('"share":900', '"share":0'),
+        json.replaceFirst('"l":3900', '"l":-1'),
       ]) {
         expect(converter.fromSql(bad), isNull, reason: bad);
       }
@@ -116,7 +119,7 @@ void main() {
 
       expect(await db.select(db.clothingItems).get(), unorderedEquals(items));
       expect(await read(), {
-        'polo': (GarmentType.polo, analysis, 1),
+        'polo': (GarmentType.polo, analysis, analysisVersion),
         'odd': (null, null, null),
         'plain': (null, null, null),
       });
@@ -130,7 +133,7 @@ void main() {
       await db.customStatement(
         "UPDATE clothing_items SET analysis = '{' WHERE id = 'polo'",
       );
-      expect((await read())['polo'], (GarmentType.polo, null, 1));
+      expect((await read())['polo'], (GarmentType.polo, null, analysisVersion));
     });
   });
 }

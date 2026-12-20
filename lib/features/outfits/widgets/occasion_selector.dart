@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/app_pill.dart';
 import 'package:outfit_app/app/widgets/app_sheet.dart';
 import 'package:outfit_app/features/outfits/occasions.dart';
 import 'package:outfit_engine/outfit_engine.dart';
@@ -21,7 +22,7 @@ class OccasionSelector extends StatelessWidget {
       container: true,
       label: 'Occasion',
       hint: 'Opens the list of occasions',
-      child: _Pill(
+      child: AppPill(
         icon: occasion.icon,
         label: occasion.label,
         trailing: CupertinoIcons.chevron_down,
@@ -63,75 +64,10 @@ class ScorePill extends StatelessWidget {
       label: '$label, why this outfit',
       excludeSemantics: true,
       onTap: () => _showWhy(context),
-      child: _Pill(
+      child: AppPill(
         icon: CupertinoIcons.info_circle,
         label: label,
         onPressed: () => _showWhy(context),
-      ),
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({
-    required this.icon,
-    required this.label,
-    this.trailing,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String label;
-  final IconData? trailing;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final secondary = AppColors.secondaryText.resolveFrom(context);
-    final trailing = this.trailing;
-    return CupertinoButton(
-      padding: EdgeInsets.zero,
-      minimumSize: const Size.square(AppSizes.minTapTarget),
-      onPressed: onPressed,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: AppSizes.chipHeight),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.chipBackground.resolveFrom(context),
-          borderRadius: BorderRadius.circular(AppRadius.chip),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: scaler.scale(AppIconSize.inline),
-              color: secondary,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Flexible(
-              child: Text(
-                label,
-                style: AppText.subheadline(context).copyWith(
-                  color: AppColors.primaryText.resolveFrom(context),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            if (trailing != null) ...[
-              const SizedBox(width: AppSpacing.xs),
-              Icon(
-                trailing,
-                size: scaler.scale(AppIconSize.chevron),
-                color: secondary,
-              ),
-            ],
-          ],
-        ),
       ),
     );
   }

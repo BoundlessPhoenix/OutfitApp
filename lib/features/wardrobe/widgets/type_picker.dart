@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/app_pill.dart';
 import 'package:outfit_app/app/widgets/app_sheet.dart';
 import 'package:outfit_app/features/wardrobe/widgets/category_picker.dart';
 import 'package:outfit_engine/outfit_engine.dart';
@@ -46,7 +47,6 @@ class _TypePickerState extends State<TypePicker> {
     );
   });
 
-  // Every tile and chip clicks when tapped.
   static ValueChanged<T>? _clicking<T>(ValueChanged<T>? onSelected) =>
       onSelected == null
       ? null
@@ -179,7 +179,6 @@ class _TypeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppColors.accent.resolveFrom(context);
     final onTap = onSelected == null ? null : () => onSelected!(type);
     return Semantics(
       button: true,
@@ -189,38 +188,12 @@ class _TypeChip extends StatelessWidget {
       label: type.label,
       excludeSemantics: true,
       onTap: onTap,
-      child: CupertinoButton(
-        padding: EdgeInsets.zero,
-        minimumSize: const Size.square(AppSizes.minTapTarget),
+      child: AppPill(
+        label: type.label,
+        selected: selected,
+        // Keeps rows apart once large text makes chips taller than the tap target.
+        margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
         onPressed: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: AppSizes.chipHeight),
-          // Keeps rows apart once large text makes chips taller than the tap target.
-          margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
-          ),
-          decoration: BoxDecoration(
-            color: (selected ? AppColors.accentTint : AppColors.chipBackground)
-                .resolveFrom(context),
-            borderRadius: BorderRadius.circular(AppRadius.chip),
-            // Same width unselected, so selecting never reflows the row; the border is the non-colour cue.
-            border: Border.all(
-              color: selected ? accent : accent.withValues(alpha: 0),
-              width: AppSheet.selectedBorder,
-            ),
-          ),
-          child: Text(
-            type.label,
-            style: AppText.subheadline(context).copyWith(
-              color: selected
-                  ? accent
-                  : AppColors.primaryText.resolveFrom(context),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
       ),
     );
   }

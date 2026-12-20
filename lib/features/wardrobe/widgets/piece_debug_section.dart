@@ -67,7 +67,7 @@ List<(String, String, Color?)> pieceDebugRows(ClothingItem item) {
     ('Category', item.category.label, null),
     ('Type', type?.label ?? 'Not Set', null),
     if (colors == null || colors.isEmpty)
-      ('Main Color', measured((_) => 'None'), null)
+      ('Main Color', analysis == null ? 'Not Analyzed Yet' : 'None', null)
     else
       for (final (i, named) in colors.indexed)
         (
