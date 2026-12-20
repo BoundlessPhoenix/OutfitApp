@@ -1,7 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/theme.dart';
 
-/// Inset-grouped list section on the app's own surfaces.
+/// Inset-grouped list section on the app's own surfaces, for rows without leading icons.
 class AppListSection extends StatelessWidget {
   const AppListSection({
     super.key,
@@ -25,6 +25,9 @@ class AppListSection extends StatelessWidget {
       header: header == null ? null : Text(header),
       footer: footer,
       margin: margin,
+      // Separators start under the titles, which CupertinoListTile insets by 20.
+      dividerMargin: 20,
+      additionalDividerMargin: 0,
       backgroundColor: AppColors.pageBackground.resolveFrom(context),
       separatorColor: AppColors.separator.resolveFrom(context),
       decoration: BoxDecoration(
