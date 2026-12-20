@@ -48,7 +48,12 @@ final class Profile {
       category != ClothingCategory.shoes &&
       category != ClothingCategory.accessory;
 
-  bool has(GarmentFact fact) => piece.type.facts.contains(fact);
+  late final int _facts = piece.type.facts.fold(
+    0,
+    (bits, fact) => bits | 1 << fact.index,
+  );
+
+  bool has(GarmentFact fact) => _facts & 1 << fact.index != 0;
 
   bool sameLook(Profile other) => other.type == type && other.main == main;
 
