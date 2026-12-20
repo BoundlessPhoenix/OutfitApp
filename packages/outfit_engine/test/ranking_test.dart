@@ -186,6 +186,29 @@ void main() {
     }
   });
 
+  test('a suit jacket goes only over a dress shirt or blouse, and a polo or '
+      'casual shirt never leads a job interview', () {
+    for (final idea in fixtureIdeas.expand((ideas) => ideas)) {
+      if (idea.pieces.any((p) => p.type == .suitJacket)) {
+        expect(
+          idea.pieces.where((p) => p.type == .dressShirt || p.type == .blouse),
+          hasLength(1),
+        );
+      }
+    }
+    expect(
+      rank([
+        piece('blazer', .blazer, .navy),
+        piece('polo', .polo, .lightBlue),
+        piece('oxford', .casualShirt, .lightBlue),
+        dressShirt,
+        piece('khakis', .chinos, .khaki),
+        piece('loafers', .loafers, .brown),
+      ], .jobInterview).first.ids,
+      ['dress-shirt', 'khakis', 'loafers'],
+    );
+  });
+
   test('ideaAt wraps around, and no top with bottoms or dress gives no '
       'ideas', () {
     final ranking = OutfitRanking(menswear, .everyday);

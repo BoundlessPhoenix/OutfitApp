@@ -103,7 +103,7 @@ void main() {
     expect(first(noJacket, .everyday).score, 4);
   });
 
-  test('good: a polo with khakis', () {
+  test('good: a polo with khakis, but a stretch for a job interview', () {
     final everyday = first(poloOutfit, .everyday);
     expect(everyday.ids, ids(poloOutfit));
     expect(lines(everyday), [
@@ -115,11 +115,13 @@ void main() {
     expect(everyday.score, 15);
 
     final interview = first(poloOutfit, .jobInterview);
-    expect(lines(interview), [
-      ...lines(everyday),
-      '+1 occasion.shoes: The brown loafers suit the occasion.',
-    ]);
-    expect(interview.score, 16);
+    expect(
+      lines(interview),
+      contains(
+        '-6 occasion.stretch: The navy polo is a stretch for the occasion.',
+      ),
+    );
+    expect(interview.score, 4);
   });
 
   test('good: a grey sweatshirt with jeans, but not for a job interview', () {
