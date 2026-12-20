@@ -40,7 +40,8 @@ class PieceDebugSection extends StatelessWidget {
                       ),
                     ),
                   ),
-                AppListValue(value),
+                // Long values ("Smart Casual to Business") only sit beside short titles.
+                AppListValue(value, widthShare: 0.6),
               ],
             ),
           ),
