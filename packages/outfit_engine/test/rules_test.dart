@@ -415,7 +415,7 @@ void main() {
     final tie = piece('tie', .tie, .burgundy);
     final otherTops = [
       piece('blouse', .blouse, .white),
-      piece('oxford', .casualShirt, .lightBlue),
+      piece('oxford', .casualShirt, .white),
       polo,
     ];
     final wardrobe = [
