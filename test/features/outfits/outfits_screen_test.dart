@@ -6,7 +6,6 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:outfit_app/app/debug_details.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/theme.dart';
@@ -132,11 +131,6 @@ Future<void> saveShown(WidgetTester tester) async {
   await tester.fling(card, const Offset(200, 0), 1500);
   await tester.pumpAndSettle();
 }
-
-void showDebugDetails(WidgetTester tester) =>
-    ProviderScope.containerOf(tester.element(find.byType(OutfitsScreen)))
-        .read(debugDetailsProvider.notifier)
-        .toggle();
 
 final skirt = testItem(
   'skirt-plaid',
@@ -733,7 +727,7 @@ void main() {
         final rest = tester.getRect(card);
         expect(find.byType(ScorePill), findsNothing);
 
-        showDebugDetails(tester);
+        toggleDebugDetails(tester);
         await tester.pump();
         final handle = tester.ensureSemantics();
         expect(
@@ -765,7 +759,7 @@ void main() {
       tester,
     ) async {
       await pumpOutfits(tester);
-      showDebugDetails(tester);
+      toggleDebugDetails(tester);
       await tester.pump();
       await skip(tester);
       expect(
@@ -773,7 +767,7 @@ void main() {
         findsOneWidget,
       );
 
-      showDebugDetails(tester);
+      toggleDebugDetails(tester);
       await tester.pump();
       expect(find.byType(ScorePill), findsNothing);
     });
@@ -1170,7 +1164,7 @@ void main() {
         );
       }
 
-      showDebugDetails(tester);
+      toggleDebugDetails(tester);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byType(ScorePill), findsOneWidget);

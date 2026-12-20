@@ -1,10 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:outfit_app/app/debug_details.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
-import 'package:outfit_app/features/wardrobe/piece_detail_screen.dart';
 import 'package:outfit_app/features/wardrobe/widgets/piece_debug_section.dart';
 import 'package:outfit_app/features/wardrobe/widgets/piece_tile.dart';
 import 'package:outfit_engine/outfit_engine.dart';
@@ -63,9 +60,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Debug Details'), findsNothing);
 
-    ProviderScope.containerOf(tester.element(find.byType(PieceDetailScreen)))
-        .read(debugDetailsProvider.notifier)
-        .toggle();
+    toggleDebugDetails(tester);
     await tester.pumpAndSettle();
     expect(find.text('Debug Details'), findsOneWidget);
     expect(_rows(tester), [

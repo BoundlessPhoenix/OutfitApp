@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:outfit_app/app/app.dart';
+import 'package:outfit_app/app/debug_details.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/widgets/cutout_image.dart';
 import 'package:outfit_app/data/database/app_database.dart';
@@ -92,6 +93,12 @@ Future<void> openTab(WidgetTester tester, String label) async {
   await tester.tap(tabBarItem(label));
   await tester.pumpAndSettle();
 }
+
+/// Flips the hidden debug details, as seven quick taps on Settings' Version row do.
+void toggleDebugDetails(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(CupertinoApp)))
+        .read(debugDetailsProvider.notifier)
+        .toggle();
 
 /// The database, repository and picture fakes, for pumping a single screen.
 List<Override> testOverrides(

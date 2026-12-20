@@ -3,10 +3,8 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:outfit_app/app/debug_details.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/shell/tab_shell.dart';
@@ -262,9 +260,7 @@ void main() {
           await pumpApp(tester);
           await openTab(tester, start);
           if (debug) {
-            ProviderScope.containerOf(tester.element(find.byType(screen)))
-                .read(debugDetailsProvider.notifier)
-                .toggle();
+            toggleDebugDetails(tester);
             await tester.pumpAndSettle();
             expect(find.byType(ScorePill), findsOneWidget);
           }
