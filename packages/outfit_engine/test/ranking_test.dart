@@ -209,6 +209,22 @@ void main() {
     );
   });
 
+  test('a job interview puts neutral bottoms before colorful ones', () {
+    expect(
+      idsOf(
+        rank([
+          piece('polo', .polo, .navy),
+          piece('pink-chinos', .chinos, .pink),
+          piece('khakis', .chinos, .khaki),
+        ], .jobInterview),
+      ),
+      [
+        ['polo', 'khakis'],
+        ['polo', 'pink-chinos'],
+      ],
+    );
+  });
+
   test('ideaAt wraps around, and no top with bottoms or dress gives no '
       'ideas', () {
     final ranking = OutfitRanking(menswear, .everyday);

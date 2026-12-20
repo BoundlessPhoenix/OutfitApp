@@ -224,9 +224,16 @@ void pairRules(Profile a, Profile b, Tally t) {
 /// The rules that read one piece alone.
 void soloRules(Profile p, Occasion occasion, Tally t) {
   if (p.type == GarmentType.tie) t.fire(StyleRule.tieCompletes);
+  final color = p.main;
+  // Bottoms and dresses are loud in any color but a neutral.
   if (occasion.loud != 0 &&
       p.isMain &&
-      (p.patterned || (p.main?.bright ?? false))) {
+      (p.patterned ||
+          (color != null &&
+              (p.category == ClothingCategory.bottom ||
+                      p.category == ClothingCategory.dress
+                  ? !color.neutral
+                  : color.bright)))) {
     t.fire(StyleRule.occasionLoud, a: p, points: occasion.loud);
   }
   if (occasion.waterproof != 0 && p.has(GarmentFact.waterproof)) {

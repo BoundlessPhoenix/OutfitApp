@@ -397,6 +397,15 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
     [],
   ),
   (
+    'occasion.loud',
+    [
+      piece('blue-dress-shirt', .dressShirt, .lightBlue),
+      piece('pink-chinos', .chinos, .pink),
+    ],
+    .jobInterview,
+    ['-3 occasion.loud: The pink chinos or khakis are loud for the occasion.'],
+  ),
+  (
     'occasion.waterproof',
     [piece('rain-jacket', .rainJacket, .yellow), whiteTee, jeans],
     .rainyDay,
