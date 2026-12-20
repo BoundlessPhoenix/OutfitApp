@@ -142,10 +142,23 @@ class WardrobeRepository {
   }
 
   /// Hashes the originals of pieces saved without a hash, once per instance; never throws.
-  Future<void> backfillPhotoHashes() => _backfill ??= _runBackfill();
+  Future<void> backfillPhotoHashes() => _backfill ??= _fillMissing(
+    (t) => t.photoHash.isNull(),
+    (row) => row.originalPath,
+    _hashFiles,
+    (hash) => ClothingItemsCompanion(photoHash: Value(hash)),
+  );
 
   /// Analyzes pieces with no or an older analysis, once per instance; never throws.
-  Future<void> analyzePieces() => _analysis ??= _runAnalysis();
+  Future<void> analyzePieces() => _analysis ??= _fillMissing(
+    _staleAnalysis,
+    (row) => row.imagePath,
+    _analyze,
+    (analysis) => ClothingItemsCompanion(
+      analysis: Value(analysis),
+      analysisVersion: const Value(analysisVersion),
+    ),
+  );
 
   /// The staged `original.jpg`'s hash, or null if it can't be read.
   @protected
@@ -203,30 +216,6 @@ class WardrobeRepository {
     return (await query.get()).isNotEmpty;
   }
 
-  Future<void> _runBackfill() async {
-    try {
-      final query = _db.select(_db.clothingItems)
-        ..where((t) => t.photoHash.isNull())
-        ..orderBy([(t) => OrderingTerm(expression: t.id)]);
-      final rows = await query.get();
-      if (rows.isEmpty) return;
-      final hashes = await _hashFiles([
-        for (final row in rows) _storage.absolute(row.originalPath),
-      ]);
-      await _db.transaction(() async {
-        for (final (i, row) in rows.indexed) {
-          final hash = hashes[i];
-          if (hash == null) continue;
-          final update = _db.update(_db.clothingItems)
-            ..where((t) => t.id.equals(row.id) & t.photoHash.isNull());
-          await update.write(ClothingItemsCompanion(photoHash: Value(hash)));
-        }
-      });
-    } catch (_) {
-      // Rows left NULL stay saved, just unmatched; the next app run retries them.
-    }
-  }
-
   // Save never fails because of analysis: a NULL row is retried at the next launch.
   Future<PieceAnalysis?> _analyzeStaged(String stagingDir) async {
     try {
@@ -236,33 +225,33 @@ class WardrobeRepository {
     }
   }
 
-  Future<void> _runAnalysis() async {
+  /// Runs [work] on the [missing] rows' files at once, then writes each result where [missing] still holds.
+  Future<void> _fillMissing<T extends Object>(
+    Expression<bool> Function($ClothingItemsTable t) missing,
+    String Function(ClothingItem row) file,
+    Future<List<T?>> Function(List<String> absolutePaths) work,
+    ClothingItemsCompanion Function(T value) fill,
+  ) async {
     try {
       final query = _db.select(_db.clothingItems)
-        ..where(_staleAnalysis)
+        ..where(missing)
         ..orderBy([(t) => OrderingTerm(expression: t.id)]);
       final rows = await query.get();
       if (rows.isEmpty) return;
-      final analyses = await _analyze([
-        for (final row in rows) _storage.absolute(row.imagePath),
+      final values = await work([
+        for (final row in rows) _storage.absolute(file(row)),
       ]);
       await _db.transaction(() async {
         for (final (i, row) in rows.indexed) {
-          final analysis = analyses[i];
-          if (analysis == null) continue;
-          // Only the analysis columns, and only if no fresher analysis landed meanwhile.
+          final value = values[i];
+          if (value == null) continue;
           final update = _db.update(_db.clothingItems)
-            ..where((t) => t.id.equals(row.id) & _staleAnalysis(t));
-          await update.write(
-            ClothingItemsCompanion(
-              analysis: Value(analysis),
-              analysisVersion: const Value(analysisVersion),
-            ),
-          );
+            ..where((t) => t.id.equals(row.id) & missing(t));
+          await update.write(fill(value));
         }
       });
     } catch (_) {
-      // Rows keep their old analysis (or NULL); the next app run retries them.
+      // Rows keep what they had; the next app run retries them.
     }
   }
 
