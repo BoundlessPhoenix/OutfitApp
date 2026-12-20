@@ -1035,6 +1035,8 @@ void main() {
       await tester.tap(find.text('Choose Photo'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Top'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('T-Shirt'));
       await tester.pump();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();

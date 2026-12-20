@@ -53,10 +53,7 @@ void main() {
     }
     await container
         .read(wardrobeRepositoryProvider)
-        .addFromStaged(
-          const StagedPiece(id: 'p1'),
-          type: GarmentType.tShirt,
-        );
+        .addFromStaged(const StagedPiece(id: 'p1'), type: GarmentType.tShirt);
     await pumpEventQueue();
 
     final List<ClothingItem> items = sub.read().requireValue;

@@ -47,8 +47,8 @@ void main() {
     return StagedPiece(id: id);
   }
 
-  Future<ClothingItem> add(String id, ClothingCategory category) async => repo
-      .addFromStaged(await stage(id), type: GarmentType.of(category).first);
+  Future<ClothingItem> add(String id, ClothingCategory category) async =>
+      repo.addFromStaged(await stage(id), type: GarmentType.of(category).first);
 
   String hashOf(String photo) => photoHash(utf8.encode(photo));
 
@@ -201,22 +201,25 @@ void main() {
     ]);
   });
 
-  test('updateType sets the type and its category, bumping updatedAt', () async {
-    final created = await add('p1', ClothingCategory.top);
-    now = now.add(const Duration(seconds: 5, microseconds: 7));
+  test(
+    'updateType sets the type and its category, bumping updatedAt',
+    () async {
+      final created = await add('p1', ClothingCategory.top);
+      now = now.add(const Duration(seconds: 5, microseconds: 7));
 
-    final updated = await repo.updateType('p1', GarmentType.workDress);
+      final updated = await repo.updateType('p1', GarmentType.workDress);
 
-    expect(
-      updated,
-      created.copyWith(
-        category: ClothingCategory.dress,
-        typeCode: 'work-dress',
-        updatedAt: now,
-      ),
-    );
-    expect(await repo.getItem('p1'), updated);
-  });
+      expect(
+        updated,
+        created.copyWith(
+          category: ClothingCategory.dress,
+          typeCode: 'work-dress',
+          updatedAt: now,
+        ),
+      );
+      expect(await repo.getItem('p1'), updated);
+    },
+  );
 
   test('updateType returns null for a missing piece', () async {
     expect(await repo.updateType('nope', GarmentType.tShirt), isNull);
@@ -504,10 +507,7 @@ void main() {
       await first.backfillPhotoHashes();
       await first.backfillPhotoHashes();
       expect(await first.isDuplicate(await stage('p1')), isFalse);
-      await first.addFromStaged(
-        await stage('p2'),
-        type: GarmentType.tShirt,
-      );
+      await first.addFromStaged(await stage('p2'), type: GarmentType.tShirt);
       expect(backfills(), 1);
       expect((await storedHashes())['gone'], isNull);
 

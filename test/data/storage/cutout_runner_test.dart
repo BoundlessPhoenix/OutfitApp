@@ -96,10 +96,7 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
       final repo = WardrobeRepository(db, storage);
-      final item = await repo.addFromStaged(
-        staged,
-        type: GarmentType.tShirt,
-      );
+      final item = await repo.addFromStaged(staged, type: GarmentType.tShirt);
       Future<String?> stored() async {
         final t = db.clothingItems;
         final row = await (db.selectOnly(
