@@ -12,10 +12,10 @@ import 'package:outfit_app/data/imaging/cutout_status.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_actions.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_controller.dart';
-import 'package:outfit_app/features/wardrobe/widgets/category_picker.dart';
+import 'package:outfit_app/features/wardrobe/widgets/type_picker.dart';
 import 'package:outfit_app/platform/photo_source.dart';
 
-/// New Piece: a photo and its cutout (or why there isn't one), a category, then Save.
+/// New Piece: a photo and its cutout (or why there isn't one), a category and type, then Save.
 class AddPieceScreen extends ConsumerStatefulWidget {
   const AddPieceScreen({super.key});
 
@@ -162,21 +162,21 @@ class _AddPieceScreenState extends ConsumerState<AddPieceScreen> {
                             ),
                           ],
                           const SizedBox(height: AppSpacing.lg),
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              'Category',
-                              style: AppText.headline(context),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          CategoryPicker(
-                            selected: state.category,
-                            onSelected: finishing
+                          TypePicker(
+                            headers: true,
+                            category: state.category,
+                            type: state.type,
+                            onCategory: finishing
                                 ? null
                                 : (category) {
                                     HapticFeedback.selectionClick();
                                     controller.selectCategory(category);
+                                  },
+                            onType: finishing
+                                ? null
+                                : (type) {
+                                    HapticFeedback.selectionClick();
+                                    controller.selectType(type);
                                   },
                           ),
                         ],
@@ -224,13 +224,16 @@ class _AddPieceScreenState extends ConsumerState<AddPieceScreen> {
 
 /// What Save still needs; null once it's on, while saving, or when a retake tip already shows.
 String? saveHint(AddPieceState state) {
-  final noCategory = state.category == null;
+  final (choice, withPhoto) = state.category == null
+      ? ('Choose a category.', 'Add a photo and choose a category.')
+      : state.type == null
+      ? ('Choose a type.', 'Add a photo and choose a type.')
+      : (null, 'Add a photo.');
   return switch (state.phase) {
-    AddPiecePhase.empty =>
-      noCategory ? 'Add a photo and choose a category.' : 'Add a photo.',
+    AddPiecePhase.empty => withPhoto,
     AddPiecePhase.processing ||
     AddPiecePhase.ready ||
-    AddPiecePhase.saveFailed when noCategory => 'Choose a category.',
+    AddPiecePhase.saveFailed => choice,
     _ => null,
   };
 }

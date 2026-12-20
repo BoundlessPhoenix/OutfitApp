@@ -129,6 +129,13 @@ abstract final class AppColors {
         darkColor: Color(0xFFF1EEE8),
       );
 
+  /// Amber for something the user still needs to do, such as a piece with no type; soft in dark mode.
+  static const CupertinoDynamicColor warning =
+      CupertinoDynamicColor.withBrightness(
+        color: Color(0xFFA86400),
+        darkColor: Color(0xFFD29A40),
+      );
+
   /// What clothes sit on: off-white in both modes, dimmer in dark so it doesn't glare.
   static const CupertinoDynamicColor pieceSurface =
       CupertinoDynamicColor.withBrightness(
@@ -244,6 +251,7 @@ abstract final class AppColors {
     onAccentFill,
     destructiveFill,
     onDestructiveFill,
+    warning,
     pieceSurface,
     cutoutHalo,
     disabledText,
@@ -326,6 +334,12 @@ abstract final class AppWardrobe {
   static const double detailImageFraction = 0.5;
   static const Duration previewSwap = Duration(milliseconds: 220);
   static const double cutoutHaloBlur = 3;
+
+  /// Type chips opening under the category tiles, and the scroll that brings them into view.
+  static const Duration typeReveal = Duration(milliseconds: 260);
+
+  /// Ring in the colour behind the warning mark, so it stands clear of an icon or photo.
+  static const double warningRing = 1.5;
 }
 
 /// Icon sizes before text scaling.
@@ -432,6 +446,20 @@ abstract final class AppTabBar {
 
   /// Cap on a pill flick, so a hard one doesn't overshoot a tab.
   static const double maxFlingVelocity = 2500;
+
+  /// A tab's warning mark, over the top-right corner of its icon.
+  static const double warningMark = 13;
+  static const Offset warningMarkShift = Offset(7, -5);
+}
+
+// ---- Debug details, hidden until Settings' Version row is tapped 7 times ----
+
+abstract final class AppDebug {
+  static const int unlockTaps = 7;
+
+  /// Longest pause between unlock taps.
+  static const Duration unlockGap = Duration(seconds: 1);
+  static const double swatch = 14;
 }
 
 // --- Shell: theme toggle, tab swiping, tab icons ---

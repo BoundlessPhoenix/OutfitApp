@@ -7,6 +7,7 @@ import 'package:outfit_app/app/app_brightness.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/app_sheet.dart';
+import 'package:outfit_app/app/widgets/warning_mark.dart';
 import 'package:outfit_app/data/saved_outfits_repository.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
@@ -20,11 +21,17 @@ import '../../helpers/test_app.dart';
 const _phone = Size(393, 852);
 
 final _wardrobe = [
-  testItem('shoes-1', ClothingCategory.shoes),
-  testItem('top-old', ClothingCategory.top),
-  testItem('top-new', ClothingCategory.top, minute: 5),
+  testItem('shoes-1', ClothingCategory.shoes, type: GarmentType.sneakers),
+  testItem('top-old', ClothingCategory.top, type: GarmentType.otherTop),
+  testItem('top-new', ClothingCategory.top, minute: 5, type: GarmentType.polo),
   testItem('coat', ClothingCategory.outerwear),
 ];
+
+Finder _marksOn(Finder of) =>
+    find.descendant(of: of, matching: find.byType(WarningMark));
+
+Finder _tile(String id) =>
+    find.byWidgetPredicate((w) => w is PieceTile && w.item.id == id);
 
 Future<TestApp> pumpWardrobe(
   WidgetTester tester, {
@@ -37,9 +44,9 @@ Future<TestApp> pumpWardrobe(
 }
 
 Future<void> openPiece(WidgetTester tester, String id) async {
-  await tester.tap(
-    find.byWidgetPredicate((w) => w is PieceTile && w.item.id == id),
-  );
+  await tester.ensureVisible(_tile(id));
+  await tester.pumpAndSettle();
+  await tester.tap(_tile(id));
   await tester.pumpAndSettle();
 }
 
@@ -51,9 +58,7 @@ List<String> shownTiles(WidgetTester tester) => tester
     .map((w) => w is PieceTile ? w.item.id : 'add')
     .toList();
 
-Rect tileRect(WidgetTester tester, String id) => tester.getRect(
-  find.byWidgetPredicate((w) => w is PieceTile && w.item.id == id),
-);
+Rect tileRect(WidgetTester tester, String id) => tester.getRect(_tile(id));
 
 void main() {
   setUp(() => OutfitDeck.nudged = true);
@@ -71,8 +76,49 @@ void main() {
         'shoes-1',
       ]);
       expect(find.text('Your Wardrobe Is Empty'), findsNothing);
-      expect(find.bySemanticsLabel('Outerwear'), findsOneWidget);
-      expect(find.bySemanticsLabel('Top'), findsNWidgets(2));
+      for (final label in [
+        'Outerwear, needs a type',
+        'Polo',
+        'Top',
+        'Sneakers',
+      ]) {
+        expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+      }
+    });
+
+    testWidgets('untyped pieces are marked, explained and flagged on the tab', (
+      tester,
+    ) async {
+      final app = await pumpWardrobe(tester);
+      final tab = tabBarItem('Wardrobe');
+      expect(_marksOn(_tile('coat')), findsOneWidget);
+      expect(_marksOn(_tile('top-new')), findsNothing);
+      expect(_marksOn(find.byType(FloatingTabBar)), findsOneWidget);
+      expect(
+        tester.getSemantics(tab),
+        isSemantics(label: 'Wardrobe', value: 'Some pieces need a type'),
+      );
+      expect(
+        find.bySemanticsLabel(
+          "Pieces that need a type aren't used in outfits yet. Tap one to choose its type.",
+        ),
+        findsOneWidget,
+      );
+      final hint = tester.getRect(find.byType(UntypedHint));
+      expect(
+        hint.top,
+        greaterThanOrEqualTo(tester.getRect(find.byType(AddPieceTile)).bottom),
+      );
+      expect(hint.bottom, lessThan(tileRect(tester, 'coat').top));
+
+      await app.repository.updateType('coat', GarmentType.woolCoat);
+      await tester.pumpAndSettle();
+      expect(find.byType(WarningMark), findsNothing);
+      expect(find.byType(UntypedHint), findsNothing);
+      expect(
+        tester.getSemantics(tab),
+        isSemantics(label: 'Wardrobe', value: ''),
+      );
     });
 
     testWidgets('Add a Piece has its own row, then a line above each group', (
@@ -264,20 +310,53 @@ void main() {
   });
 
   group('detail', () {
-    testWidgets('changing the category saves it', (tester) async {
+    testWidgets('the Type sheet saves only when a type is tapped', (
+      tester,
+    ) async {
       final app = await pumpWardrobe(tester);
       await openPiece(tester, 'coat');
-      expect(find.text('Outerwear'), findsWidgets);
+      final row = find.widgetWithText(CupertinoListTile, 'Type');
+      expect(
+        find.descendant(of: row, matching: find.text('Not Set')),
+        findsOne,
+      );
+      expect(_marksOn(row), findsOneWidget);
 
-      await tester.tap(find.text('Category'));
+      await tester.tap(row);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Dress').last);
+      expect(
+        find.text('Wool Coat'),
+        findsOneWidget,
+        reason: 'opens on Outerwear',
+      );
+      await tester.tap(find.text('Dress'));
+      await tester.pumpAndSettle();
+      expect(find.text('Wool Coat'), findsNothing);
+      await tester.tapAt(const Offset(200, 40));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppSheetFrame), findsNothing);
+      expect(
+        (await app.items()).firstWhere((i) => i.id == 'coat').type,
+        isNull,
+      );
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dress'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Work Dress'));
       await tester.pumpAndSettle();
 
+      expect(find.byType(AppSheetFrame), findsNothing);
       final coat = (await app.items()).firstWhere((i) => i.id == 'coat');
-      expect(coat.category, ClothingCategory.dress);
+      expect(coat.type, GarmentType.workDress);
       expect(coat.updatedAt.isAfter(coat.createdAt), isTrue);
-      expect(find.text('Dress'), findsWidgets, reason: 'title and row');
+      expect(
+        find.descendant(of: row, matching: find.text('Work Dress')),
+        findsOne,
+      );
+      expect(_marksOn(row), findsNothing);
+      expect(find.text('Dress'), findsOneWidget, reason: 'the title');
     });
 
     testWidgets('Delete Piece says how many saved outfits go with it, if any', (
@@ -386,24 +465,25 @@ void main() {
       );
     });
 
-    testWidgets('a failed category change says so and keeps the old one', (
+    testWidgets('a failed type change says so and keeps the old one', (
       tester,
     ) async {
       final app = await pumpWardrobe(tester);
-      await openPiece(tester, 'coat');
+      await openPiece(tester, 'top-new');
       app.repository.failWith = Exception('locked');
-      await tester.tap(find.text('Category'));
+      await tester.tap(find.text('Type'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Dress').last);
+      await tester.tap(find.text('Sweater'));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text("Couldn't Change Category"), findsOneWidget);
+      expect(find.text("Couldn't Change Type"), findsOneWidget);
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       app.repository.failWith = null;
-      final coat = (await app.items()).firstWhere((i) => i.id == 'coat');
-      expect(coat.category, ClothingCategory.outerwear);
+      final top = (await app.items()).firstWhere((i) => i.id == 'top-new');
+      expect(top.type, GarmentType.polo);
+      expect(find.text('Polo'), findsOneWidget);
     });
 
     testWidgets('arrow keys do nothing on the detail screen', (tester) async {

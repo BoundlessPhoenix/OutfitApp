@@ -75,7 +75,7 @@ class WardrobeRepository {
   /// Refuses a saved photo, then moves the staged folder into `wardrobe/` and inserts the row.
   Future<ClothingItem> addFromStaged(
     StagedPiece staged, {
-    required ClothingCategory category,
+    required GarmentType type,
   }) async {
     final stagingDir = Directory(_storage.stagingDir(staged.id));
     for (final name in PieceFiles.all) {
@@ -101,7 +101,8 @@ class WardrobeRepository {
     final now = _clock();
     final item = ClothingItem(
       id: staged.id,
-      category: category,
+      category: type.category,
+      typeCode: type.code,
       imagePath: _storage.itemRelativePath(staged.id, PieceFiles.display),
       thumbnailPath: _storage.itemRelativePath(staged.id, PieceFiles.thumbnail),
       originalPath: _storage.itemRelativePath(staged.id, PieceFiles.original),
@@ -119,17 +120,15 @@ class WardrobeRepository {
     return item;
   }
 
-  /// Changes a piece's category and bumps `updatedAt`; null if it's gone.
-  Future<ClothingItem?> updateItem(
-    String id, {
-    required ClothingCategory category,
-  }) async {
+  /// Sets a piece's type and its category, and bumps `updatedAt`; null if it's gone.
+  Future<ClothingItem?> updateType(String id, GarmentType type) async {
     final count =
         await (_db.update(
           _db.clothingItems,
         )..where((t) => t.id.equals(id))).write(
           ClothingItemsCompanion(
-            category: Value(category),
+            category: Value(type.category),
+            typeCode: Value(type.code),
             updatedAt: Value(_clock()),
           ),
         );

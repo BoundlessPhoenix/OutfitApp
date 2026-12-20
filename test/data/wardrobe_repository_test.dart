@@ -50,7 +50,7 @@ void main() {
   }
 
   Future<ClothingItem> add(String id, ClothingCategory category) async =>
-      repo.addFromStaged(await stage(id), category: category);
+      repo.addFromStaged(await stage(id), type: GarmentType.of(category).first);
 
   String hashOf(String photo) => photoHash(utf8.encode(photo));
 
@@ -120,7 +120,7 @@ void main() {
       final staged = await stage('p1', photo: 'another photo');
 
       await expectLater(
-        repo.addFromStaged(staged, category: ClothingCategory.shoes),
+        repo.addFromStaged(staged, type: GarmentType.sneakers),
         throwsA(isA<SqliteException>()),
       );
 
@@ -139,7 +139,7 @@ void main() {
           .delete();
 
       await expectLater(
-        repo.addFromStaged(staged, category: ClothingCategory.top),
+        repo.addFromStaged(staged, type: GarmentType.tShirt),
         throwsStateError,
       );
       expect(Directory(storage.itemDir('p1')).existsSync(), isFalse);
@@ -152,7 +152,7 @@ void main() {
       await existing.writeAsString('keep me');
 
       await expectLater(
-        repo.addFromStaged(await stage('p1'), category: ClothingCategory.top),
+        repo.addFromStaged(await stage('p1'), type: GarmentType.tShirt),
         throwsStateError,
       );
       expect(existing.readAsStringSync(), 'keep me');
@@ -203,27 +203,28 @@ void main() {
     ]);
   });
 
-  test('updateItem persists the category and bumps updatedAt', () async {
-    final created = await add('p1', ClothingCategory.top);
-    now = now.add(const Duration(seconds: 5, microseconds: 7));
+  test(
+    'updateType sets the type and its category, bumping updatedAt',
+    () async {
+      final created = await add('p1', ClothingCategory.top);
+      now = now.add(const Duration(seconds: 5, microseconds: 7));
 
-    final updated = await repo.updateItem(
-      'p1',
-      category: ClothingCategory.dress,
-    );
+      final updated = await repo.updateType('p1', GarmentType.workDress);
 
-    expect(
-      updated,
-      created.copyWith(category: ClothingCategory.dress, updatedAt: now),
-    );
-    expect(await repo.getItem('p1'), updated);
-  });
+      expect(
+        updated,
+        created.copyWith(
+          category: ClothingCategory.dress,
+          typeCode: 'work-dress',
+          updatedAt: now,
+        ),
+      );
+      expect(await repo.getItem('p1'), updated);
+    },
+  );
 
-  test('updateItem returns null for a missing piece', () async {
-    expect(
-      await repo.updateItem('nope', category: ClothingCategory.top),
-      isNull,
-    );
+  test('updateType returns null for a missing piece', () async {
+    expect(await repo.updateType('nope', GarmentType.tShirt), isNull);
   });
 
   test('deleteItem removes only its row, folder and outfits', () async {
@@ -255,12 +256,15 @@ void main() {
     expect(await saved.watchIds().first, ['p1,p2']);
   });
 
-  test('stores the pinned category code', () async {
-    await add('p1', ClothingCategory.bottom);
+  test('stores the pinned category and type codes', () async {
+    await repo.addFromStaged(await stage('p1'), type: GarmentType.chinos);
     final row = await db
-        .customSelect("SELECT category FROM clothing_items WHERE id = 'p1'")
+        .customSelect(
+          "SELECT category, type_code FROM clothing_items WHERE id = 'p1'",
+        )
         .getSingle();
     expect(row.read<String>('category'), 'bottom');
+    expect(row.read<String>('type_code'), 'chinos-or-khakis');
   });
 
   group('duplicate photos', () {
@@ -280,7 +284,7 @@ void main() {
       expect(await repo.isDuplicate(staged), isTrue);
       for (final category in ClothingCategory.values) {
         await expectLater(
-          repo.addFromStaged(staged, category: category),
+          repo.addFromStaged(staged, type: GarmentType.of(category).first),
           throwsA(isA<DuplicatePieceException>()),
           reason: category.name,
         );
@@ -297,7 +301,7 @@ void main() {
       final before = stagedFiles('p2');
 
       await expectLater(
-        repo.addFromStaged(staged, category: ClothingCategory.shoes),
+        repo.addFromStaged(staged, type: GarmentType.sneakers),
         throwsA(isA<DuplicatePieceException>()),
       );
 
@@ -332,7 +336,7 @@ void main() {
       final staged = await stage('p1');
 
       await expectLater(
-        blind.addFromStaged(staged, category: ClothingCategory.top),
+        blind.addFromStaged(staged, type: GarmentType.tShirt),
         throwsStateError,
       );
       expect(Directory(storage.itemDir('p1')).existsSync(), isFalse);
@@ -346,7 +350,7 @@ void main() {
 
       final again = await repo.addFromStaged(
         await stage('p2', photo: 'p1/original.jpg'),
-        category: ClothingCategory.shoes,
+        type: GarmentType.sneakers,
       );
 
       expect(again.id, 'p2');
@@ -360,7 +364,7 @@ void main() {
 
       await insertRow('rival', hash: hashOf('shared'));
       await expectLater(
-        repo.addFromStaged(staged, category: ClothingCategory.top),
+        repo.addFromStaged(staged, type: GarmentType.tShirt),
         throwsA(isA<DuplicatePieceException>()),
       );
 
@@ -381,7 +385,7 @@ void main() {
         final before = stagedFiles('p2');
 
         await expectLater(
-          racing.addFromStaged(staged, category: ClothingCategory.top),
+          racing.addFromStaged(staged, type: GarmentType.tShirt),
           throwsA(isA<DuplicatePieceException>()),
         );
 
@@ -404,7 +408,7 @@ void main() {
         },
       );
       Future<Object> outcome(StagedPiece staged) => racing
-          .addFromStaged(staged, category: ClothingCategory.top)
+          .addFromStaged(staged, type: GarmentType.tShirt)
           .then<Object>((item) => item.id, onError: (Object error) => error);
 
       final results = await Future.wait([
@@ -505,10 +509,7 @@ void main() {
       await first.backfillPhotoHashes();
       await first.backfillPhotoHashes();
       expect(await first.isDuplicate(await stage('p1')), isFalse);
-      await first.addFromStaged(
-        await stage('p2'),
-        category: ClothingCategory.top,
-      );
+      await first.addFromStaged(await stage('p2'), type: GarmentType.tShirt);
       expect(backfills(), 1);
       expect((await storedHashes())['gone'], isNull);
 
@@ -561,7 +562,7 @@ void main() {
       await expectLater(broken.backfillPhotoHashes(), completes);
       final saved = await broken.addFromStaged(
         await stage('p1'),
-        category: ClothingCategory.top,
+        type: GarmentType.tShirt,
       );
 
       expect(
@@ -586,7 +587,7 @@ void main() {
 
       expect(await repo.isDuplicate(staged), isTrue);
       await expectLater(
-        repo.addFromStaged(staged, category: ClothingCategory.dress),
+        repo.addFromStaged(staged, type: GarmentType.casualDress),
         throwsA(isA<DuplicatePieceException>()),
       );
       expect(await storedHashes(), {'old': hashOf('old photo')});
@@ -644,7 +645,7 @@ void main() {
           db,
           storage,
           analyze: analyze,
-        ).addFromStaged(await stage(id), category: ClothingCategory.top);
+        ).addFromStaged(await stage(id), type: GarmentType.tShirt);
 
         expect((item.analysis, item.analysisVersion), stored, reason: id);
         expect(await repo.getItem(id), item, reason: id);
@@ -719,15 +720,8 @@ void main() {
         db,
         storage,
         analyze: (paths) async {
-          // As a type change would, while the isolate runs.
-          await (db.update(
-            db.clothingItems,
-          )..where((t) => t.id.equals('typed'))).write(
-            const ClothingItemsCompanion(
-              category: Value(ClothingCategory.bottom),
-              typeCode: Value('jeans'),
-            ),
-          );
+          // A type change while the isolate runs.
+          await repo.updateType('typed', GarmentType.jeans);
           await setAnalysis('fresh', measured(2), analysisVersion);
           return [measured(9), measured(9)];
         },
@@ -740,6 +734,16 @@ void main() {
         'fresh': (measured(2), analysisVersion),
         'typed': (measured(9), analysisVersion),
       });
+    });
+
+    test('a type change keeps the analysis and the photo hash', () async {
+      await insertRow('a', hash: 'h');
+      await setAnalysis('a', measured(5), analysisVersion);
+
+      await repo.updateType('a', GarmentType.jeans);
+
+      expect(await storedAnalyses(), {'a': (measured(5), analysisVersion)});
+      expect(await storedHashes(), {'a': 'h'});
     });
 
     test('analyzePieces runs once per repository, only when needed', () async {

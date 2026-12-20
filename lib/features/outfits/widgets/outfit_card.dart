@@ -21,7 +21,7 @@ class OutfitCard extends StatelessWidget {
   final OutfitView outfit;
   final Size size;
 
-  /// 0 shows pictures only; 1 slides them left and shows each piece's category.
+  /// 0 shows pictures only; 1 slides them left and shows each piece's type.
   final double labels;
 
   static const double padding = AppSpacing.md;
@@ -141,7 +141,7 @@ class PieceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final centreShift = (innerWidth - picture.width) / 2 * (1 - labels);
-    final label = piece.category.label;
+    final label = piece.displayLabel;
     return Semantics(
       container: true,
       excludeSemantics: true,

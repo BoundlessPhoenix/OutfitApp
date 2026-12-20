@@ -424,7 +424,7 @@ void main() {
 
       expect(await repo.isDuplicate(copy), isTrue);
       await expectLater(
-        repo.addFromStaged(copy, category: ClothingCategory.bottom),
+        repo.addFromStaged(copy, type: GarmentType.jeans),
         throwsA(isA<DuplicatePieceException>()),
       );
 
@@ -436,7 +436,7 @@ void main() {
 
       final item = await repo.addFromStaged(
         await stage('fresh', [1, 2, 3]),
-        category: ClothingCategory.shoes,
+        type: GarmentType.sneakers,
       );
       final row = await db
           .customSelect(

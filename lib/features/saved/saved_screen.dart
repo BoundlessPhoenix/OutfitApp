@@ -152,7 +152,7 @@ class _SavedCard extends StatelessWidget {
     void open() => context.push(AppRoutes.savedOutfit(saved.id));
     return Semantics(
       button: true,
-      label: 'Outfit: ${pieces.map((p) => p.category.label).join(', ')}',
+      label: 'Outfit: ${pieces.map((p) => p.displayLabel).join(', ')}',
       excludeSemantics: true,
       onTap: open,
       child: CupertinoButton(
