@@ -509,7 +509,7 @@ void main() {
       expect((thumbnail.width, thumbnail.height), (400, 351));
     });
 
-    test('the original drops Exif, GPS, XMP and IPTC but keeps the ICC', () {
+    test('the original drops Exif, GPS, XMP and IPTC; it and the cutout keep the ICC', () {
       final icc = Uint8List.fromList([for (var i = 0; i < 200; i++) i]);
       final photo = renderScene(whiteOnDark()).toImage()
         ..iccProfile = img.IccProfile(
@@ -540,6 +540,8 @@ void main() {
       expect(markers, isNot(contains(0xed)));
       expect(img.decodeJpgExif(result.original!)?.gpsIfd.isEmpty ?? true, true);
       expect(img.decodeJpg(result.original!)!.iccProfile!.data, icc);
+      // The analyzer reads Display P3 from here.
+      expect(img.decodePng(result.display!)!.iccProfile!.decompressed(), icc);
     });
 
     test('a failed run also gives a clean original', () {
