@@ -8,6 +8,7 @@ enum StyleRule {
   formalityClash.poor('formality.clash', 'The {a} is far dressier than the {b}.', 'The {a} are far dressier than the {b}.'),
   warmthClash.poor('warmth.clash', 'The {a} is for much colder weather than the {b}.', 'The {a} are for much colder weather than the {b}.'),
   colorClash.poor('color.clash', 'The {a} clashes with the {b}.'),
+  athleticClash.poor('athletic.clash', "The {a} and the {b} don't go together."),
   occasionOff.poor('occasion.off', "The {a} doesn't suit the occasion.", "The {a} don't suit the occasion."),
 
   formalityShared('formality.shared', 4, 'Everything is {x}.'),

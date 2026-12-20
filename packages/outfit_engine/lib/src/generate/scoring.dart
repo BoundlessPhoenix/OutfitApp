@@ -159,6 +159,9 @@ void pairRules(Profile a, Profile b, Tally t) {
       b: other,
     );
   }
+  if (a.has(GarmentFact.shirt) && b.has(GarmentFact.athletic)) {
+    t.fire(StyleRule.athleticClash, a: a, b: b);
+  }
   if (a.type.length == GarmentLength.cropped &&
       b.category == ClothingCategory.bottom &&
       const {

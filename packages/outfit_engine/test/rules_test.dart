@@ -13,10 +13,12 @@ final navyChinos = piece('navy-chinos', .chinos, .navy);
 final polo = piece('polo', .polo, .navy);
 final dressShirt = piece('dress-shirt', .dressShirt, .white);
 final printShirt = piece('print-shirt', .casualShirt, .white, .navy);
+final blouse = piece('blouse', .blouse, .white);
 final suitJacket = piece('suit-jacket', .suitJacket, .charcoal);
 final suitTrousers = piece('suit-trousers', .suitTrousers, .charcoal);
 final shorts = piece('shorts', .shorts, .khaki);
 final sportsShorts = piece('sports-shorts', .sportsShorts, .black);
+final joggers = piece('joggers', .joggers, .gray);
 final denimJacket = piece('denim-jacket', .denimJacket, .denim);
 final dressShoes = piece('dress-shoes', .dressShoes, .black);
 final loafers = piece('loafers', .loafers, .brown);
@@ -26,6 +28,7 @@ const poorRules = {
   'formality.clash',
   'warmth.clash',
   'color.clash',
+  'athletic.clash',
   'occasion.off',
 };
 
@@ -68,6 +71,24 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
     ['-10 color.clash: The hot pink tank top clashes with the red jeans.'],
   ),
   (
+    'athletic.clash',
+    [printShirt, sportsShorts],
+    .everyday,
+    [
+      '-10 athletic.clash: '
+          "The white casual shirt and the black sports shorts don't go together.",
+    ],
+  ),
+  (
+    'athletic.clash',
+    [blouse, joggers],
+    .everyday,
+    [
+      '-10 athletic.clash: '
+          "The white blouse and the gray joggers don't go together.",
+    ],
+  ),
+  (
     'occasion.off',
     [piece('hoodie', .sweatshirt, .gray), jeans],
     .jobInterview,
@@ -90,7 +111,7 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
   ),
   (
     'occasion.off',
-    [piece('blouse', .blouse, .white), piece('mini-skirt', .miniSkirt, .navy)],
+    [blouse, piece('mini-skirt', .miniSkirt, .navy)],
     .jobInterview,
     ["-10 occasion.off: The navy mini skirt doesn't suit the occasion."],
   ),
@@ -413,11 +434,7 @@ void main() {
 
   test('a tie goes only over a dress shirt, for a job interview', () {
     final tie = piece('tie', .tie, .burgundy);
-    final otherTops = [
-      piece('blouse', .blouse, .white),
-      piece('oxford', .casualShirt, .white),
-      polo,
-    ];
+    final otherTops = [blouse, piece('oxford', .casualShirt, .white), polo];
     final wardrobe = [
       suitJacket,
       ...otherTops,
@@ -450,7 +467,6 @@ void main() {
   });
 
   test('a belt goes only with a waist', () {
-    final joggers = piece('joggers', .joggers, .gray);
     final belt = piece('belt', .belt, .brown);
     final ideas = OutfitRanking([
       whiteTee,
