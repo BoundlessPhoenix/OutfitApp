@@ -9,27 +9,24 @@ import 'support/fixture_wardrobes.dart';
 
 // A diff here is a behaviour change: bump rulesVersion, then regenerate with
 // UPDATE_SNAPSHOTS=1 dart test packages/outfit_engine/test/snapshot_test.dart
-const seeds = [0, 0xDEADBEEF];
 const ideaCount = 20;
 
-Map<String, Object?> snapshot(List<WardrobePiece> wardrobe) {
-  final sorted = wardrobe.toList()..sort(WardrobePiece.compareBodyOrder);
-  return {
-    'rulesVersion': rulesVersion,
-    'wardrobe': [for (final p in sorted) '${p.category.name} ${p.id}'],
-    'runs': [for (final seed in seeds) _run(wardrobe, seed)],
-  };
-}
-
-Map<String, Object?> _run(List<WardrobePiece> wardrobe, int seed) {
-  final generator = SeededOutfitGenerator(wardrobe, seed: seed);
-  return {
-    'seed': seed,
-    'ideas': [
-      for (var i = 0; i < ideaCount; i++) generator.ideaAt(i)!.ids.join(' + '),
+Map<String, Object?> snapshot(List<WardrobePiece> wardrobe) => {
+  'rulesVersion': rulesVersion,
+  'wardrobe': [
+    for (final piece in wardrobe.toList()..sort(WardrobePiece.compareBodyOrder))
+      '${piece.id}: ${[piece.type.label, if (piece.analysis case final analysis?) namedColors(analysis).first.name.label].join(', ')}',
+  ],
+  for (final occasion in Occasion.values)
+    occasion.name: [
+      for (final idea in OutfitRanking(
+        wardrobe,
+        occasion,
+      ).ideas.take(ideaCount))
+        '${idea.score}${idea.poor ? ' poor' : ''}: ${idea.ids.join(' + ')} | '
+            '${[for (final c in idea.contributions) '${c.rule} ${c.points}'].join(', ')}',
     ],
-  };
-}
+};
 
 void main() {
   late Uri fixturesDir;
@@ -42,13 +39,12 @@ void main() {
   });
 
   for (final (name, wardrobe) in [
-    ('capsule', capsuleWardrobe),
-    ('dress', dressWardrobe),
+    ('menswear', menswear),
+    ('womenswear', womenswear),
+    ('mixed', mixed),
   ]) {
-    test('seeded generator snapshot: $name wardrobe', () {
-      final file = File.fromUri(
-        fixturesDir.resolve('seeded_generator_$name.json'),
-      );
+    test('ranking snapshot: $name wardrobe', () {
+      final file = File.fromUri(fixturesDir.resolve('ranking_$name.json'));
       final actual = snapshot(wardrobe);
       if (Platform.environment['UPDATE_SNAPSHOTS'] == '1') {
         file.writeAsStringSync(
