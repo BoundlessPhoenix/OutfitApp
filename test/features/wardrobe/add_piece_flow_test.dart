@@ -206,6 +206,20 @@ void main() {
     expect(saveButton(tester).onPressed, isNull, reason: 'type cleared');
   });
 
+  testWidgets('with Reduce Motion the types appear and scroll in at once', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(reduceMotion: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await openNewPiece(tester);
+
+    await tester.tap(find.text('Accessory'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Other').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('a pick shows a spinner, then the cutout; Save needs a type', (
     tester,
   ) async {

@@ -64,7 +64,7 @@ class _TypePickerState extends State<TypePicker> {
       children: [
         if (headers) const _Header('Category'),
         CategoryPicker(selected: category, onSelected: widget.onCategory),
-        // Not AnimatedSize: its intrinsic height jumps to the end, which makes New Piece's preview balloon.
+        // Not AnimatedSize: its early intrinsic height would balloon New Piece's photo.
         TweenAnimationBuilder<double>(
           tween: Tween(end: category == null ? 0 : 1),
           duration: AppMotion.reduced(context)
@@ -183,6 +183,8 @@ class _TypeChip extends StatelessWidget {
         onPressed: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: AppSizes.chipHeight),
+          // Keeps rows apart once large text makes chips taller than the tap target.
+          margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm,
