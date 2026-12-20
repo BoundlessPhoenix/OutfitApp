@@ -12,6 +12,7 @@ import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/widgets/cutout_image.dart';
 import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
+import 'package:outfit_app/data/imaging/piece_analyzer.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/data/settings_repository.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
@@ -148,7 +149,7 @@ ClothingItem testItem(
     updatedAt: at,
     typeCode: type?.code,
     analysis: analysis,
-    analysisVersion: analysis == null ? null : 1,
+    analysisVersion: analysis == null ? null : analysisVersion,
   );
 }
 
@@ -178,7 +179,13 @@ class FakeWardrobeRepository extends WardrobeRepository {
   FakeWardrobeRepository(AppDatabase db) : this._(db, FakeFileHasher());
 
   FakeWardrobeRepository._(this.db, this.hasher)
-    : super(db, storage, clock: _tick, hashFiles: hasher.call);
+    : super(
+        db,
+        storage,
+        clock: _tick,
+        hashFiles: hasher.call,
+        analyze: (paths) async => List.filled(paths.length, null),
+      );
 
   final AppDatabase db;
   final FakeFileHasher hasher;

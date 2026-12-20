@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show protected;
 import 'package:outfit_app/data/database/app_database.dart';
+import 'package:outfit_app/data/imaging/piece_analyzer.dart';
 import 'package:outfit_app/data/saved_outfits_repository.dart';
+import 'package:outfit_app/data/storage/analyze_files.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
 import 'package:outfit_app/data/storage/photo_hash.dart';
 import 'package:outfit_app/data/storage/staged_piece.dart';
@@ -36,14 +38,18 @@ class WardrobeRepository {
     this._storage, {
     DateTime Function()? clock,
     FileHasher? hashFiles,
+    PieceAnalyzer? analyze,
   }) : _clock = clock ?? (() => DateTime.now().toUtc()),
-       _hashFiles = hashFiles ?? _defaultHasher;
+       _hashFiles = hashFiles ?? _defaultHasher,
+       _analyze = analyze ?? analyzeFiles;
 
   final AppDatabase _db;
   final AppStorage _storage;
   final DateTime Function() _clock;
   final FileHasher _hashFiles;
+  final PieceAnalyzer _analyze;
   Future<void>? _backfill;
+  Future<void>? _analysis;
 
   Stream<List<ClothingItem>> watchItems() => _db
       .select(_db.clothingItems)
@@ -83,6 +89,7 @@ class WardrobeRepository {
     }
     await backfillPhotoHashes();
     if (await _hashTaken(hash)) throw const DuplicatePieceException();
+    final analysis = await _analyzeStaged(stagingDir.path);
 
     final target = _storage.itemDir(staged.id);
     if (await Directory(target).exists()) {
@@ -100,6 +107,8 @@ class WardrobeRepository {
       originalPath: _storage.itemRelativePath(staged.id, PieceFiles.original),
       createdAt: now,
       updatedAt: now,
+      analysis: analysis,
+      analysisVersion: analysis == null ? null : analysisVersion,
     );
     try {
       await insertPiece(item, hash);
@@ -135,6 +144,9 @@ class WardrobeRepository {
 
   /// Hashes the originals of pieces saved without a hash, once per instance; never throws.
   Future<void> backfillPhotoHashes() => _backfill ??= _runBackfill();
+
+  /// Analyzes pieces with no or an older analysis, once per instance; never throws.
+  Future<void> analyzePieces() => _analysis ??= _runAnalysis();
 
   /// The staged `original.jpg`'s hash, or null if it can't be read.
   @protected
@@ -215,6 +227,49 @@ class WardrobeRepository {
       // Rows left NULL stay saved, just unmatched; the next app run retries them.
     }
   }
+
+  // Save never fails because of analysis: a NULL row is retried at the next launch.
+  Future<PieceAnalysis?> _analyzeStaged(String stagingDir) async {
+    try {
+      return (await _analyze([p.join(stagingDir, PieceFiles.display)])).single;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _runAnalysis() async {
+    try {
+      final query = _db.select(_db.clothingItems)
+        ..where(_staleAnalysis)
+        ..orderBy([(t) => OrderingTerm(expression: t.id)]);
+      final rows = await query.get();
+      if (rows.isEmpty) return;
+      final analyses = await _analyze([
+        for (final row in rows) _storage.absolute(row.imagePath),
+      ]);
+      await _db.transaction(() async {
+        for (final (i, row) in rows.indexed) {
+          final analysis = analyses[i];
+          if (analysis == null) continue;
+          // Only the analysis columns, and only if no fresher analysis landed meanwhile.
+          final update = _db.update(_db.clothingItems)
+            ..where((t) => t.id.equals(row.id) & _staleAnalysis(t));
+          await update.write(
+            ClothingItemsCompanion(
+              analysis: Value(analysis),
+              analysisVersion: const Value(analysisVersion),
+            ),
+          );
+        }
+      });
+    } catch (_) {
+      // Rows keep their old analysis (or NULL); the next app run retries them.
+    }
+  }
+
+  static Expression<bool> _staleAnalysis($ClothingItemsTable t) =>
+      t.analysisVersion.isNull() |
+      t.analysisVersion.isSmallerThanValue(analysisVersion);
 
   // Keeps the files so Save can be retried; deletes them only if the move back fails.
   Future<void> _returnToStaging(String target, String id) async {

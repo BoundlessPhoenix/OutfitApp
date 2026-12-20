@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
+import 'package:outfit_app/data/imaging/piece_analyzer.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
 import 'package:outfit_app/data/storage/cutout_runner.dart';
 import 'package:outfit_app/data/storage/photo_hash.dart';
@@ -73,6 +74,7 @@ void main() {
     ).addFromStaged(staged, category: ClothingCategory.top);
     expect(item.id, staged.id);
     expect(File(storage.absolute(item.imagePath)).existsSync(), isTrue);
+    expect(item.analysisVersion, analysisVersion, reason: 'analyzed on Save');
   });
 
   test(

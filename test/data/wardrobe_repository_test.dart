@@ -6,7 +6,9 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outfit_app/data/database/app_database.dart';
+import 'package:outfit_app/data/imaging/piece_analyzer.dart';
 import 'package:outfit_app/data/saved_outfits_repository.dart';
+import 'package:outfit_app/data/storage/analyze_files.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
 import 'package:outfit_app/data/storage/photo_hash.dart';
 import 'package:outfit_app/data/storage/staged_piece.dart';
@@ -588,6 +590,175 @@ void main() {
         throwsA(isA<DuplicatePieceException>()),
       );
       expect(await storedHashes(), {'old': hashOf('old photo')});
+    });
+  });
+
+  group('analysis', () {
+    PieceAnalysis measured(int l) => PieceAnalysis(
+      colors: [MeasuredColor(l: l, a: 0, b: 0, share: 10000)],
+      edge: 0,
+      strong: 0,
+      fragmentation: 0,
+      aspect: 100,
+      twoRun: 0,
+      legs: 0,
+      p3: false,
+    );
+    const older = analysisVersion - 1;
+
+    Future<Map<String, (PieceAnalysis?, int?)>> storedAnalyses() async => {
+      for (final row in await db.select(db.clothingItems).get())
+        row.id: (row.analysis, row.analysisVersion),
+    };
+
+    Future<void> setAnalysis(
+      String id,
+      PieceAnalysis? analysis,
+      int? version,
+    ) => (db.update(db.clothingItems)..where((t) => t.id.equals(id))).write(
+      ClothingItemsCompanion(
+        analysis: Value(analysis),
+        analysisVersion: Value(version),
+      ),
+    );
+
+    String display(String id) =>
+        p.join(storage.itemDir(id), PieceFiles.display);
+
+    test('a save stores the cutout\'s analysis, or none if it fails', () async {
+      final analyzed = <String>[];
+      for (final (id, analyze, stored)
+          in <(String, PieceAnalyzer, (PieceAnalysis?, int?))>[
+            (
+              'ok',
+              (paths) async {
+                analyzed.addAll(paths);
+                return [measured(1)];
+              },
+              (measured(1), analysisVersion),
+            ),
+            ('none', (_) async => [null], (null, null)),
+            ('throws', (_) => throw StateError('isolate died'), (null, null)),
+          ]) {
+        final item = await WardrobeRepository(
+          db,
+          storage,
+          analyze: analyze,
+        ).addFromStaged(await stage(id), category: ClothingCategory.top);
+
+        expect((item.analysis, item.analysisVersion), stored, reason: id);
+        expect(await repo.getItem(id), item, reason: id);
+      }
+      expect(analyzed, [p.join(storage.stagingDir('ok'), PieceFiles.display)]);
+    });
+
+    test(
+      'analyzePieces fills missing and older analyses in id order',
+      () async {
+        for (final id in ['old', 'missing', 'current', 'failing']) {
+          await insertRow(id);
+        }
+        await setAnalysis('old', measured(1), older);
+        await setAnalysis('current', measured(2), analysisVersion);
+        await setAnalysis('failing', measured(3), older);
+        final calls = <List<String>>[];
+        final analyzing = WardrobeRepository(
+          db,
+          storage,
+          analyze: (paths) async {
+            calls.add(paths);
+            return [null, measured(9), measured(9)];
+          },
+        );
+
+        await analyzing.analyzePieces();
+
+        expect(calls, [
+          [display('failing'), display('missing'), display('old')],
+        ]);
+        expect(await storedAnalyses(), {
+          'current': (measured(2), analysisVersion),
+          'failing': (measured(3), older),
+          'missing': (measured(9), analysisVersion),
+          'old': (measured(9), analysisVersion),
+        });
+      },
+    );
+
+    test('analyzePieces writes in one transaction and never throws', () async {
+      await insertRow('a');
+      await insertRow('b');
+      await db.customStatement(
+        "CREATE TRIGGER t BEFORE UPDATE ON clothing_items WHEN NEW.id = 'b' BEGIN SELECT RAISE(ABORT,'full'); END",
+      );
+
+      await expectLater(
+        WardrobeRepository(
+          db,
+          storage,
+          analyze: (_) async => [measured(1), measured(2)],
+        ).analyzePieces(),
+        completes,
+      );
+      await expectLater(
+        WardrobeRepository(
+          db,
+          storage,
+          analyze: (_) => throw StateError('isolate died'),
+        ).analyzePieces(),
+        completes,
+      );
+
+      expect(await storedAnalyses(), {'a': (null, null), 'b': (null, null)});
+    });
+
+    test('a type set or a piece analyzed meanwhile survives', () async {
+      await insertRow('typed');
+      await insertRow('fresh');
+      final analyzing = WardrobeRepository(
+        db,
+        storage,
+        analyze: (paths) async {
+          // As a type change would, while the isolate runs.
+          await (db.update(
+            db.clothingItems,
+          )..where((t) => t.id.equals('typed'))).write(
+            const ClothingItemsCompanion(
+              category: Value(ClothingCategory.bottom),
+              typeCode: Value('jeans'),
+            ),
+          );
+          await setAnalysis('fresh', measured(2), analysisVersion);
+          return [measured(9), measured(9)];
+        },
+      );
+
+      await analyzing.analyzePieces();
+
+      expect((await repo.getItem('typed'))!.type, GarmentType.jeans);
+      expect(await storedAnalyses(), {
+        'fresh': (measured(2), analysisVersion),
+        'typed': (measured(9), analysisVersion),
+      });
+    });
+
+    test('analyzePieces runs once per repository, only when needed', () async {
+      var calls = 0;
+      Future<List<PieceAnalysis?>> counting(List<String> paths) async {
+        calls++;
+        return List.filled(paths.length, null);
+      }
+
+      await WardrobeRepository(db, storage, analyze: counting).analyzePieces();
+      expect(calls, 0, reason: 'nothing to analyze');
+      await insertRow('a');
+      final first = WardrobeRepository(db, storage, analyze: counting);
+      await first.analyzePieces();
+      await first.analyzePieces();
+      expect(calls, 1);
+
+      await WardrobeRepository(db, storage, analyze: counting).analyzePieces();
+      expect(calls, 2, reason: 'a new app run retries an unanalyzed piece');
     });
   });
 }
