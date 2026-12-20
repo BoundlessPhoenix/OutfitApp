@@ -3,8 +3,7 @@ import 'package:outfit_engine/src/generate/scoring.dart';
 
 import 'colors.dart';
 
-/// A solid piece measured as [color], a two-color print when [second] is
-/// given, or unmeasured when [color] is null.
+/// Solid in [color], a print with [second], or unmeasured without a color.
 WardrobePiece piece(
   String id,
   GarmentType type, [

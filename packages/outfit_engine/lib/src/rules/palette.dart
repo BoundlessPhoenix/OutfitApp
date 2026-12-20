@@ -76,8 +76,7 @@ enum PaletteColor {
   final bool neutral;
 }
 
-/// [analysis]'s colors by name, biggest share first. Equal names merge: shares
-/// add, and l, a and b are share-weighted means.
+/// One entry per color name, biggest share first; equal names merge.
 List<({PaletteColor name, MeasuredColor color})> namedColors(
   PieceAnalysis analysis,
 ) {
@@ -120,6 +119,7 @@ PaletteColor _nameOf(MeasuredColor color) {
   final h = hue100(color.a, color.b) ~/ 100;
   final c = isqrt(color.a * color.a + color.b * color.b) * 1000 ~/ 4096;
   final l = color.l * 1000 ~/ 4096;
+  // Blues read as tinted at a lower chroma.
   final rows = c < (h >= 230 && h < 290 ? 14 : 20)
       ? _neutrals
       : _bands.firstWhere((band) => band.contains(h)).rows;
@@ -157,8 +157,7 @@ final class _Band {
   bool contains(int h) => h0 < h1 ? h >= h0 && h < h1 : h >= h0 || h < h1;
 }
 
-// Naming table v3 (image analysis research); the first matching row wins.
-// Neutral: C < 20, or C < 14 for blues (h 230-290), which read as tinted sooner.
+// Naming table v3 from the image analysis research; the first match wins.
 const _neutrals = [
   _Name(.black, l1: 330),
   _Name(.charcoal, l1: 450),

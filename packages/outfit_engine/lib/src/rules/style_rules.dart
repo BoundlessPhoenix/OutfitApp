@@ -3,9 +3,6 @@ import 'package:outfit_engine/src/rules/garment_types.dart';
 import 'package:outfit_engine/src/rules/palette.dart';
 
 /// Every rule, in the order explanations list them: the poor rules first.
-///
-/// `{a}` and `{b}` name pieces ("navy polo") and `{x}` is a dress level or a
-/// color family. [plural] is the sentence for a plural `{a}`.
 enum StyleRule {
   // dart format off
   formalityClash.poor('formality.clash', 'The {a} is far dressier than the {b}.', 'The {a} are far dressier than the {b}.'),
@@ -58,6 +55,8 @@ enum StyleRule {
   final String id;
   final int points;
   final String text;
+
+  /// The sentence when `{a}` is plural ("The navy jeans are ...").
   final String? plural;
   final bool poor;
 }

@@ -9,8 +9,7 @@ import 'package:outfit_engine/src/rules/garment_types.dart';
 import 'package:outfit_engine/src/rules/occasions.dart';
 import 'package:outfit_engine/src/rules/style_rules.dart';
 
-/// The outfit ideas a wardrobe gives for an occasion, best first, with poor
-/// pairings after all the others.
+/// A wardrobe's outfit ideas for an occasion: best first, poor ones last.
 final class OutfitRanking {
   /// Throws an [ArgumentError] if two pieces share an id.
   OutfitRanking(Iterable<WardrobePiece> pieces, Occasion occasion)
@@ -136,8 +135,7 @@ final class _Ranker {
     return _Outfit(pieces, t.points, t.poor > 0);
   }
 
-  /// The best two outfits from [base] with shoes, plus outerwear and an
-  /// accessory where they help.
+  /// [base]'s best two outfits, with shoes and any helpful layer or accessory.
   List<_Outfit> _complete(List<Profile> base) {
     final shoes = _pool(.shoes);
     final outfits = <_Outfit>[];
