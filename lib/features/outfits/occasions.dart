@@ -1,19 +1,25 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:outfit_engine/outfit_engine.dart';
 
-@immutable
-final class Occasion {
-  const Occasion({required this.label, required this.icon});
+/// The occasion the outfits are ranked for. Everyday at every launch; in memory only.
+final selectedOccasionProvider = NotifierProvider<SelectedOccasion, Occasion>(
+  SelectedOccasion.new,
+);
 
-  final String label;
+class SelectedOccasion extends Notifier<Occasion> {
+  @override
+  Occasion build() => Occasion.everyday;
 
-  /// Shown on the occasion's tile; should read literally (a briefcase for work).
-  final IconData icon;
+  void choose(Occasion occasion) => state = occasion;
 }
 
-/// The occasion sheet's choices; picks ignore them until the smart recommender.
-const occasions = <Occasion>[
-  Occasion(label: 'Everyday', icon: CupertinoIcons.calendar),
-  Occasion(label: 'Job Interview', icon: CupertinoIcons.briefcase),
-  Occasion(label: 'Date Night', icon: CupertinoIcons.moon_stars),
-  Occasion(label: 'Rainy Day', icon: CupertinoIcons.cloud_rain),
-];
+extension OccasionUi on Occasion {
+  /// Shown on the occasion's tile; should read literally (a briefcase for work).
+  IconData get icon => switch (this) {
+    Occasion.everyday => CupertinoIcons.calendar,
+    Occasion.jobInterview => CupertinoIcons.briefcase,
+    Occasion.dateNight => CupertinoIcons.moon_stars,
+    Occasion.rainyDay => CupertinoIcons.cloud_rain,
+  };
+}

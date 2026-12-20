@@ -18,7 +18,7 @@ Future<void> pumpSettings(WidgetTester tester) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await pumpTestApp(tester, items: fixtureWardrobe, outfitSeed: fixtureSeed);
+  await pumpTestApp(tester, items: fixtureWardrobe);
   await tester.pumpAndSettle();
   await openTab(tester, 'Settings');
 }

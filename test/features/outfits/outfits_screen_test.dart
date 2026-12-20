@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:outfit_app/app/debug_details.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/theme.dart';
@@ -14,10 +15,8 @@ import 'package:outfit_app/app/widgets/empty_state.dart';
 import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/data/saved_outfits_repository.dart';
-import 'package:outfit_app/data/settings_repository.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/outfits/occasions.dart';
-import 'package:outfit_app/features/outfits/outfit_deck_controller.dart';
 import 'package:outfit_app/features/outfits/outfit_view.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
 import 'package:outfit_app/features/outfits/widgets/occasion_selector.dart';
@@ -30,20 +29,20 @@ import 'package:outfit_app/features/wardrobe/add_piece/add_piece_screen.dart';
 import 'package:outfit_app/features/wardrobe/category_ui.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
 import 'package:outfit_app/platform/photo_source.dart';
-import 'package:outfit_engine/outfit_engine.dart' hide Occasion;
+import 'package:outfit_engine/outfit_engine.dart';
 
 import '../../helpers/fixture_wardrobe.dart';
 import '../../helpers/test_app.dart';
 
-/// An in-memory database holding [items] and the fixture seed, closed after the test.
+const _phone = Size(393, 852);
+
+/// An in-memory database holding [items] (the fixture wardrobe by default), closed after the test.
 Future<AppDatabase> fixtureDatabase(
   WidgetTester tester, {
   List<ClothingItem>? items,
-  int? index,
 }) async {
   final db = openTestDatabase();
   await FakeWardrobeRepository(db).seed(items ?? fixtureWardrobe);
-  await saveOutfitPosition(db, seed: fixtureSeed, index: index);
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox());
     await db.close();
@@ -58,7 +57,7 @@ Future<AppDatabase> pumpOutfitsNoSettle(
   bool reduceMotion = false,
   List<Override> overrides = const [],
 }) async {
-  tester.view.physicalSize = const Size(393, 852);
+  tester.view.physicalSize = _phone;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final database = db ?? await fixtureDatabase(tester);
@@ -101,54 +100,53 @@ Future<AppDatabase> pumpOutfits(
 
 final card = find.byType(OutfitCard);
 
-/// Real settings whose seed reads and position writes a test can hold or fail.
-class ControlledSettings extends SettingsRepository {
-  ControlledSettings(super.db);
-
-  Completer<void>? holdSeed;
-  Completer<void>? holdWrite;
-  Exception? failWrite;
-
-  @override
-  Future<int> getOrCreateOutfitSeed() async {
-    await holdSeed?.future;
-    return super.getOrCreateOutfitSeed();
-  }
-
-  @override
-  Future<void> setOutfitIndex(int index) async {
-    await holdWrite?.future;
-    if (failWrite case final error?) throw error;
-    return super.setOutfitIndex(index);
-  }
-
-  Override get asOverride => settingsRepositoryProvider.overrideWithValue(this);
-}
-
-/// Outfit saves that wait for [write] and store nothing.
+/// Real saved outfits whose read (for the deck) or save a test can hold.
 class HeldSaves extends SavedOutfitsRepository {
   HeldSaves(super.db);
 
-  final write = Completer<void>();
+  Completer<void>? holdIds;
+
+  /// When set, saves wait for it and store nothing.
+  Completer<void>? holdSave;
 
   @override
-  Future<void> save(Iterable<String> pieceIds) => write.future;
-}
+  Future<Set<String>> ids() async {
+    await holdIds?.future;
+    return super.ids();
+  }
 
-OutfitDeckState deckState(WidgetTester tester) =>
-    ProviderScope.containerOf(tester.element(card))
-        .read(outfitDeckProvider)
-        .requireValue;
+  @override
+  Future<void> save(Iterable<String> pieceIds) =>
+      holdSave?.future ?? super.save(pieceIds);
+
+  Override get asOverride =>
+      savedOutfitsRepositoryProvider.overrideWithValue(this);
+}
 
 Future<void> skip(WidgetTester tester) async {
   await tester.fling(card, const Offset(-200, 0), 1500);
   await tester.pumpAndSettle();
 }
 
-final skirt = testItem('skirt-plaid', ClothingCategory.bottom, minute: 12);
+Future<void> saveShown(WidgetTester tester) async {
+  await tester.fling(card, const Offset(200, 0), 1500);
+  await tester.pumpAndSettle();
+}
 
-/// The fixture wardrobe's sequence once [skirt] is added.
-final grown = fixtureGenerator(wardrobe: [...fixtureWardrobe, skirt]);
+void showDebugDetails(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(OutfitsScreen)))
+        .read(debugDetailsProvider.notifier)
+        .toggle();
+
+final skirt = testItem(
+  'skirt-plaid',
+  ClothingCategory.bottom,
+  minute: 12,
+  type: GarmentType.kneeLengthSkirt,
+);
+
+/// The fixture wardrobe's ranking once [skirt] is added.
+final grown = fixtureRanking(wardrobe: [...fixtureWardrobe, skirt]);
 
 OutfitView shownOutfit(WidgetTester tester) =>
     tester.widget<OutfitCard>(card).outfit;
@@ -156,15 +154,13 @@ OutfitView shownOutfit(WidgetTester tester) =>
 List<String> shownIds(WidgetTester tester) => shownOutfit(tester).ids;
 
 /// The saved outfit id of fixture idea [index].
-String savedId(int index) => (fixtureIdea(index)..sort()).join(',');
+String savedId(int index) => savedOutfitId(fixtureIdea(index));
 
 Future<List<String>> savedIds(AppDatabase db) async => [
   for (final row in await db.select(db.savedOutfits).get()) row.pieceIds,
 ];
 
-String firstLabel(OutfitView outfit) => outfit.pieces.first.category.label;
-
-final everyday = occasions.first;
+String firstLabel(OutfitView outfit) => outfit.pieces.first.displayLabel;
 
 final sheetTitle = find.text('Occasion');
 
@@ -195,18 +191,6 @@ void main() {
     imageCache
       ..clear()
       ..clearLiveImages();
-  });
-
-  test('the fixture sequence covers full outfits and a dress', () {
-    final categories = [
-      for (var i = 0; i < 5; i++)
-        fixtureGenerator().ideaAt(i)!.pieces.map((p) => p.category).toList(),
-    ];
-    expect(categories[0], [
-      for (final c in ClothingCategory.values)
-        if (c != ClothingCategory.dress) c,
-    ]);
-    expect(categories[4], contains(ClothingCategory.dress));
   });
 
   testWidgets('shows the engine\'s ideas as real pictures, head to toe', (
@@ -250,8 +234,8 @@ void main() {
   });
 
   for (final scale in [1.0, 3.0]) {
-    testWidgets('the card keeps one size for every outfit and occasion '
-        '(${scale}x text)', (tester) async {
+    testWidgets('each occasion starts at its best idea, on a card of one '
+        'size (${scale}x text)', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pumpOutfits(tester);
@@ -263,22 +247,29 @@ void main() {
       expect(AppOutfitCard.sideMargin, greaterThanOrEqualTo(32));
       if (scale == 1) expect(rect.height, greaterThan(500));
 
-      for (var i = 0; i < 6; i++) {
-        if (i == 2) await chooseOccasion(tester, occasions[1]);
-        if (i == 4) await chooseOccasion(tester, occasions[3]);
-        expect(shownIds(tester), fixtureIdea(i), reason: 'idea $i');
-        expect(tester.getRect(card), rect, reason: 'idea $i');
-        // Pictures fit without scrolling inside the card.
-        final inner = tester.state<ScrollableState>(
-          find.descendant(of: card, matching: find.byType(Scrollable)),
-        );
-        expect(
-          inner.position.maxScrollExtent,
-          closeTo(0, 0.01),
-          reason: 'idea $i',
-        );
-        await tester.fling(card, const Offset(-200, 0), 1500);
-        await tester.pumpAndSettle();
+      for (final occasion in Occasion.values) {
+        if (occasion != Occasion.everyday) {
+          await chooseOccasion(tester, occasion);
+        }
+        for (var i = 0; i < 2; i++) {
+          final reason = '${occasion.label} idea $i';
+          expect(
+            shownIds(tester),
+            fixtureIdea(i, occasion: occasion),
+            reason: reason,
+          );
+          expect(tester.getRect(card), rect, reason: reason);
+          // Pictures fit without scrolling inside the card.
+          final inner = tester.state<ScrollableState>(
+            find.descendant(of: card, matching: find.byType(Scrollable)),
+          );
+          expect(
+            inner.position.maxScrollExtent,
+            closeTo(0, 0.01),
+            reason: reason,
+          );
+          await skip(tester);
+        }
       }
     });
   }
@@ -286,17 +277,18 @@ void main() {
   testWidgets('a dress outfit gives the dress a top and bottoms\' height', (
     tester,
   ) async {
-    final db = await fixtureDatabase(tester, index: 4);
+    final db = await fixtureDatabase(
+      tester,
+      items: [
+        testItem('dress', ClothingCategory.dress, type: GarmentType.workDress),
+      ],
+    );
     await pumpOutfits(tester, db: db);
-    expect(shownIds(tester), fixtureIdea(4));
+    expect(shownIds(tester), ['dress']);
 
     final outfit = shownOutfit(tester);
     final unit = OutfitCard.artUnitFor(outfit, tester.getSize(card).height);
-    final dress = tester.widget<PieceRow>(
-      find.byWidgetPredicate(
-        (w) => w is PieceRow && w.piece.category == ClothingCategory.dress,
-      ),
-    );
+    final dress = tester.widget<PieceRow>(find.byType(PieceRow));
     expect(dress.picture.height, (216 * unit).floorToDouble());
   });
 
@@ -334,7 +326,7 @@ void main() {
       greaterThan(tester.getCenter(card).dx),
     );
     for (final piece in outfit.pieces) {
-      expect(find.text(piece.category.label), findsOneWidget);
+      expect(find.text(piece.displayLabel), findsOneWidget);
     }
 
     await tester.tap(card);
@@ -441,75 +433,81 @@ void main() {
     expect(tester.getTopLeft(card), before);
   });
 
-  testWidgets('a swipe goes back to pictures only; a new occasion keeps both', (
-    tester,
-  ) async {
+  testWidgets('a swipe goes back to pictures only', (tester) async {
     await pumpOutfits(tester);
 
     await tester.tap(card);
     await tester.pumpAndSettle();
     expect(find.text(firstLabel(shownOutfit(tester))), findsOneWidget);
 
-    await tester.fling(card, const Offset(200, 0), 1500);
-    await tester.pumpAndSettle();
+    await saveShown(tester);
     expect(shownIds(tester), fixtureIdea(1));
     expect(find.text(firstLabel(shownOutfit(tester))), findsNothing);
-
-    await tester.tap(card);
-    await tester.pumpAndSettle();
-    expect(find.text(firstLabel(shownOutfit(tester))), findsOneWidget);
-
-    // Picks ignore the occasion for now.
-    await chooseOccasion(tester, occasions[1]);
-    expect(find.text(occasions[1].label), findsOneWidget);
-    expect(shownIds(tester), fixtureIdea(1));
-    expect(find.text(firstLabel(shownOutfit(tester))), findsOneWidget);
   });
 
-  testWidgets('swipes carry on down the sequence and save the position', (
-    tester,
-  ) async {
-    final db = await pumpOutfits(tester);
+  testWidgets('after the last idea the deck starts over, skipping saved ones '
+      'until every idea is saved', (tester) async {
+    final small = [
+      for (final item in fixtureWardrobe)
+        if (const {
+          'tee-white',
+          'jeans-dark',
+          'sneakers-white',
+          'boots-brown',
+        }.contains(item.id))
+          item,
+    ];
+    final db = await fixtureDatabase(tester, items: small);
+    final ranking = fixtureRanking(wardrobe: small);
+    expect(ranking.ideas, hasLength(2));
+    final [first, second] = [for (final idea in ranking.ideas) idea.ids];
+    await pumpOutfits(tester, db: db);
 
-    for (var i = 1; i <= 3; i++) {
-      await tester.fling(card, const Offset(-200, 0), 1500);
-      await tester.pumpAndSettle();
-      expect(shownIds(tester), fixtureIdea(i));
+    for (final expected in [first, second, first]) {
+      expect(shownIds(tester), expected);
+      await skip(tester);
     }
-    expect(await SettingsRepository(db).outfitIndex(), 3);
+    await saveShown(tester);
+    expect(shownIds(tester), first, reason: 'saving leaves the deck in place');
+    expect(await savedIds(db), [savedOutfitId(second)]);
+
+    await skip(tester);
+    expect(shownIds(tester), first, reason: 'the saved idea is skipped');
+    await saveShown(tester);
+    for (final expected in [second, first, second]) {
+      expect(shownIds(tester), expected, reason: 'all saved: in order');
+      await skip(tester);
+    }
   });
 
-  testWidgets('after a restart the same idea shows and swiping continues', (
+  testWidgets('a relaunch starts at Everyday\'s best unsaved idea', (
     tester,
   ) async {
     final db = await fixtureDatabase(tester);
     await pumpOutfits(tester, db: db);
-    await tester.fling(card, const Offset(-200, 0), 1500);
-    await tester.pumpAndSettle();
-    await tester.fling(card, const Offset(200, 0), 1500);
-    await tester.pumpAndSettle();
+    await skip(tester);
+    await saveShown(tester);
     expect(shownIds(tester), fixtureIdea(2));
+    await chooseOccasion(tester, Occasion.jobInterview);
 
     // A fresh provider scope on the same database is a relaunch.
     await tester.pumpWidget(const SizedBox());
     await pumpOutfits(tester, db: db);
-    expect(shownIds(tester), fixtureIdea(2));
+    expect(find.text(Occasion.everyday.label), findsOneWidget);
+    expect(shownIds(tester), fixtureIdea(0));
 
-    await tester.fling(card, const Offset(-200, 0), 1500);
-    await tester.pumpAndSettle();
-    expect(shownIds(tester), fixtureIdea(3));
-    expect(await SettingsRepository(db).outfitIndex(), 3);
+    await skip(tester);
+    expect(shownIds(tester), fixtureIdea(2), reason: 'idea 1 is saved');
   });
 
   testWidgets('the next idea\'s pictures are decoded before the swipe', (
     tester,
   ) async {
     await pumpOutfits(tester);
-    final next = fixtureGenerator().ideaAt(1)!;
     final size = tester.getSize(card);
     final view = OutfitView([
-      for (final piece in next.pieces)
-        fixtureWardrobe.firstWhere((item) => item.id == piece.id),
+      for (final id in fixtureIdea(1))
+        fixtureWardrobe.firstWhere((item) => item.id == id),
     ]);
     final boxes = OutfitCard.pictureSizes(view, size);
 
@@ -525,39 +523,33 @@ void main() {
     }
   });
 
-  testWidgets('a new piece keeps the position even before it is saved', (
+  testWidgets('a new piece restarts the deck at the best unsaved idea', (
     tester,
   ) async {
-    final db = await fixtureDatabase(tester);
-    final settings = ControlledSettings(db);
-    await pumpOutfits(tester, db: db, overrides: [settings.asOverride]);
+    final db = await pumpOutfits(tester);
+    await saveShown(tester);
     await skip(tester);
-    settings.holdWrite = Completer();
-    await skip(tester);
-    expect(deckState(tester).index, 2);
-    expect(await SettingsRepository(db).outfitIndex(), 1);
-    expect(grown.ideaAt(2)!.ids, isNot(fixtureIdea(2)));
+    expect(shownIds(tester), fixtureIdea(2));
 
     await FakeWardrobeRepository(db).seed([skirt]);
     await tester.pumpAndSettle();
-    expect(deckState(tester).index, 2);
-    expect(shownIds(tester), grown.ideaAt(2)!.ids);
+    final unsaved = [
+      for (final idea in grown.ideas)
+        if (savedOutfitId(idea.ids) != savedId(0)) idea.ids,
+    ];
+    expect(shownIds(tester), unsaved[0]);
 
-    settings.holdWrite!.complete();
-    await tester.pumpAndSettle();
-    expect(await SettingsRepository(db).outfitIndex(), 2);
     await skip(tester);
-    expect(shownIds(tester), grown.ideaAt(3)!.ids);
-    expect(await SettingsRepository(db).outfitIndex(), 3);
+    expect(shownIds(tester), unsaved[1]);
   });
 
-  testWidgets('deleting a piece on the card moves to a valid idea', (
+  testWidgets('deleting a piece on the card restarts at a valid idea', (
     tester,
   ) async {
     final db = await pumpOutfits(tester);
     await skip(tester);
     final gone = shownIds(tester).first;
-    final left = fixtureGenerator(
+    final left = fixtureRanking(
       wardrobe: [
         for (final item in fixtureWardrobe)
           if (item.id != gone) item,
@@ -567,25 +559,24 @@ void main() {
     await FakeWardrobeRepository(db).deleteItem(gone);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(deckState(tester).index, 1);
-    expect(shownIds(tester), left.ideaAt(1)!.ids);
+    expect(shownIds(tester), left.ideaAt(0)!.ids);
     expect(shownIds(tester), isNot(contains(gone)));
 
     await skip(tester);
-    expect(shownIds(tester), left.ideaAt(2)!.ids);
+    expect(shownIds(tester), left.ideaAt(1)!.ids);
   });
 
   testWidgets('a wardrobe change during the first load shows the newer one', (
     tester,
   ) async {
     final db = await fixtureDatabase(tester);
-    final settings = ControlledSettings(db)..holdSeed = Completer();
-    await pumpOutfitsNoSettle(tester, db: db, overrides: [settings.asOverride]);
+    final saves = HeldSaves(db)..holdIds = Completer();
+    await pumpOutfitsNoSettle(tester, db: db, overrides: [saves.asOverride]);
     expect(card, findsNothing);
 
     await FakeWardrobeRepository(db).seed([skirt]);
     await tester.pump();
-    settings.holdSeed!.complete();
+    saves.holdIds!.complete();
     await tester.pumpAndSettle();
     expect(shownIds(tester), grown.ideaAt(0)!.ids);
 
@@ -593,40 +584,22 @@ void main() {
     expect(shownIds(tester), grown.ideaAt(1)!.ids);
   });
 
-  testWidgets('a failed position save keeps swiping without an error', (
-    tester,
-  ) async {
-    final db = await fixtureDatabase(tester);
-    final settings = ControlledSettings(db)..failWrite = Exception('disk full');
-    await pumpOutfits(tester, db: db, overrides: [settings.asOverride]);
-
-    for (var i = 1; i <= 2; i++) {
-      await skip(tester);
-      expect(shownIds(tester), fixtureIdea(i));
-      expect(deckState(tester).index, i);
-    }
-    expect(tester.takeException(), isNull);
-    expect(await SettingsRepository(db).outfitIndex(), 0);
-  });
-
   testWidgets('a slow or failed outfit save never holds up the deck', (
     tester,
   ) async {
     final db = await fixtureDatabase(tester);
-    final saves = HeldSaves(db);
-    await pumpOutfits(
-      tester,
-      db: db,
-      overrides: [savedOutfitsRepositoryProvider.overrideWithValue(saves)],
-    );
+    final saves = HeldSaves(db)..holdSave = Completer();
+    await pumpOutfits(tester, db: db, overrides: [saves.asOverride]);
 
-    await tester.fling(card, const Offset(200, 0), 1500);
-    await tester.pumpAndSettle();
+    await saveShown(tester);
     expect(shownIds(tester), fixtureIdea(1));
 
-    saves.write.completeError(Exception('disk full'));
+    saves.holdSave!.completeError(Exception('disk full'));
     await tester.pumpAndSettle();
-    expect(await SettingsRepository(db).outfitIndex(), 1);
+    expect(tester.takeException(), isNull);
+    expect(await savedIds(db), isEmpty);
+    await skip(tester);
+    expect(shownIds(tester), fixtureIdea(2));
   });
 
   testWidgets('VoiceOver actions save or skip without swiping', (tester) async {
@@ -654,7 +627,8 @@ void main() {
     tester,
   ) async {
     await pumpOutfits(tester);
-    final interview = occasions[1];
+    const interview = Occasion.jobInterview;
+    expect(fixtureIdea(0, occasion: interview), isNot(fixtureIdea(0)));
     expect(
       find.byWidgetPredicate(
         (w) =>
@@ -665,10 +639,10 @@ void main() {
     );
     final handle = tester.ensureSemantics();
 
-    await tester.tap(find.text(everyday.label));
+    await tester.tap(find.text(Occasion.everyday.label));
     await tester.pumpAndSettle();
     expect(sheetTitle, findsOneWidget);
-    for (final o in occasions) {
+    for (final o in Occasion.values) {
       expect(find.semantics.byLabel(o.label), findsOne, reason: o.label);
       expect(
         find.descendant(of: sheet, matching: find.byIcon(o.icon)),
@@ -678,7 +652,7 @@ void main() {
     }
     expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsOneWidget);
     expect(
-      tester.getSemantics(tile(everyday.label)),
+      tester.getSemantics(tile(Occasion.everyday.label)),
       isSemantics(isButton: true, isSelected: true, hasSelectedState: true),
     );
     expect(
@@ -691,13 +665,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(sheetTitle, findsNothing);
     expect(find.text(interview.label), findsOneWidget);
-    expect(shownIds(tester), fixtureIdea(0));
+    expect(shownIds(tester), fixtureIdea(0, occasion: interview));
   });
 
   testWidgets('tapping outside the occasion sheet closes it', (tester) async {
     await pumpOutfits(tester);
 
-    await tester.tap(find.text(everyday.label));
+    await tester.tap(find.text(Occasion.everyday.label));
     await tester.pumpAndSettle();
     await tester.tapAt(const Offset(200, 40));
     await tester.pumpAndSettle();
@@ -711,7 +685,7 @@ void main() {
       tester,
     ) async {
       await pumpOutfits(tester);
-      await tester.tap(find.text(everyday.label));
+      await tester.tap(find.text(Occasion.everyday.label));
       await tester.pumpAndSettle();
       final top = tester.getTopLeft(sheetTitle);
 
@@ -730,6 +704,80 @@ void main() {
       expect(shownIds(tester), fixtureIdea(0));
     });
   }
+
+  group('debug details', () {
+    for (final (name, items, note) in [
+      ('an idea', null, ''),
+      (
+        'a poor pairing',
+        [
+          testItem('shirt', ClothingCategory.top, type: GarmentType.dressShirt),
+          testItem(
+            'shorts',
+            ClothingCategory.bottom,
+            type: GarmentType.sportsShorts,
+          ),
+        ],
+        ' Poor pairings come after the others.',
+      ),
+    ]) {
+      testWidgets('the Score pill opens why $name ranks where it does', (
+        tester,
+      ) async {
+        final idea = fixtureRanking(wardrobe: items).ideas.first;
+        expect(idea.poor, note.isNotEmpty);
+        await pumpOutfits(
+          tester,
+          db: await fixtureDatabase(tester, items: items),
+        );
+        final rest = tester.getRect(card);
+        expect(find.byType(ScorePill), findsNothing);
+
+        showDebugDetails(tester);
+        await tester.pump();
+        final handle = tester.ensureSemantics();
+        expect(
+          tester.getSemantics(find.byType(ScorePill)),
+          isSemantics(
+            label: 'Score ${idea.score}, why this outfit',
+            isButton: true,
+            hasTapAction: true,
+          ),
+        );
+        handle.dispose();
+        expect(find.text('Score ${idea.score}'), findsOneWidget);
+        expect(tester.getRect(card), rest);
+
+        await tester.tap(find.byType(ScorePill));
+        await tester.pumpAndSettle();
+        expect(find.text('Why This Outfit'), findsOneWidget);
+        expect(find.text('Score ${idea.score}.$note'), findsOneWidget);
+        for (final c in idea.contributions) {
+          expect(
+            find.text('${c.points > 0 ? '+' : ''}${c.points} ${c.text}'),
+            findsOneWidget,
+          );
+        }
+      });
+    }
+
+    testWidgets('the Score pill follows the shown idea and hides again', (
+      tester,
+    ) async {
+      await pumpOutfits(tester);
+      showDebugDetails(tester);
+      await tester.pump();
+      await skip(tester);
+      expect(
+        find.text('Score ${fixtureRanking().ideaAt(1)!.score}'),
+        findsOneWidget,
+      );
+
+      showDebugDetails(tester);
+      await tester.pump();
+      expect(find.byType(ScorePill), findsNothing);
+    });
+  });
 
   group('page wash', () {
     Color? washColor(WidgetTester tester) {
@@ -867,8 +915,7 @@ void main() {
       await pumpOutfitsNoSettle(tester);
       await tester.pump(const Duration(milliseconds: 400));
 
-      await tester.fling(card, const Offset(-200, 0), 1500);
-      await tester.pumpAndSettle();
+      await skip(tester);
       expect(shownIds(tester), fixtureIdea(1));
     });
   });
@@ -952,7 +999,7 @@ void main() {
         expect(find.text('Add a Piece'), findsOneWidget);
         expect(card, findsNothing);
         expect(find.byType(OccasionSelector), findsNothing);
-        expect(find.text(everyday.label), findsNothing);
+        expect(find.text(Occasion.everyday.label), findsNothing);
         handle.dispose();
       });
     }
@@ -970,23 +1017,58 @@ void main() {
     testWidgets('a single dress is enough for an outfit', (tester) async {
       final db = await fixtureDatabase(
         tester,
-        items: [testItem('dress', ClothingCategory.dress)],
+        items: [
+          testItem('dress', ClothingCategory.dress, type: GarmentType.jumpsuit),
+        ],
       );
       await pumpOutfits(tester, db: db);
 
       expect(checklist, findsNothing);
       expect(shownIds(tester), ['dress']);
-      expect(find.text(everyday.label), findsOneWidget);
+      expect(find.text(Occasion.everyday.label), findsOneWidget);
+    });
+
+    testWidgets('pieces without a type are left out, and say so when that '
+        'leaves no outfit', (tester) async {
+      final app = await pumpTestApp(
+        tester,
+        size: _phone,
+        items: [
+          testItem('tee', ClothingCategory.top),
+          testItem('jeans', ClothingCategory.bottom, type: GarmentType.jeans),
+          testItem('dress', ClothingCategory.dress),
+        ],
+      );
+      expect(find.text('Choose a Type for Each Piece'), findsOneWidget);
+      expect(
+        find.text(
+          'Outfits only use pieces with a type. Tap a marked piece in your '
+          'wardrobe to choose one.',
+        ),
+        findsOneWidget,
+      );
+      expect(checklist, findsNothing);
+      expect(find.byType(AddPieceButton), findsNothing);
+
+      await tester.tap(find.text('Open Wardrobe'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WardrobeScreen).hitTestable(), findsOneWidget);
+      expect(
+        tester.widget<FloatingTabBar>(find.byType(FloatingTabBar)).currentIndex,
+        appTabs.indexWhere((t) => t.path == AppRoutes.wardrobe),
+      );
+
+      await app.repository.updateType('tee', GarmentType.tShirt);
+      await openTab(tester, 'Outfits');
+      expect(shownIds(tester), ['tee', 'jeans']);
+      await skip(tester);
+      expect(shownIds(tester), ['tee', 'jeans'], reason: 'never the dress');
     });
 
     testWidgets('Add a Piece jumps to Wardrobe and opens New Piece over it', (
       tester,
     ) async {
-      final app = await pumpTestApp(
-        tester,
-        size: const Size(393, 852),
-        outfitSeed: fixtureSeed,
-      );
+      final app = await pumpTestApp(tester, size: _phone);
       final onOutfits = find.descendant(
         of: find.byType(OutfitsScreen),
         matching: find.text('Add a Piece'),
@@ -1011,7 +1093,7 @@ void main() {
       await openTab(tester, 'Outfits');
       expect(checklist, findsNothing);
       expect(shownIds(tester), fixtureIdea(0));
-      expect(find.text(everyday.label), findsOneWidget);
+      expect(find.text(Occasion.everyday.label), findsOneWidget);
     });
 
     testWidgets('saving a piece added from Outfits lands on Wardrobe', (
@@ -1019,12 +1101,7 @@ void main() {
     ) async {
       final photos = FakePhotoSource()
         ..chosen.add(const PickedPhoto('photos/tee.jpg'));
-      final app = await pumpTestApp(
-        tester,
-        size: const Size(393, 852),
-        photos: photos,
-        outfitSeed: fixtureSeed,
-      );
+      final app = await pumpTestApp(tester, size: _phone, photos: photos);
       await tester.tap(
         find.descendant(
           of: find.byType(OutfitsScreen),
@@ -1051,24 +1128,27 @@ void main() {
     });
 
     for (final scale in [2.0, 3.0]) {
-      testWidgets('lays out at ${scale}x text', (tester) async {
-        tester.platformDispatcher.textScaleFactorTestValue = scale;
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        final db = await fixtureDatabase(
-          tester,
-          items: [testItem('tee', ClothingCategory.top)],
-        );
-        await pumpOutfits(tester, db: db);
-        expect(tester.takeException(), isNull);
-        expect(checklist, findsOneWidget);
-      });
+      for (final (name, item) in [
+        ('what to add', testItem('tee', ClothingCategory.top)),
+        ('choose a type', testItem('dress', ClothingCategory.dress)),
+      ]) {
+        testWidgets('$name lays out at ${scale}x text', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await pumpOutfits(
+            tester,
+            db: await fixtureDatabase(tester, items: [item]),
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.byType(EmptyStateSliver), findsOneWidget);
+        });
+      }
     }
   });
 
   for (final scale in [2.0, 3.0]) {
-    testWidgets('lays out at ${scale}x text, with and without labels', (
-      tester,
-    ) async {
+    testWidgets('lays out at ${scale}x text, with and without labels and '
+        'debug details', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pumpOutfits(tester);
@@ -1079,7 +1159,7 @@ void main() {
       expect(tester.takeException(), isNull);
       // Whole words: a label too wide shrinks rather than breaking mid-word.
       for (final piece in shownOutfit(tester).pieces) {
-        final label = piece.category.label;
+        final label = piece.displayLabel;
         expect(
           tester
               .renderObject<RenderParagraph>(find.text(label))
@@ -1090,7 +1170,12 @@ void main() {
         );
       }
 
-      await tester.tap(find.text(everyday.label));
+      showDebugDetails(tester);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ScorePill), findsOneWidget);
+
+      await tester.tap(find.text(Occasion.everyday.label));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });

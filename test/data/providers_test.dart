@@ -112,10 +112,4 @@ void main() {
       p.join(root.path, 'wardrobe', 'p1', 'thumb.png'),
     );
   });
-
-  test('the settings repository uses the same database', () async {
-    final repo = container.read(settingsRepositoryProvider);
-    await repo.setOutfitIndex(3);
-    expect(await container.read(settingsRepositoryProvider).outfitIndex(), 3);
-  });
 }

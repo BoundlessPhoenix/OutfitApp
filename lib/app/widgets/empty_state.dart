@@ -6,6 +6,7 @@ class EmptyStateSliver extends StatelessWidget {
   const EmptyStateSliver({
     super.key,
     this.icon,
+    this.iconColor = AppColors.secondaryText,
     required this.title,
     this.message,
     this.detail,
@@ -13,6 +14,7 @@ class EmptyStateSliver extends StatelessWidget {
   });
 
   final IconData? icon;
+  final CupertinoDynamicColor iconColor;
   final String title;
   final String? message;
   final Widget? detail;
@@ -34,7 +36,7 @@ class EmptyStateSliver extends StatelessWidget {
                   child: Icon(
                     icon,
                     size: AppSizes.emptyStateIcon,
-                    color: AppColors.secondaryText.resolveFrom(context),
+                    color: iconColor.resolveFrom(context),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),

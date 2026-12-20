@@ -1,47 +1,75 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:outfit_app/data/providers.dart';
+import 'package:outfit_app/data/saved_outfits_repository.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
+import 'package:outfit_app/features/outfits/occasions.dart';
 import 'package:outfit_app/features/outfits/outfit_view.dart';
 import 'package:outfit_engine/outfit_engine.dart';
 
-/// Where the deck is in the saved sequence; [current] is null when no outfit is possible.
+/// The deck's place in the ranking; [current] is null when no outfit is possible.
 @immutable
 final class OutfitDeckState {
-  /// The ideas [items] give for [seed], from [index] on.
+  /// Ranks the typed [items] for [occasion], starting at the best idea not [saved].
   factory OutfitDeckState({
     required List<ClothingItem> items,
-    required int seed,
-    required int index,
-  }) => OutfitDeckState._at(
-    SeededOutfitGenerator([
+    required Occasion occasion,
+    required Set<String> saved,
+  }) {
+    final ranking = OutfitRanking([
       for (final item in items)
-        WardrobePiece(id: item.id, category: item.category),
-    ], seed: seed),
-    {for (final item in items) item.id: item},
-    seed,
-    index,
-  );
+        if (item.type case final type?)
+          WardrobePiece(id: item.id, type: type, analysis: item.analysis),
+    ], occasion);
+    return OutfitDeckState._(
+      ranking,
+      {for (final item in items) item.id: item},
+      saved,
+      _unsavedFrom(ranking, saved, 0),
+    );
+  }
 
-  OutfitDeckState._at(this._generator, this._byId, this.seed, this.index)
-    : current = _view(_generator.ideaAt(index), _byId),
-      next = _view(_generator.ideaAt(index + 1), _byId);
+  OutfitDeckState._(this._ranking, this._byId, this._saved, this.index)
+    : current = _view(_ranking.ideaAt(index), _byId),
+      next = _view(
+        _ranking.ideaAt(_unsavedFrom(_ranking, _saved, index + 1)),
+        _byId,
+      );
 
-  final OutfitGenerator _generator;
+  final OutfitRanking _ranking;
   final Map<String, ClothingItem> _byId;
-  final int seed;
+  final Set<String> _saved;
   final int index;
   final OutfitView? current;
   final OutfitView? next;
 
-  /// The same wardrobe one idea further on.
-  OutfitDeckState advanced() =>
-      OutfitDeckState._at(_generator, _byId, seed, index + 1);
+  /// The next idea that isn't saved, saving [current] first if [saving].
+  OutfitDeckState advanced({bool saving = false}) {
+    final saved = {..._saved, if (saving) savedOutfitId(current!.ids)};
+    return OutfitDeckState._(
+      _ranking,
+      _byId,
+      saved,
+      _unsavedFrom(_ranking, saved, index + 1),
+    );
+  }
+
+  /// The first idea from [from] on, wrapping, that isn't saved; [from] itself when all are.
+  static int _unsavedFrom(OutfitRanking ranking, Set<String> saved, int from) {
+    final ideas = ranking.ideas;
+    for (var i = 0; i < ideas.length; i++) {
+      final at = (from + i) % ideas.length;
+      if (!saved.contains(savedOutfitId(ideas[at].ids))) return at;
+    }
+    return ideas.isEmpty ? 0 : from % ideas.length;
+  }
 
   static OutfitView? _view(OutfitIdea? idea, Map<String, ClothingItem> byId) =>
       idea == null
       ? null
-      : OutfitView([for (final piece in idea.pieces) byId[piece.id]!]);
+      : OutfitView([
+          for (final piece in idea.pieces) byId[piece.id]!,
+        ], idea: idea);
 }
 
 final outfitDeckProvider =
@@ -49,47 +77,37 @@ final outfitDeckProvider =
       OutfitDeckController.new,
     );
 
-/// Random outfits from the wardrobe; the seed and position survive restarts.
+/// Outfits for the chosen occasion, best first; every rebuild starts at the best unsaved one.
 class OutfitDeckController extends AsyncNotifier<OutfitDeckState> {
   @override
   Future<OutfitDeckState> build() async {
     // The notifier's own `ref` always points at the newest build, so keep this one.
     final buildRef = ref;
-    final settings = ref.watch(settingsRepositoryProvider);
+    final occasion = ref.watch(selectedOccasionProvider);
+    final saves = ref.watch(savedOutfitsRepositoryProvider);
     final items = await ref.watch(wardrobeItemsProvider.future);
-    // Within a session the shown position wins over the saved one, which may lag.
-    final seed = state.value?.seed ?? await settings.getOrCreateOutfitSeed();
-    final index = state.value?.index ?? await settings.outfitIndex();
+    final saved = await saves.ids();
     if (!buildRef.mounted) throw const _SupersededBuild();
-    return OutfitDeckState(items: items, seed: seed, index: index);
+    return OutfitDeckState(items: items, occasion: occasion, saved: saved);
   }
 
-  /// Moves to the next idea and saves the new position.
-  Future<void> advance() async {
+  void advance() {
     final shown = state.value;
-    if (shown == null || shown.current == null) return;
-    final moved = shown.advanced();
-    state = AsyncData(moved);
-    try {
-      await ref.read(settingsRepositoryProvider).setOutfitIndex(moved.index);
-    } on Exception catch (error) {
-      // The shown position is still right; the next swipe saves again.
-      debugPrint('Outfit position not saved: $error');
-    }
+    if (shown?.current == null) return;
+    state = AsyncData(shown!.advanced());
   }
 
-  /// Saves the shown outfit and moves to the next idea.
+  /// Saves the shown outfit and moves on without waiting for the write.
   Future<void> save() async {
-    final ids = state.value?.current?.ids;
-    if (ids == null) return;
-    // First, since the deck shows the next card as soon as the swipe ends.
-    final advanced = advance();
+    final shown = state.value;
+    final ids = shown?.current?.ids;
+    if (shown == null || ids == null) return;
+    state = AsyncData(shown.advanced(saving: true));
     try {
       await ref.read(savedOutfitsRepositoryProvider).save(ids);
     } on Exception catch (error) {
       debugPrint('Outfit not saved: $error');
     }
-    await advanced;
   }
 }
 
