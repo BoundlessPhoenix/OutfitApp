@@ -3,13 +3,16 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:outfit_app/app/debug_details.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/shell/tab_shell.dart';
 import 'package:outfit_app/app/widgets/theme_toggle.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
+import 'package:outfit_app/features/outfits/widgets/occasion_selector.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/saved/saved_screen.dart';
@@ -247,15 +250,24 @@ void main() {
       );
     }
 
-    for (final (start, screen) in [
-      ('Outfits', OutfitsScreen),
-      ('Wardrobe', WardrobeScreen),
+    for (final (start, screen, debug) in [
+      ('Outfits', OutfitsScreen, false),
+      ('Outfits', OutfitsScreen, true),
+      ('Wardrobe', WardrobeScreen, false),
     ]) {
       testWidgets(
-        'after Tab focuses a button on $start, arrows keep it there',
+        'after Tab focuses a button on $start'
+        '${debug ? ' beside the Score pill' : ''}, arrows keep it there',
         (tester) async {
           await pumpApp(tester);
           await openTab(tester, start);
+          if (debug) {
+            ProviderScope.containerOf(tester.element(find.byType(screen)))
+                .read(debugDetailsProvider.notifier)
+                .toggle();
+            await tester.pumpAndSettle();
+            expect(find.byType(ScorePill), findsOneWidget);
+          }
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await tester.pumpAndSettle();
           expect(focusInside(screen), isTrue);

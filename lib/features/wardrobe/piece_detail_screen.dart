@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:outfit_app/app/debug_details.dart';
 import 'package:outfit_app/app/theme.dart';
 import 'package:outfit_app/app/widgets/app_button.dart';
 import 'package:outfit_app/app/widgets/app_list_section.dart';
@@ -15,6 +16,7 @@ import 'package:outfit_app/app/widgets/warning_mark.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/wardrobe/category_ui.dart';
+import 'package:outfit_app/features/wardrobe/widgets/piece_debug_section.dart';
 import 'package:outfit_app/features/wardrobe/widgets/type_picker.dart';
 
 /// One piece: its cutout, its type, and Delete Piece.
@@ -175,6 +177,8 @@ class _Details extends ConsumerWidget {
             ),
           ],
         ),
+        if (ref.watch(debugDetailsProvider))
+          PieceDebugSection(item: item, margin: _rowMargin),
         AppListSection(
           margin: _rowMargin,
           children: [
