@@ -645,7 +645,7 @@ void main() {
           db,
           storage,
           analyze: analyze,
-        ).addFromStaged(await stage(id), category: ClothingCategory.top);
+        ).addFromStaged(await stage(id), type: GarmentType.tShirt);
 
         expect((item.analysis, item.analysisVersion), stored, reason: id);
         expect(await repo.getItem(id), item, reason: id);
@@ -720,15 +720,8 @@ void main() {
         db,
         storage,
         analyze: (paths) async {
-          // As a type change would, while the isolate runs.
-          await (db.update(
-            db.clothingItems,
-          )..where((t) => t.id.equals('typed'))).write(
-            const ClothingItemsCompanion(
-              category: Value(ClothingCategory.bottom),
-              typeCode: Value('jeans'),
-            ),
-          );
+          // A type change while the isolate runs.
+          await repo.updateType('typed', GarmentType.jeans);
           await setAnalysis('fresh', measured(2), analysisVersion);
           return [measured(9), measured(9)];
         },
@@ -741,6 +734,16 @@ void main() {
         'fresh': (measured(2), analysisVersion),
         'typed': (measured(9), analysisVersion),
       });
+    });
+
+    test('a type change keeps the analysis and the photo hash', () async {
+      await insertRow('a', hash: 'h');
+      await setAnalysis('a', measured(5), analysisVersion);
+
+      await repo.updateType('a', GarmentType.jeans);
+
+      expect(await storedAnalyses(), {'a': (measured(5), analysisVersion)});
+      expect(await storedHashes(), {'a': 'h'});
     });
 
     test('analyzePieces runs once per repository, only when needed', () async {
