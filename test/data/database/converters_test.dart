@@ -95,6 +95,8 @@ void main() {
         json.replaceFirst('"edge":643', '"edge":"643"'),
         json.replaceFirst('"srgb"', '"adobe"'),
         json.replaceFirst('"share":900', '"shares":900'),
+        json.replaceFirst('"share":900', '"share":0'),
+        json.replaceFirst('"l":3900', '"l":-1'),
       ]) {
         expect(converter.fromSql(bad), isNull, reason: bad);
       }

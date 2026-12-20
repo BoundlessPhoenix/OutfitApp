@@ -56,10 +56,10 @@ class PieceAnalysisConverter extends TypeConverter<PieceAnalysis?, String?> {
       final measured = [
         for (final color in colors)
           if (color case <String, Object?>{
-            'l': final int l,
+            'l': final int l && >= 0,
             'a': final int a,
             'b': final int b,
-            'share': final int share,
+            'share': final int share && > 0,
           })
             MeasuredColor(l: l, a: a, b: b, share: share),
       ];
