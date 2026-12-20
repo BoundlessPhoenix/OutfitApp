@@ -11,11 +11,9 @@ typedef PieceAnalyzer = Future<List<PieceAnalysis?>> Function(
 
 /// Analyzes each cutout PNG in one worker isolate; null where a file can't be read or measured.
 Future<List<PieceAnalysis?>> analyzeFiles(List<String> absolutePaths) =>
-    Isolate.run(() => _analyzeAll(absolutePaths));
-
-Future<List<PieceAnalysis?>> _analyzeAll(List<String> paths) async => [
-  for (final path in paths) await _analyzeFile(path),
-];
+    Isolate.run(
+      () async => [for (final path in absolutePaths) await _analyzeFile(path)],
+    );
 
 Future<PieceAnalysis?> _analyzeFile(String path) async {
   try {
