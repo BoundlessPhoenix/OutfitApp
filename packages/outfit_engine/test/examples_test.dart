@@ -45,8 +45,8 @@ void main() {
     expect(
       lines(ideas.last),
       contains(
-        '-10 formality.clash: '
-        'The white dress shirt is far dressier than the black sports shorts.',
+        '-10 athletic.clash: '
+        "The white dress shirt and the black sports shorts don't go together.",
       ),
     );
   });

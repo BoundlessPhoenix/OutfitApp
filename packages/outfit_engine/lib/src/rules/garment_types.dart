@@ -42,7 +42,7 @@ enum GarmentType {
   cropTop(.top, 'crop-top', 'Crop Top', LevelRange(1, 2), LevelRange(0, 1), .cropped),
   polo(.top, 'polo', 'Polo', LevelRange(1, 3), LevelRange(0, 2)),
   casualShirt(.top, 'casual-shirt', 'Casual Shirt', LevelRange(1, 3), LevelRange(0, 3), null, {.shirt}),
-  dressShirt(.top, 'dress-shirt', 'Dress Shirt', LevelRange(3, 4), LevelRange(0, 3), null, {.collar, .shirt}),
+  dressShirt(.top, 'dress-shirt', 'Dress Shirt', LevelRange(2, 4), LevelRange(0, 3), null, {.collar, .shirt}),
   blouse(.top, 'blouse', 'Blouse', LevelRange(2, 4), LevelRange(0, 2), null, {.shirt}),
   sweater(.top, 'sweater', 'Sweater', LevelRange(1, 3), LevelRange(2, 3)),
   sweatshirt(.top, 'sweatshirt-or-hoodie', 'Sweatshirt or Hoodie', LevelRange(0, 1), LevelRange(1, 3)),

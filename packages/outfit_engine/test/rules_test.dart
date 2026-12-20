@@ -14,6 +14,7 @@ final polo = piece('polo', .polo, .navy);
 final dressShirt = piece('dress-shirt', .dressShirt, .white);
 final printShirt = piece('print-shirt', .casualShirt, .white, .navy);
 final blouse = piece('blouse', .blouse, .white);
+final sportsTop = piece('sports-top', .sportsTop, .black);
 final suitJacket = piece('suit-jacket', .suitJacket, .charcoal);
 final suitTrousers = piece('suit-trousers', .suitTrousers, .charcoal);
 final shorts = piece('shorts', .shorts, .khaki);
@@ -36,11 +37,11 @@ const poorRules = {
 final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
   (
     'formality.clash',
-    [dressShirt, sportsShorts],
+    [sportsTop, suitTrousers],
     .everyday,
     [
       '-10 formality.clash: '
-          'The white dress shirt is far dressier than the black sports shorts.',
+          'The charcoal suit trousers are far dressier than the black sports top.',
     ],
   ),
   (
@@ -122,11 +123,14 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
     ['+4 formality.shared: Everything is smart casual.'],
   ),
   (
+    'formality.shared',
+    [dressShirt, jeans, piece('sneakers', .sneakers, .white)],
+    .everyday,
+    ['+4 formality.shared: Everything is smart casual.'],
+  ),
+  (
     'formality.stretch',
-    [
-      piece('sports-top', .sportsTop, .black),
-      piece('navy-jeans', .jeans, .navy),
-    ],
+    [sportsTop, piece('navy-jeans', .jeans, .navy)],
     .everyday,
     [
       '-4 formality.stretch: '
