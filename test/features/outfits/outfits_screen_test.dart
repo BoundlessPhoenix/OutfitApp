@@ -16,6 +16,7 @@ import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/data/saved_outfits_repository.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_app/features/outfits/occasions.dart';
+import 'package:outfit_app/features/outfits/outfit_deck_controller.dart';
 import 'package:outfit_app/features/outfits/outfit_view.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
 import 'package:outfit_app/features/outfits/widgets/occasion_selector.dart';
@@ -472,6 +473,17 @@ void main() {
       expect(shownIds(tester), expected, reason: 'all saved: in order');
       await skip(tester);
     }
+  });
+
+  test('the next idea is never the shown one, even the last unsaved', () {
+    final ideas = [for (final idea in fixtureRanking().ideas) idea.ids];
+    final state = OutfitDeckState(
+      items: fixtureWardrobe,
+      occasion: Occasion.everyday,
+      saved: {for (final ids in ideas.skip(1)) savedOutfitId(ids)},
+    );
+    expect(state.current?.ids, ideas[0]);
+    expect(state.next?.ids, ideas[1]);
   });
 
   testWidgets('a relaunch starts at Everyday\'s best unsaved idea', (
