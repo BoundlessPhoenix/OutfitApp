@@ -9,7 +9,7 @@ import 'scenes.dart';
 img.Image sceneCutout(SceneSpec Function() scene) =>
     img.decodePng(runCutout(renderScene(scene()).png()).display!)!;
 
-/// Shared with the iPhone integration test; a change here needs an [analysisVersion] bump.
+/// Shared with the iPhone integration test; a change to [analyzeCutout] needs an [analysisVersion] bump.
 final analysisPins = <String, (SceneSpec Function(), PieceAnalysis)>{
   'whiteOnDark': (
     whiteOnDark,
