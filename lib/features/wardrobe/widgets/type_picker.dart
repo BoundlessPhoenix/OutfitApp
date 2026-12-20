@@ -47,7 +47,6 @@ class _TypePickerState extends State<TypePicker> {
     );
   });
 
-  // Every tile and chip clicks when tapped.
   static ValueChanged<T>? _clicking<T>(ValueChanged<T>? onSelected) =>
       onSelected == null
       ? null
