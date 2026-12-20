@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -39,10 +40,12 @@ final cutoutRunnerProvider = Provider<CutoutRunner>(
   (ref) => CutoutRunner(ref.watch(appStorageProvider)),
 );
 
-/// Every piece, in body order then newest first.
-final wardrobeItemsProvider = StreamProvider<List<ClothingItem>>(
-  (ref) => ref.watch(wardrobeRepositoryProvider).watchItems(),
-);
+/// Every piece, in body order then newest first; starts the launch's analysis backfill.
+final wardrobeItemsProvider = StreamProvider<List<ClothingItem>>((ref) {
+  final repository = ref.watch(wardrobeRepositoryProvider);
+  unawaited(repository.analyzePieces());
+  return repository.watchItems();
+});
 
 /// Maps a stored relative path to an image; tests swap in memory images.
 final pieceImageProvider = Provider<ImageProvider<Object> Function(String)>((

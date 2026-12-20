@@ -128,6 +128,7 @@ const _allowedImports = {
   'dart:math',
   'dart:typed_data',
   'package:image/image.dart',
+  'package:outfit_engine/outfit_engine.dart',
 };
 
 List<String> deniedImports(String source) {
