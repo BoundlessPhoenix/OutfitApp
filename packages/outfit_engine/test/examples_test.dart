@@ -79,16 +79,17 @@ void main() {
     expect(interview.ids, ids(suit));
     expect(lines(interview), [
       '+4 formality.shared: Everything is business.',
-      '+8 suit.matched: A matching suit.',
+      '+3 suit.matched: A matching suit.',
       '+4 color.count: All neutrals.',
       '+2 color.contrast: The top and bottoms contrast.',
       '+6 occasion.fit: Right for the occasion.',
+      '+2 occasion.shoes: The black dress shoes suit the occasion.',
     ]);
-    expect(interview.score, 24);
+    expect(interview.score, 21);
 
     final everyday = first(suit, .everyday);
     expect(everyday.ids, ids(suit));
-    expect(everyday.score, 12);
+    expect(everyday.score, 7);
     expect(
       lines(everyday),
       contains(
@@ -98,22 +99,27 @@ void main() {
     );
 
     final noJacket = suit.where((piece) => piece != suitJacket).toList();
-    expect(first(noJacket, .jobInterview).score, 16);
+    expect(first(noJacket, .jobInterview).score, 18);
     expect(first(noJacket, .everyday).score, 4);
   });
 
   test('good: a polo with khakis', () {
-    for (final occasion in [Occasion.everyday, Occasion.jobInterview]) {
-      final idea = first(poloOutfit, occasion);
-      expect(idea.ids, ids(poloOutfit));
-      expect(lines(idea), [
-        '+4 formality.shared: Everything is smart casual.',
-        '+4 color.count: All neutrals.',
-        '+1 color.contrast: The top and bottoms contrast.',
-        '+6 occasion.fit: Right for the occasion.',
-      ]);
-      expect(idea.score, 15);
-    }
+    final everyday = first(poloOutfit, .everyday);
+    expect(everyday.ids, ids(poloOutfit));
+    expect(lines(everyday), [
+      '+4 formality.shared: Everything is smart casual.',
+      '+4 color.count: All neutrals.',
+      '+1 color.contrast: The top and bottoms contrast.',
+      '+6 occasion.fit: Right for the occasion.',
+    ]);
+    expect(everyday.score, 15);
+
+    final interview = first(poloOutfit, .jobInterview);
+    expect(lines(interview), [
+      ...lines(everyday),
+      '+1 occasion.shoes: The brown loafers suit the occasion.',
+    ]);
+    expect(interview.score, 16);
   });
 
   test('good: a grey sweatshirt with jeans, but not for a job interview', () {
@@ -123,8 +129,9 @@ void main() {
       '+4 formality.shared: Everything is casual.',
       '+4 color.count: All neutrals.',
       '+6 occasion.fit: Right for the occasion.',
+      '+2 occasion.shoes: The white sneakers suit the occasion.',
     ]);
-    expect(everyday.score, 14);
+    expect(everyday.score, 16);
 
     final interview = first(sweatshirtOutfit, .jobInterview);
     expect(interview.poor, isTrue);
@@ -144,18 +151,18 @@ void main() {
       occasion,
     ).ideas.singleWhere((idea) => '${idea.ids}' == '${ids(outfit)}').score;
 
-    test('a job interview starts with the suit', () {
+    test('a job interview starts with the suit and dress shoes', () {
       final idea = first(wardrobe, .jobInterview);
       expect(idea.ids, ids(suit));
-      expect(idea.score, 24);
+      expect(idea.score, 21);
       final withLoafers = [suitJacket, dressShirt, suitTrousers, loafers];
-      expect(scoreOf(withLoafers, .jobInterview), 24);
+      expect(scoreOf(withLoafers, .jobInterview), 20);
     });
 
     test('everyday puts the polo and the sweatshirt above the suit', () {
       expect(scoreOf(poloOutfit, .everyday), 15);
-      expect(scoreOf(sweatshirtOutfit, .everyday), 14);
-      expect(scoreOf(suit, .everyday), 12);
+      expect(scoreOf(sweatshirtOutfit, .everyday), 16);
+      expect(scoreOf(suit, .everyday), 7);
     });
   });
 }

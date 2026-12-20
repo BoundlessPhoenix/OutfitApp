@@ -13,7 +13,7 @@ import 'package:outfit_engine/src/rules/style_rules.dart';
 /// What the rules read about one piece, worked out once per ranking.
 final class Profile {
   Profile(this.piece, this.index, Occasion occasion)
-    : gap = piece.type.level.gap(occasion.level);
+    : gap = _gap(piece.type, occasion);
 
   final WardrobePiece piece;
 
@@ -57,6 +57,16 @@ final class Profile {
     final noun = type.isOther ? categoryNoun(category) : type.label;
     final color = main;
     return (color == null ? noun : '${color.label} $noun').toLowerCase();
+  }
+
+  static int _gap(GarmentType type, Occasion occasion) {
+    final gap = type.level.gap(occasion.level);
+    // A short bottom below the occasion is off, never just a stretch.
+    return gap > 0 &&
+            type.category == ClothingCategory.bottom &&
+            type.length == GarmentLength.short
+        ? gap + 1
+        : gap;
   }
 
   int _countedFamilies() {
@@ -224,6 +234,14 @@ void soloRules(Profile p, Occasion occasion, Tally t) {
   }
   if (occasion.openShoes != 0 && p.has(GarmentFact.open)) {
     t.fire(StyleRule.occasionOpenShoes, a: p, points: occasion.openShoes);
+  }
+  if (p.category == ClothingCategory.shoes) {
+    // Levels between the ends of the shoes' dress range and the occasion's.
+    final off =
+        (p.type.level.min - occasion.level.min).abs() +
+        (p.type.level.max - occasion.level.max).abs();
+    if (off == 0) t.fire(StyleRule.occasionShoesExact, a: p);
+    if (off == 1) t.fire(StyleRule.occasionShoes, a: p);
   }
 }
 

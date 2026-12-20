@@ -79,7 +79,27 @@ void main() {
     ]);
   });
 
-  test('optional pieces are tried by their points, not their ids', () {
+  test('shoes and optional pieces are picked by their points, not their '
+      'ids', () {
+    expect(
+      rank([
+        piece('a-boots', .boots, .black),
+        piece('b-loafers', .loafers, .black),
+        piece('c-dress-shoes', .dressShoes, .black),
+        dressShirt,
+        suitTrousers,
+      ], .jobInterview).first.ids,
+      ['dress-shirt', 'suit-trousers', 'c-dress-shoes'],
+    );
+    expect(
+      rank([
+        piece('a-boots', .boots, .black),
+        piece('b-heels', .heels, .black),
+        piece('blouse', .blouse, .cream),
+        piece('trousers', .dressTrousers, .black),
+      ], .jobInterview).first.ids,
+      ['blouse', 'trousers', 'b-heels'],
+    );
     expect(
       rank([
         piece('a-blazer', .blazer, .navy),
@@ -119,8 +139,9 @@ void main() {
     );
   });
 
-  test('a top or bottoms look waits three ideas when others are close', () {
-    final ideas = rank([
+  test('a top or bottoms look seen in the last three ideas costs 3 '
+      'points', () {
+    final close = rank([
       piece('tee-white', .tShirt, .white),
       piece('tee-gray', .tShirt, .gray),
       piece('tee-charcoal', .tShirt, .charcoal),
@@ -128,11 +149,41 @@ void main() {
       piece('chinos-charcoal', .chinos, .charcoal),
       piece('chinos-navy', .chinos, .navy),
     ]);
-    expect(idsOf(ideas.take(3)), [
+    expect(idsOf(close.take(3)), [
       ['tee-white', 'chinos-black'],
       ['tee-gray', 'chinos-charcoal'],
       ['tee-charcoal', 'chinos-navy'],
     ]);
+    // With navy bottoms the shirt scores 4 more than the tee, so it returns.
+    final apart = rank([
+      piece('shirt', .casualShirt, .lightBlue),
+      piece('tee', .tShirt, .gray),
+      piece('chinos-charcoal', .chinos, .charcoal),
+      piece('chinos-navy', .chinos, .navy),
+      piece('jeans-navy', .jeans, .navy),
+    ]);
+    expect(idsOf(apart.take(2)), [
+      ['shirt', 'chinos-navy'],
+      ['shirt', 'jeans-navy'],
+    ]);
+  });
+
+  test('the fixtures start Rainy Day with a waterproof layer, and only a job '
+      'interview with the suit', () {
+    for (final pieces in [menswear, womenswear, mixed]) {
+      expect(
+        rank(pieces, .rainyDay).first.pieces.where(
+          (p) => p.type.facts.contains(GarmentFact.waterproof),
+        ),
+        hasLength(1),
+      );
+    }
+    for (final occasion in Occasion.values) {
+      expect(
+        rank(menswear, occasion).first.ids.contains('suit-jacket-charcoal'),
+        occasion == Occasion.jobInterview,
+      );
+    }
   });
 
   test('ideaAt wraps around, and no top with bottoms or dress gives no '

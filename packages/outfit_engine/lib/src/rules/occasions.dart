@@ -8,7 +8,7 @@ enum Occasion {
   rainyDay(
     'Rainy Day',
     LevelRange(1, 3),
-    waterproof: 4,
+    waterproof: 6,
     boots: 2,
     openShoes: -6,
   );
