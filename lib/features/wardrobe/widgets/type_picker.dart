@@ -46,6 +46,15 @@ class _TypePickerState extends State<TypePicker> {
     );
   });
 
+  // Every tile and chip clicks when tapped.
+  static ValueChanged<T>? _clicking<T>(ValueChanged<T>? onSelected) =>
+      onSelected == null
+      ? null
+      : (value) {
+          HapticFeedback.selectionClick();
+          onSelected(value);
+        };
+
   @override
   void didUpdateWidget(TypePicker oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -63,7 +72,10 @@ class _TypePickerState extends State<TypePicker> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (headers) const _Header('Category'),
-        CategoryPicker(selected: category, onSelected: widget.onCategory),
+        CategoryPicker(
+          selected: category,
+          onSelected: _clicking(widget.onCategory),
+        ),
         // Not AnimatedSize: its early intrinsic height would balloon New Piece's photo.
         TweenAnimationBuilder<double>(
           tween: Tween(end: category == null ? 0 : 1),
@@ -93,7 +105,7 @@ class _TypePickerState extends State<TypePicker> {
                       _TypeChips(
                         category: category,
                         selected: widget.type,
-                        onSelected: widget.onType,
+                        onSelected: _clicking(widget.onType),
                       ),
                     ],
                   ),
@@ -219,41 +231,21 @@ Future<GarmentType?> showTypeSheet(
   BuildContext context, {
   required ClothingCategory category,
   required GarmentType? selected,
-}) => showAppSheet<GarmentType>(
-  context,
-  builder: (context) => _TypeSheet(category: category, selected: selected),
-);
-
-class _TypeSheet extends StatefulWidget {
-  const _TypeSheet({required this.category, required this.selected});
-
-  final ClothingCategory category;
-  final GarmentType? selected;
-
-  @override
-  State<_TypeSheet> createState() => _TypeSheetState();
-}
-
-class _TypeSheetState extends State<_TypeSheet> {
+}) {
   // Another tile only swaps the chips: nothing changes until a chip is tapped.
-  late var _category = widget.category;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppSheetFrame(
-      title: 'Type',
-      child: TypePicker(
-        category: _category,
-        type: widget.selected,
-        onCategory: (category) {
-          HapticFeedback.selectionClick();
-          setState(() => _category = category);
-        },
-        onType: (type) {
-          HapticFeedback.selectionClick();
-          closeAppSheet(context, type);
-        },
+  var shown = category;
+  return showAppSheet<GarmentType>(
+    context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AppSheetFrame(
+        title: 'Type',
+        child: TypePicker(
+          category: shown,
+          type: selected,
+          onCategory: (category) => setState(() => shown = category),
+          onType: (type) => closeAppSheet(context, type),
+        ),
       ),
-    );
-  }
+    ),
+  );
 }

@@ -168,16 +168,8 @@ class _AddPieceScreenState extends ConsumerState<AddPieceScreen> {
                             type: state.type,
                             onCategory: finishing
                                 ? null
-                                : (category) {
-                                    HapticFeedback.selectionClick();
-                                    controller.selectCategory(category);
-                                  },
-                            onType: finishing
-                                ? null
-                                : (type) {
-                                    HapticFeedback.selectionClick();
-                                    controller.selectType(type);
-                                  },
+                                : controller.selectCategory,
+                            onType: finishing ? null : controller.selectType,
                           ),
                         ],
                       ),
