@@ -29,17 +29,17 @@ final class OutfitDeckState {
     );
   }
 
-  OutfitDeckState._(this._ranking, this._byId, this._saved, this.index)
-    : current = _view(_ranking.ideaAt(index), _byId),
+  OutfitDeckState._(this._ranking, this._byId, this._saved, this._index)
+    : current = _view(_ranking.ideaAt(_index), _byId),
       next = _view(
-        _ranking.ideaAt(_unsavedFrom(_ranking, _saved, index + 1)),
+        _ranking.ideaAt(_unsavedFrom(_ranking, _saved, _index + 1)),
         _byId,
       );
 
   final OutfitRanking _ranking;
   final Map<String, ClothingItem> _byId;
   final Set<String> _saved;
-  final int index;
+  final int _index;
   final OutfitView? current;
   final OutfitView? next;
 
@@ -50,7 +50,7 @@ final class OutfitDeckState {
       _ranking,
       _byId,
       saved,
-      _unsavedFrom(_ranking, saved, index + 1),
+      _unsavedFrom(_ranking, saved, _index + 1),
     );
   }
 
