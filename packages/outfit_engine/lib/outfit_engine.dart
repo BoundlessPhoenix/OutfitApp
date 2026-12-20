@@ -10,5 +10,7 @@ export 'src/generate/wardrobe_piece.dart';
 export 'src/model/clothing_category.dart';
 export 'src/model/piece_analysis.dart';
 export 'src/rules/garment_types.dart';
+export 'src/rules/measurements.dart';
 export 'src/rules/occasions.dart';
+export 'src/rules/palette.dart';
 export 'src/rules/rules_version.dart';
