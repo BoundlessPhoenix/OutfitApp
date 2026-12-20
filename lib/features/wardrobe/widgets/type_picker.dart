@@ -33,22 +33,26 @@ class TypePicker extends StatefulWidget {
 class _TypePickerState extends State<TypePicker> {
   final _types = GlobalKey();
 
+  /// After layout, once the scroll extent counts the chips.
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final types = _types.currentContext;
+    if (types == null || !mounted) return;
+    Scrollable.ensureVisible(
+      types,
+      duration: AppMotion.reduced(context)
+          ? Duration.zero
+          : AppWardrobe.typeReveal,
+      curve: Curves.easeOutCubic,
+    );
+  });
+
   @override
   void didUpdateWidget(TypePicker oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.category == oldWidget.category) return;
-    // After layout, once the scroll extent counts the new chips.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final types = _types.currentContext;
-      if (types == null || !mounted) return;
-      Scrollable.ensureVisible(
-        types,
-        duration: AppMotion.reduced(context)
-            ? Duration.zero
-            : AppWardrobe.typeReveal,
-        curve: Curves.easeOutCubic,
-      );
-    });
+    // The first category grows the chips in and reveals them at the end.
+    if (oldWidget.category != null && widget.category != oldWidget.category) {
+      _reveal();
+    }
   }
 
   @override
@@ -60,14 +64,23 @@ class _TypePickerState extends State<TypePicker> {
       children: [
         if (headers) const _Header('Category'),
         CategoryPicker(selected: category, onSelected: widget.onCategory),
-        AnimatedSize(
+        // Not AnimatedSize: its intrinsic height jumps to the end, which makes New Piece's preview balloon.
+        TweenAnimationBuilder<double>(
+          tween: Tween(end: category == null ? 0 : 1),
           duration: AppMotion.reduced(context)
               ? Duration.zero
               : AppWardrobe.typeReveal,
           curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
+          onEnd: _reveal,
+          builder: (context, shown, types) => ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: shown,
+              child: types,
+            ),
+          ),
           child: category == null
-              ? const SizedBox(width: double.infinity)
+              ? null
               : Padding(
                   key: _types,
                   padding: EdgeInsets.only(

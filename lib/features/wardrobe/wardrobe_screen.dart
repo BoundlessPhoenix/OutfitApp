@@ -114,16 +114,14 @@ class UntypedHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppText.subheadline(
-      context,
-    ).copyWith(color: AppColors.secondaryText.resolveFrom(context));
+    final style = AppText.subheadline(context)
+        .copyWith(color: AppColors.secondaryText.resolveFrom(context));
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.md),
       child: Semantics(
         container: true,
         excludeSemantics: true,
-        label:
-            "Pieces that need a type aren't used in outfits yet. Tap one to choose its type.",
+        label: "Pieces that need a type aren't used in outfits yet. Tap one to choose its type.",
         child: Text.rich(
           TextSpan(
             style: style,
@@ -134,7 +132,8 @@ class UntypedHint extends StatelessWidget {
                 child: WarningMark(size: style.fontSize!),
               ),
               const TextSpan(
-                text: " aren't used in outfits yet. Tap one to choose its type.",
+                text:
+                    " aren't used in outfits yet. Tap one to choose its type.",
               ),
             ],
           ),
