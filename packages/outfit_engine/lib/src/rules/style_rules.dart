@@ -13,7 +13,7 @@ enum StyleRule {
   formalityShared('formality.shared', 4, 'Everything is {x}.'),
   formalityStretch('formality.stretch', -4, 'The {a} is dressier than the {b}.', 'The {a} are dressier than the {b}.'),
   warmthStretch('warmth.stretch', -3, 'The {a} is for colder weather than the {b}.', 'The {a} are for colder weather than the {b}.'),
-  suitMatched('suit.matched', 8, 'A matching suit.'),
+  suitMatched('suit.matched', 3, 'A matching suit.'),
   suitMismatched('suit.mismatched', -6, "The suit pieces don't match."),
   suitOrphan('suit.orphan', -4, 'The suit jacket needs its trousers.'),
   tieCompletes('tie.completes', 3, 'The tie finishes the look.'),
@@ -37,6 +37,8 @@ enum StyleRule {
   shortOverLong('length.shortOverLong', 2, 'The short jacket balances the {b}.'),
   occasionFit('occasion.fit', 6, 'Right for the occasion.'),
   occasionStretch('occasion.stretch', -6, 'The {a} is a stretch for the occasion.', 'The {a} are a stretch for the occasion.'),
+  occasionShoes('occasion.shoes', 1, 'The {a} suit the occasion.'),
+  occasionShoesExact('occasion.shoes', 2, 'The {a} suit the occasion.'),
   // These four take their points from the Occasion row.
   occasionLoud('occasion.loud', 0, 'The {a} is loud for the occasion.', 'The {a} are loud for the occasion.'),
   occasionWaterproof('occasion.waterproof', 0, 'The {a} keeps the rain off.', 'The {a} keep the rain off.'),
@@ -124,7 +126,7 @@ const keptPerBase = 2;
 const spreadWindow = 3;
 
 /// Spread penalty for a top, bottoms or dress look seen in the window.
-const repeatedMainLook = 6;
+const repeatedMainLook = 3;
 
 /// Spread penalty for a shoes, outerwear or accessory look seen in the window.
-const repeatedOtherLook = 2;
+const repeatedOtherLook = 1;

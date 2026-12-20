@@ -18,6 +18,7 @@ const levelLabels = ['Active', 'Casual', 'Smart Casual', 'Business', 'Formal'];
 const warmthLabels = ['Hot', 'Warm', 'Cool', 'Cold'];
 
 enum GarmentFact {
+  /// A collar made for a tie.
   collar,
   waist,
   suit,
@@ -38,7 +39,7 @@ enum GarmentType {
   tankTop(.top, 'tank-top', 'Tank Top', LevelRange(0, 1), LevelRange(0, 1)),
   cropTop(.top, 'crop-top', 'Crop Top', LevelRange(1, 2), LevelRange(0, 1), .cropped),
   polo(.top, 'polo', 'Polo', LevelRange(1, 3), LevelRange(0, 2)),
-  casualShirt(.top, 'casual-shirt', 'Casual Shirt', LevelRange(1, 3), LevelRange(0, 3), null, {.collar}),
+  casualShirt(.top, 'casual-shirt', 'Casual Shirt', LevelRange(1, 3), LevelRange(0, 3)),
   dressShirt(.top, 'dress-shirt', 'Dress Shirt', LevelRange(3, 4), LevelRange(0, 3), null, {.collar}),
   blouse(.top, 'blouse', 'Blouse', LevelRange(2, 4), LevelRange(0, 2)),
   sweater(.top, 'sweater', 'Sweater', LevelRange(1, 3), LevelRange(2, 3)),

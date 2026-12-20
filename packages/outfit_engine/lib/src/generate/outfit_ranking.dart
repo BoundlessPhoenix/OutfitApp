@@ -208,10 +208,11 @@ final class _Ranker {
         outfit,
   ]..sort(_Outfit.compare);
 
-  /// A tie only over a collared top, a belt only with a waist.
-  static bool _fits(Profile extra, List<Profile> core) =>
+  /// Ties need a dress shirt and a business occasion; belts need a waist.
+  bool _fits(Profile extra, List<Profile> core) =>
       (!extra.has(GarmentFact.needsCollar) ||
-          core.any((p) => p.has(GarmentFact.collar))) &&
+          (occasion.level.min >= extra.type.level.min &&
+              core.any((p) => p.has(GarmentFact.collar)))) &&
       (!extra.has(GarmentFact.needsWaist) ||
           core.any((p) => p.has(GarmentFact.waist)));
 

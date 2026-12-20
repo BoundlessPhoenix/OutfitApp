@@ -15,9 +15,12 @@ final dressShirt = piece('dress-shirt', .dressShirt, .white);
 final printShirt = piece('print-shirt', .casualShirt, .white, .navy);
 final suitJacket = piece('suit-jacket', .suitJacket, .charcoal);
 final suitTrousers = piece('suit-trousers', .suitTrousers, .charcoal);
+final shorts = piece('shorts', .shorts, .khaki);
 final sportsShorts = piece('sports-shorts', .sportsShorts, .black);
 final denimJacket = piece('denim-jacket', .denimJacket, .denim);
+final dressShoes = piece('dress-shoes', .dressShoes, .black);
 final loafers = piece('loafers', .loafers, .brown);
+final boots = piece('boots', .boots, .brown);
 
 const poorRules = {
   'formality.clash',
@@ -39,11 +42,7 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
   ),
   (
     'warmth.clash',
-    [
-      piece('puffer', .puffer, .black),
-      whiteTee,
-      piece('shorts', .shorts, .khaki),
-    ],
+    [piece('puffer', .puffer, .black), whiteTee, shorts],
     .everyday,
     [
       '-10 warmth.clash: '
@@ -84,6 +83,18 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
     ["-10 occasion.off: The black sports shorts don't suit the occasion."],
   ),
   (
+    'occasion.off',
+    [dressShirt, shorts],
+    .jobInterview,
+    ["-10 occasion.off: The khaki shorts don't suit the occasion."],
+  ),
+  (
+    'occasion.off',
+    [piece('blouse', .blouse, .white), piece('mini-skirt', .miniSkirt, .navy)],
+    .jobInterview,
+    ["-10 occasion.off: The navy mini skirt doesn't suit the occasion."],
+  ),
+  (
     'formality.shared',
     [polo, khakis, loafers],
     .everyday,
@@ -112,7 +123,7 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
   ),
   (
     'warmth.stretch',
-    [piece('sweater', .sweater, .gray), piece('shorts', .shorts, .khaki)],
+    [piece('sweater', .sweater, .gray), shorts],
     .everyday,
     [
       '-3 warmth.stretch: '
@@ -123,7 +134,7 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
     'suit.matched',
     [suitJacket, dressShirt, suitTrousers],
     .jobInterview,
-    ['+8 suit.matched: A matching suit.'],
+    ['+3 suit.matched: A matching suit.'],
   ),
   (
     'suit.mismatched',
@@ -318,6 +329,25 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
     ],
   ),
   (
+    'occasion.stretch',
+    [dressShirt, jeans],
+    .jobInterview,
+    ['-6 occasion.stretch: The denim jeans are a stretch for the occasion.'],
+  ),
+  (
+    'occasion.shoes',
+    [dressShirt, suitTrousers, dressShoes],
+    .jobInterview,
+    ['+2 occasion.shoes: The black dress shoes suit the occasion.'],
+  ),
+  (
+    'occasion.shoes',
+    [dressShirt, suitTrousers, loafers],
+    .jobInterview,
+    ['+1 occasion.shoes: The brown loafers suit the occasion.'],
+  ),
+  ('occasion.shoes', [dressShirt, suitTrousers, boots], .jobInterview, []),
+  (
     'occasion.loud',
     [
       piece('red-dress-shirt', .dressShirt, .red),
@@ -345,11 +375,11 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
     'occasion.waterproof',
     [piece('rain-jacket', .rainJacket, .yellow), whiteTee, jeans],
     .rainyDay,
-    ['+4 occasion.waterproof: The yellow rain jacket keeps the rain off.'],
+    ['+6 occasion.waterproof: The yellow rain jacket keeps the rain off.'],
   ),
   (
     'occasion.boots',
-    [whiteTee, jeans, piece('boots', .boots, .brown)],
+    [whiteTee, jeans, boots],
     .rainyDay,
     ['+2 occasion.boots: The brown boots suit wet streets.'],
   ),
@@ -381,18 +411,42 @@ void main() {
     });
   }
 
-  test('a tie goes only over a collared top', () {
-    final blouse = piece('blouse', .blouse, .white);
+  test('a tie goes only over a dress shirt, for a job interview', () {
     final tie = piece('tie', .tie, .burgundy);
-    final ideas = OutfitRanking([
-      blouse,
+    final otherTops = [
+      piece('blouse', .blouse, .white),
+      piece('oxford', .casualShirt, .white),
+      polo,
+    ];
+    final wardrobe = [
+      suitJacket,
+      ...otherTops,
       dressShirt,
       suitTrousers,
-      piece('shoes', .dressShoes, .black),
+      dressShoes,
       tie,
-    ], .jobInterview).ideas;
-    expect(wearing(ideas, dressShirt, tie), isNotEmpty);
-    expect(wearing(ideas, blouse, tie), isEmpty);
+    ];
+    final interview = OutfitRanking(wardrobe, .jobInterview).ideas;
+    expect(interview.first.ids, [
+      'suit-jacket',
+      'dress-shirt',
+      'suit-trousers',
+      'dress-shoes',
+      'tie',
+    ]);
+    for (final top in otherTops) {
+      expect(wearing(interview, top, tie), isEmpty);
+    }
+    for (final occasion in [
+      Occasion.everyday,
+      Occasion.dateNight,
+      Occasion.rainyDay,
+    ]) {
+      expect(
+        wearing(OutfitRanking(wardrobe, occasion).ideas, dressShirt, tie),
+        isEmpty,
+      );
+    }
   });
 
   test('a belt goes only with a waist', () {
