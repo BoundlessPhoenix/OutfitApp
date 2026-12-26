@@ -23,12 +23,18 @@ WardrobePiece piece(
         ),
 );
 
+/// Body order: category, then id.
+int compareBodyOrder(WardrobePiece a, WardrobePiece b) {
+  final byCategory = a.category.index.compareTo(b.category.index);
+  return byCategory != 0 ? byCategory : a.id.compareTo(b.id);
+}
+
 /// [outfit] scored as the ranking scores its ideas.
 OutfitIdea score(
   List<WardrobePiece> outfit, [
   Occasion occasion = Occasion.everyday,
 ]) {
-  final sorted = outfit.toList()..sort(WardrobePiece.compareBodyOrder);
+  final sorted = outfit.toList()..sort(compareBodyOrder);
   return explain([
     for (final (i, piece) in sorted.indexed) Profile(piece, i, occasion),
   ], occasion);

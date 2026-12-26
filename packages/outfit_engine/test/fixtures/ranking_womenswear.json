@@ -65,11 +65,11 @@
     "14: sweater-beige + skirt-print + boots-black | formality.shared 4, color.count 4, color.contrast 2, pattern.one 1, occasion.fit 6, occasion.loud -3",
     "7: crop-pink + skirt-print + heels-black | formality.shared 4, color.count 4, color.contrast 2, color.echo 2, pattern.one 1, length.cropBalance 2, occasion.stretch -6, occasion.shoes 1, occasion.loud -3",
     "7: crop-pink + trousers-black + heels-black | formality.shared 4, color.count 4, color.contrast 2, length.cropBalance 2, occasion.stretch -6, occasion.shoes 1",
-    "2: tee-black + jeans-light + heels-black | formality.shared 4, color.count 4, color.contrast 2, occasion.stretch -6, occasion.shoes 1, occasion.loud -3",
     "6: crop-pink + skirt-print + flats-beige | formality.shared 4, color.count 4, color.contrast 2, color.echo 2, pattern.one 1, length.cropBalance 2, occasion.stretch -6, occasion.loud -3",
     "6: crop-pink + trousers-black + flats-beige | formality.shared 4, color.count 4, color.contrast 2, length.cropBalance 2, occasion.stretch -6",
-    "0: blouse-cream + maxi-skirt-sage + heels-black | formality.shared 4, color.count 4, occasion.stretch -6, occasion.shoes 1, occasion.loud -3",
-    "1: tee-black + jeans-light + boots-black | formality.shared 4, color.count 4, color.contrast 2, occasion.stretch -6, occasion.loud -3",
+    "3: tee-black + trousers-black + heels-black | formality.shared 4, color.count 4, occasion.stretch -6, occasion.shoes 1",
+    "0: blouse-cream + jeans-light + heels-black | formality.shared 4, color.count 4, occasion.stretch -6, occasion.shoes 1, occasion.loud -3",
+    "0: sweater-beige + maxi-skirt-sage + heels-black | formality.shared 4, color.count 4, occasion.stretch -6, occasion.shoes 1, occasion.loud -3",
     "1: tee-black + skirt-print + heels-black | formality.shared 4, color.count 4, pattern.one 1, occasion.stretch -6, occasion.shoes 1, occasion.loud -3"
   ],
   "dateNight": [

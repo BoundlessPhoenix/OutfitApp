@@ -186,9 +186,17 @@ void main() {
     }
   });
 
-  test('a suit jacket goes only over a dress shirt or blouse, and a polo or '
-      'casual shirt never leads a job interview', () {
-    for (final idea in fixtureIdeas.expand((ideas) => ideas)) {
+  test('a suit jacket goes only over a dress shirt or blouse', () {
+    final patterned = [
+      piece('check-jacket', .suitJacket, .navy, .white),
+      piece('oxford', .casualShirt, .white),
+      piece('trousers', .suitTrousers, .navy),
+      piece('loafers', .loafers, .brown),
+    ];
+    for (final idea in [
+      ...fixtureIdeas.expand((ideas) => ideas),
+      for (final occasion in Occasion.values) ...rank(patterned, occasion),
+    ]) {
       if (idea.pieces.any((p) => p.type == .suitJacket)) {
         expect(
           idea.pieces.where((p) => p.type == .dressShirt || p.type == .blouse),
@@ -196,6 +204,10 @@ void main() {
         );
       }
     }
+  });
+
+  test('a job interview prefers a dress shirt to a polo or casual shirt, and '
+      'khakis to jeans', () {
     expect(
       rank([
         piece('blazer', .blazer, .navy),
@@ -206,6 +218,22 @@ void main() {
         piece('loafers', .loafers, .brown),
       ], .jobInterview).first.ids,
       ['dress-shirt', 'khakis', 'loafers'],
+    );
+    expect(
+      rank([
+        piece('oxford', .casualShirt, .lightBlue),
+        dressShirt,
+        piece('jeans', .jeans, .denim),
+      ], .jobInterview).first.ids,
+      ['dress-shirt', 'jeans'],
+    );
+    expect(
+      rank([
+        piece('polo', .polo, .navy),
+        piece('jeans', .jeans, .denim),
+        piece('khakis', .chinos, .khaki),
+      ], .jobInterview).first.ids,
+      ['polo', 'khakis'],
     );
   });
 

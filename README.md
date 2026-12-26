@@ -4,7 +4,7 @@ A simple app for pairing clothes from your wardrobe for different scenarios.
 
 ## Status
 
-Early development: the app shell is in place, with no features yet.
+Early development: photograph your clothes, get outfit ideas for an occasion, and save the ones you like.
 
 ## Requirements (Windows)
 
