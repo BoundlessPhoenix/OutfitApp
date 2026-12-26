@@ -286,7 +286,11 @@ void outfitRules(List<Profile> pieces, Occasion occasion, Tally t) {
       }
     }
   }
-  if (low <= high) t.fire(StyleRule.formalityShared, x: levelLabels[low]);
+  if (low <= high) {
+    // Of the shared levels, the one nearest the occasion.
+    final level = math.min(high, math.max(low, occasion.level.min));
+    t.fire(StyleRule.formalityShared, x: levelLabels[level]);
+  }
   if (suitJacket && !suitTrousers) t.fire(StyleRule.suitOrphan);
   if (colorsKnown) {
     var count = 0;
@@ -304,7 +308,13 @@ void outfitRules(List<Profile> pieces, Occasion occasion, Tally t) {
     case 0:
       t.fire(StyleRule.occasionFit);
     case 1:
-      t.fire(StyleRule.occasionStretch, a: farthest);
+      // Every main piece too casual for the occasion counts.
+      for (final p in pieces) {
+        if (identical(p, farthest) ||
+            p.isMain && p.type.level.max < occasion.level.min) {
+          t.fire(StyleRule.occasionStretch, a: p);
+        }
+      }
     default:
       t.fire(StyleRule.occasionOff, a: farthest);
   }

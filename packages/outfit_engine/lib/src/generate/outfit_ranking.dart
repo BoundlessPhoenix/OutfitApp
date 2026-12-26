@@ -214,7 +214,11 @@ final class _Ranker {
           (occasion.level.min >= extra.type.level.min &&
               core.any((p) => p.has(GarmentFact.collar)))) &&
       (!extra.has(GarmentFact.suit) ||
-          core.any((p) => p.has(GarmentFact.shirt))) &&
+          core.any(
+            (p) =>
+                p.has(GarmentFact.shirt) &&
+                p.type.level.gap(extra.type.level) == 0,
+          )) &&
       (!extra.has(GarmentFact.needsWaist) ||
           core.any((p) => p.has(GarmentFact.waist)));
 

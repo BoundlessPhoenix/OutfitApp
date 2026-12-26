@@ -406,6 +406,18 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
     ['-3 occasion.loud: The pink chinos or khakis are loud for the occasion.'],
   ),
   (
+    'occasion.loud',
+    [piece('sage-dress', .workDress, .sage)],
+    .jobInterview,
+    ['-3 occasion.loud: The sage work dress is loud for the occasion.'],
+  ),
+  (
+    'formality.shared',
+    [dressShirt, piece('khakis', .chinos, .khaki), loafers],
+    .jobInterview,
+    ['+4 formality.shared: Everything is business.'],
+  ),
+  (
     'occasion.waterproof',
     [piece('rain-jacket', .rainJacket, .yellow), whiteTee, jeans],
     .rainyDay,
@@ -444,6 +456,11 @@ void main() {
       expect(idea.poor, poorRules.contains(rule));
     });
   }
+
+  test('leggings go with a blouse', () {
+    final idea = score([blouse, piece('leggings', .leggings, .black)]);
+    expect(lines(idea), isNot(contains(contains('athletic.clash'))));
+  });
 
   test('a tie goes only over a dress shirt, for a job interview', () {
     final tie = piece('tie', .tie, .burgundy);
