@@ -235,6 +235,15 @@ void main() {
       ], .jobInterview).first.ids,
       ['polo', 'khakis'],
     );
+    final inSneakers = rank([
+      dressShirt,
+      piece('polo', .polo, .navy),
+      piece('khakis', .chinos, .khaki),
+      piece('jeans', .jeans, .denim),
+      piece('sneakers', .sneakers, .white),
+    ], .jobInterview);
+    expect(inSneakers.first.ids, ['dress-shirt', 'khakis', 'sneakers']);
+    expect(inSneakers.first.score, greaterThan(inSneakers[1].score));
   });
 
   test('a job interview puts neutral bottoms before colorful ones', () {
