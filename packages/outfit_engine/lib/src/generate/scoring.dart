@@ -48,7 +48,12 @@ final class Profile {
       category != ClothingCategory.shoes &&
       category != ClothingCategory.accessory;
 
-  bool has(GarmentFact fact) => piece.type.facts.contains(fact);
+  late final int _facts = piece.type.facts.fold(
+    0,
+    (bits, fact) => bits | 1 << fact.index,
+  );
+
+  bool has(GarmentFact fact) => _facts & 1 << fact.index != 0;
 
   bool sameLook(Profile other) => other.type == type && other.main == main;
 
@@ -62,9 +67,9 @@ final class Profile {
   static int _gap(GarmentType type, Occasion occasion) {
     final gap = type.level.gap(occasion.level);
     // A short bottom below the occasion is off, never just a stretch.
-    return gap > 0 &&
-            type.category == ClothingCategory.bottom &&
-            type.length == GarmentLength.short
+    return type.category == ClothingCategory.bottom &&
+            type.length == GarmentLength.short &&
+            type.level.max < occasion.level.min
         ? gap + 1
         : gap;
   }
@@ -159,6 +164,9 @@ void pairRules(Profile a, Profile b, Tally t) {
       b: other,
     );
   }
+  if (a.has(GarmentFact.shirt) && b.has(GarmentFact.athletic)) {
+    t.fire(StyleRule.athleticClash, a: a, b: b);
+  }
   if (a.type.length == GarmentLength.cropped &&
       b.category == ClothingCategory.bottom &&
       const {
@@ -221,9 +229,16 @@ void pairRules(Profile a, Profile b, Tally t) {
 /// The rules that read one piece alone.
 void soloRules(Profile p, Occasion occasion, Tally t) {
   if (p.type == GarmentType.tie) t.fire(StyleRule.tieCompletes);
+  final color = p.main;
+  // Bottoms and dresses are loud in any color but a neutral.
   if (occasion.loud != 0 &&
       p.isMain &&
-      (p.patterned || (p.main?.bright ?? false))) {
+      (p.patterned ||
+          (color != null &&
+              (p.category == ClothingCategory.bottom ||
+                      p.category == ClothingCategory.dress
+                  ? !color.neutral
+                  : color.bright)))) {
     t.fire(StyleRule.occasionLoud, a: p, points: occasion.loud);
   }
   if (occasion.waterproof != 0 && p.has(GarmentFact.waterproof)) {

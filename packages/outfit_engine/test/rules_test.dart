@@ -13,10 +13,13 @@ final navyChinos = piece('navy-chinos', .chinos, .navy);
 final polo = piece('polo', .polo, .navy);
 final dressShirt = piece('dress-shirt', .dressShirt, .white);
 final printShirt = piece('print-shirt', .casualShirt, .white, .navy);
+final blouse = piece('blouse', .blouse, .white);
+final sportsTop = piece('sports-top', .sportsTop, .black);
 final suitJacket = piece('suit-jacket', .suitJacket, .charcoal);
 final suitTrousers = piece('suit-trousers', .suitTrousers, .charcoal);
 final shorts = piece('shorts', .shorts, .khaki);
 final sportsShorts = piece('sports-shorts', .sportsShorts, .black);
+final joggers = piece('joggers', .joggers, .gray);
 final denimJacket = piece('denim-jacket', .denimJacket, .denim);
 final dressShoes = piece('dress-shoes', .dressShoes, .black);
 final loafers = piece('loafers', .loafers, .brown);
@@ -26,6 +29,7 @@ const poorRules = {
   'formality.clash',
   'warmth.clash',
   'color.clash',
+  'athletic.clash',
   'occasion.off',
 };
 
@@ -33,11 +37,11 @@ const poorRules = {
 final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
   (
     'formality.clash',
-    [dressShirt, sportsShorts],
+    [sportsTop, suitTrousers],
     .everyday,
     [
       '-10 formality.clash: '
-          'The white dress shirt is far dressier than the black sports shorts.',
+          'The charcoal suit trousers are far dressier than the black sports top.',
     ],
   ),
   (
@@ -68,6 +72,24 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
     ['-10 color.clash: The hot pink tank top clashes with the red jeans.'],
   ),
   (
+    'athletic.clash',
+    [printShirt, sportsShorts],
+    .everyday,
+    [
+      '-10 athletic.clash: '
+          "The white casual shirt and the black sports shorts don't go together.",
+    ],
+  ),
+  (
+    'athletic.clash',
+    [blouse, joggers],
+    .everyday,
+    [
+      '-10 athletic.clash: '
+          "The white blouse and the gray joggers don't go together.",
+    ],
+  ),
+  (
     'occasion.off',
     [piece('hoodie', .sweatshirt, .gray), jeans],
     .jobInterview,
@@ -90,7 +112,7 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
   ),
   (
     'occasion.off',
-    [piece('blouse', .blouse, .white), piece('mini-skirt', .miniSkirt, .navy)],
+    [blouse, piece('mini-skirt', .miniSkirt, .navy)],
     .jobInterview,
     ["-10 occasion.off: The navy mini skirt doesn't suit the occasion."],
   ),
@@ -101,11 +123,14 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
     ['+4 formality.shared: Everything is smart casual.'],
   ),
   (
+    'formality.shared',
+    [dressShirt, jeans, piece('sneakers', .sneakers, .white)],
+    .everyday,
+    ['+4 formality.shared: Everything is smart casual.'],
+  ),
+  (
     'formality.stretch',
-    [
-      piece('sports-top', .sportsTop, .black),
-      piece('navy-jeans', .jeans, .navy),
-    ],
+    [sportsTop, piece('navy-jeans', .jeans, .navy)],
     .everyday,
     [
       '-4 formality.stretch: '
@@ -372,6 +397,15 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
     [],
   ),
   (
+    'occasion.loud',
+    [
+      piece('blue-dress-shirt', .dressShirt, .lightBlue),
+      piece('pink-chinos', .chinos, .pink),
+    ],
+    .jobInterview,
+    ['-3 occasion.loud: The pink chinos or khakis are loud for the occasion.'],
+  ),
+  (
     'occasion.waterproof',
     [piece('rain-jacket', .rainJacket, .yellow), whiteTee, jeans],
     .rainyDay,
@@ -413,11 +447,7 @@ void main() {
 
   test('a tie goes only over a dress shirt, for a job interview', () {
     final tie = piece('tie', .tie, .burgundy);
-    final otherTops = [
-      piece('blouse', .blouse, .white),
-      piece('oxford', .casualShirt, .white),
-      polo,
-    ];
+    final otherTops = [blouse, piece('oxford', .casualShirt, .white), polo];
     final wardrobe = [
       suitJacket,
       ...otherTops,
@@ -450,7 +480,6 @@ void main() {
   });
 
   test('a belt goes only with a waist', () {
-    final joggers = piece('joggers', .joggers, .gray);
     final belt = piece('belt', .belt, .brown);
     final ideas = OutfitRanking([
       whiteTee,

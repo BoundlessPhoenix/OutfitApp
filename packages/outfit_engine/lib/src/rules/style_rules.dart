@@ -7,7 +7,8 @@ enum StyleRule {
   // dart format off
   formalityClash.poor('formality.clash', 'The {a} is far dressier than the {b}.', 'The {a} are far dressier than the {b}.'),
   warmthClash.poor('warmth.clash', 'The {a} is for much colder weather than the {b}.', 'The {a} are for much colder weather than the {b}.'),
-  colorClash.poor('color.clash', 'The {a} clashes with the {b}.', 'The {a} clash with the {b}.'),
+  colorClash.poor('color.clash', 'The {a} clashes with the {b}.'),
+  athleticClash.poor('athletic.clash', "The {a} and the {b} don't go together."),
   occasionOff.poor('occasion.off', "The {a} doesn't suit the occasion.", "The {a} don't suit the occasion."),
 
   formalityShared('formality.shared', 4, 'Everything is {x}.'),
@@ -41,8 +42,8 @@ enum StyleRule {
   occasionShoesExact('occasion.shoes', 2, 'The {a} suit the occasion.'),
   // These four take their points from the Occasion row.
   occasionLoud('occasion.loud', 0, 'The {a} is loud for the occasion.', 'The {a} are loud for the occasion.'),
-  occasionWaterproof('occasion.waterproof', 0, 'The {a} keeps the rain off.', 'The {a} keep the rain off.'),
-  occasionBoots('occasion.boots', 0, 'The {a} suits wet streets.', 'The {a} suit wet streets.'),
+  occasionWaterproof('occasion.waterproof', 0, 'The {a} keeps the rain off.'),
+  occasionBoots('occasion.boots', 0, 'The {a} suit wet streets.'),
   occasionOpenShoes('occasion.openShoes', 0, 'The {a} will get wet.');
   // dart format on
 

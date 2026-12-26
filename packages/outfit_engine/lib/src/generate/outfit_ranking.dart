@@ -144,7 +144,7 @@ final class _Ranker {
       final core = _evaluate([...base, ?pair]);
       final layers = _helpful(core, [
         for (final layer in _best(
-          _pool(.outerwear),
+          _pool(.outerwear).where((layer) => _fits(layer, core.pieces)),
           core.pieces,
           triedOptionals,
         ))
@@ -208,11 +208,13 @@ final class _Ranker {
         outfit,
   ]..sort(_Outfit.compare);
 
-  /// Ties need a dress shirt and a business occasion; belts need a waist.
+  /// Whether [extra] has the shirt, occasion or waist it needs.
   bool _fits(Profile extra, List<Profile> core) =>
       (!extra.has(GarmentFact.needsCollar) ||
           (occasion.level.min >= extra.type.level.min &&
               core.any((p) => p.has(GarmentFact.collar)))) &&
+      (!extra.has(GarmentFact.suit) ||
+          core.any((p) => p.has(GarmentFact.shirt))) &&
       (!extra.has(GarmentFact.needsWaist) ||
           core.any((p) => p.has(GarmentFact.waist)));
 
