@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 import 'support/fixture_wardrobes.dart';
 
-// The customer's examples (step 005).
+// Outfits that must rank as clearly good or bad.
 final suitJacket = piece('suit-jacket', .suitJacket, .charcoal);
 final dressShirt = piece('dress-shirt', .dressShirt, .white);
 final suitTrousers = piece('suit-trousers', .suitTrousers, .charcoal);
@@ -23,9 +23,7 @@ OutfitIdea first(List<WardrobePiece> wardrobe, Occasion occasion) =>
     OutfitRanking(wardrobe, occasion).ideas.first;
 
 List<String> ids(List<WardrobePiece> outfit) =>
-    (outfit.toList()..sort(WardrobePiece.compareBodyOrder))
-        .map((piece) => piece.id)
-        .toList();
+    (outfit.toList()..sort(compareBodyOrder)).map((piece) => piece.id).toList();
 
 void main() {
   test('bad: a dress shirt with athletic shorts is poor and ranks last', () {

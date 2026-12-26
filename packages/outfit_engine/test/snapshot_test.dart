@@ -14,7 +14,7 @@ const ideaCount = 20;
 Map<String, Object?> snapshot(List<WardrobePiece> wardrobe) => {
   'rulesVersion': rulesVersion,
   'wardrobe': [
-    for (final piece in wardrobe.toList()..sort(WardrobePiece.compareBodyOrder))
+    for (final piece in wardrobe.toList()..sort(compareBodyOrder))
       '${piece.id}: ${[piece.type.label, if (piece.analysis case final analysis?) namedColors(analysis).first.name.label].join(', ')}',
   ],
   for (final occasion in Occasion.values)

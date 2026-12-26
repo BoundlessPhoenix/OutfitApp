@@ -13,10 +13,4 @@ final class WardrobePiece {
   final PieceAnalysis? analysis;
 
   ClothingCategory get category => type.category;
-
-  /// Body order: category, then id.
-  static int compareBodyOrder(WardrobePiece a, WardrobePiece b) {
-    final byCategory = a.category.index.compareTo(b.category.index);
-    return byCategory != 0 ? byCategory : a.id.compareTo(b.id);
-  }
 }
