@@ -308,10 +308,9 @@ void outfitRules(List<Profile> pieces, Occasion occasion, Tally t) {
     case 0:
       t.fire(StyleRule.occasionFit);
     case 1:
-      // Every main piece too casual for the occasion counts.
+      // Every piece too casual for the occasion counts.
       for (final p in pieces) {
-        if (identical(p, farthest) ||
-            p.isMain && p.type.level.max < occasion.level.min) {
+        if (identical(p, farthest) || p.type.level.max < occasion.level.min) {
           t.fire(StyleRule.occasionStretch, a: p);
         }
       }
