@@ -129,6 +129,18 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
     ['+4 formality.shared: Everything is smart casual.'],
   ),
   (
+    'formality.shared',
+    [dressShirt, khakis, loafers],
+    .jobInterview,
+    ['+4 formality.shared: Everything is business.'],
+  ),
+  (
+    'formality.shared',
+    [polo, khakis],
+    .jobInterview,
+    ['+4 formality.shared: Everything is smart casual.'],
+  ),
+  (
     'formality.stretch',
     [sportsTop, piece('navy-jeans', .jeans, .navy)],
     .everyday,
@@ -410,12 +422,6 @@ final rows = <(String, List<WardrobePiece>, Occasion, List<String>)>[
     [piece('sage-dress', .workDress, .sage)],
     .jobInterview,
     ['-3 occasion.loud: The sage work dress is loud for the occasion.'],
-  ),
-  (
-    'formality.shared',
-    [dressShirt, piece('khakis', .chinos, .khaki), loafers],
-    .jobInterview,
-    ['+4 formality.shared: Everything is business.'],
   ),
   (
     'occasion.waterproof',
