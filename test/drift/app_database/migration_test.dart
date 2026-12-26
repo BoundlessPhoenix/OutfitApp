@@ -7,6 +7,7 @@ import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
+import 'generated/schema_v4.dart' as v4;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -171,6 +172,83 @@ void main() {
           json(oldAppSettingsData),
         );
         expect(await newDb.select(newDb.savedOutfits).get(), isEmpty);
+      },
+    );
+  });
+
+  test('migration from v3 to v4 does not corrupt data', () async {
+    const oldClothingItemsData = <v3.ClothingItemsData>[
+      v3.ClothingItemsData(
+        id: 'a',
+        category: 'top',
+        imagePath: 'wardrobe/a/display.png',
+        thumbnailPath: 'wardrobe/a/thumb.png',
+        originalPath: 'wardrobe/a/original.jpg',
+        createdAt: '2026-12-08T09:15:30.123456Z',
+        updatedAt: '2026-12-08T09:15:30.123456Z',
+        photoHash: 'hash-a',
+      ),
+      v3.ClothingItemsData(
+        id: 'b',
+        category: 'bottom',
+        imagePath: 'wardrobe/b/display.png',
+        thumbnailPath: 'wardrobe/b/thumb.png',
+        originalPath: 'wardrobe/b/original.jpg',
+        createdAt: '2026-12-07T18:00:00.000Z',
+        updatedAt: '2026-12-09T08:30:00.500Z',
+      ),
+    ];
+    const oldAppSettingsData = <v3.AppSettingsData>[
+      v3.AppSettingsData(key: 'outfits.index', value: '4'),
+      v3.AppSettingsData(key: 'outfits.seed', value: '305419896'),
+    ];
+    const oldSavedOutfitsData = <v3.SavedOutfitsData>[
+      v3.SavedOutfitsData(pieceIds: 'a,b', savedAt: '2026-12-18T10:00:00.25Z'),
+    ];
+    List<Map<String, Object?>> json(Iterable<DataClass> rows) => [
+      for (final row in rows) row.toJson(),
+    ];
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 3,
+      newVersion: 4,
+      createOld: v3.DatabaseAtV3.new,
+      createNew: v4.DatabaseAtV4.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.clothingItems, oldClothingItemsData);
+        batch.insertAll(oldDb.appSettings, oldAppSettingsData);
+        batch.insertAll(oldDb.savedOutfits, oldSavedOutfitsData);
+      },
+      validateItems: (newDb) async {
+        expect(
+          json(
+            await (newDb.select(
+              newDb.clothingItems,
+            )..orderBy([(t) => OrderingTerm(expression: t.id)])).get(),
+          ),
+          [
+            for (final row in json(oldClothingItemsData))
+              {
+                ...row,
+                'typeCode': null,
+                'analysis': null,
+                'analysisVersion': null,
+              },
+          ],
+        );
+        expect(
+          json(
+            await (newDb.select(
+              newDb.appSettings,
+            )..orderBy([(t) => OrderingTerm(expression: t.key)])).get(),
+          ),
+          json(oldAppSettingsData),
+        );
+        expect(
+          json(await newDb.select(newDb.savedOutfits).get()),
+          json(oldSavedOutfitsData),
+        );
       },
     );
   });

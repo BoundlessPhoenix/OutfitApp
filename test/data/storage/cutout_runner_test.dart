@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
+import 'package:outfit_app/data/imaging/piece_analyzer.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
 import 'package:outfit_app/data/storage/cutout_runner.dart';
 import 'package:outfit_app/data/storage/photo_hash.dart';
@@ -70,9 +71,10 @@ void main() {
     final item = await WardrobeRepository(
       db,
       storage,
-    ).addFromStaged(staged, category: ClothingCategory.top);
+    ).addFromStaged(staged, type: GarmentType.tShirt);
     expect(item.id, staged.id);
     expect(File(storage.absolute(item.imagePath)).existsSync(), isTrue);
+    expect(item.analysisVersion, analysisVersion, reason: 'analyzed on Save');
   });
 
   test(
@@ -96,10 +98,7 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
       final repo = WardrobeRepository(db, storage);
-      final item = await repo.addFromStaged(
-        staged,
-        category: ClothingCategory.top,
-      );
+      final item = await repo.addFromStaged(staged, type: GarmentType.tShirt);
       Future<String?> stored() async {
         final t = db.clothingItems;
         final row = await (db.selectOnly(

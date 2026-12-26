@@ -16,7 +16,7 @@ Future<void> pumpApp(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await pumpTestApp(tester, items: fixtureWardrobe, outfitSeed: fixtureSeed);
+  await pumpTestApp(tester, items: fixtureWardrobe);
   await tester.pumpAndSettle();
 }
 
@@ -184,8 +184,7 @@ void main() {
           .outfit
           .pieces
           .first
-          .category
-          .label;
+          .displayLabel;
 
       await tester.tapAt(visibleCardPoint(tester));
       await tester.pumpAndSettle();

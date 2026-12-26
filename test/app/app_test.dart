@@ -6,13 +6,13 @@ import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/widgets/add_piece_button.dart';
 import 'package:outfit_app/app/widgets/theme_toggle.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
-import 'package:outfit_app/features/outfits/occasions.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/saved/saved_screen.dart';
 import 'package:outfit_app/features/settings/settings_screen.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
+import 'package:outfit_engine/outfit_engine.dart';
 
 import '../helpers/fixture_wardrobe.dart';
 import '../helpers/test_app.dart';
@@ -21,11 +21,7 @@ Future<void> pumpApp(WidgetTester tester, {List<ClothingItem>? items}) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await pumpTestApp(
-    tester,
-    items: items ?? fixtureWardrobe,
-    outfitSeed: fixtureSeed,
-  );
+  await pumpTestApp(tester, items: items ?? fixtureWardrobe);
   await tester.pumpAndSettle();
 }
 
@@ -78,9 +74,9 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    final interview = occasions.firstWhere((o) => o.label == 'Job Interview');
+    const interview = Occasion.jobInterview;
 
-    await tester.tap(find.text(occasions.first.label));
+    await tester.tap(find.text(Occasion.everyday.label));
     await tester.pumpAndSettle();
     await tester.tap(find.text(interview.label));
     await tester.pumpAndSettle();

@@ -14,6 +14,11 @@ class ClothingItems extends Table {
   DateTimeColumn get updatedAt => dateTime()();
   // SHA-256 of original.jpg; not unique, since v1 installs may hold duplicates.
   TextColumn get photoHash => text().nullable()();
+  // GarmentType.code within the row's category; NULL = untyped.
+  TextColumn get typeCode => text().nullable()();
+  TextColumn get analysis =>
+      text().nullable().map(const PieceAnalysisConverter())();
+  IntColumn get analysisVersion => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

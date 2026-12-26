@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show protected;
 import 'package:outfit_app/data/database/app_database.dart';
+import 'package:outfit_app/data/imaging/piece_analyzer.dart';
 import 'package:outfit_app/data/saved_outfits_repository.dart';
+import 'package:outfit_app/data/storage/analyze_files.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
 import 'package:outfit_app/data/storage/photo_hash.dart';
 import 'package:outfit_app/data/storage/staged_piece.dart';
@@ -36,14 +38,18 @@ class WardrobeRepository {
     this._storage, {
     DateTime Function()? clock,
     FileHasher? hashFiles,
+    PieceAnalyzer? analyze,
   }) : _clock = clock ?? (() => DateTime.now().toUtc()),
-       _hashFiles = hashFiles ?? _defaultHasher;
+       _hashFiles = hashFiles ?? _defaultHasher,
+       _analyze = analyze ?? analyzeFiles;
 
   final AppDatabase _db;
   final AppStorage _storage;
   final DateTime Function() _clock;
   final FileHasher _hashFiles;
+  final PieceAnalyzer _analyze;
   Future<void>? _backfill;
+  Future<void>? _analysis;
 
   Stream<List<ClothingItem>> watchItems() => _db
       .select(_db.clothingItems)
@@ -69,7 +75,7 @@ class WardrobeRepository {
   /// Refuses a saved photo, then moves the staged folder into `wardrobe/` and inserts the row.
   Future<ClothingItem> addFromStaged(
     StagedPiece staged, {
-    required ClothingCategory category,
+    required GarmentType type,
   }) async {
     final stagingDir = Directory(_storage.stagingDir(staged.id));
     for (final name in PieceFiles.all) {
@@ -83,6 +89,7 @@ class WardrobeRepository {
     }
     await backfillPhotoHashes();
     if (await _hashTaken(hash)) throw const DuplicatePieceException();
+    final analysis = await _analyzeStaged(stagingDir.path);
 
     final target = _storage.itemDir(staged.id);
     if (await Directory(target).exists()) {
@@ -94,12 +101,15 @@ class WardrobeRepository {
     final now = _clock();
     final item = ClothingItem(
       id: staged.id,
-      category: category,
+      category: type.category,
+      typeCode: type.code,
       imagePath: _storage.itemRelativePath(staged.id, PieceFiles.display),
       thumbnailPath: _storage.itemRelativePath(staged.id, PieceFiles.thumbnail),
       originalPath: _storage.itemRelativePath(staged.id, PieceFiles.original),
       createdAt: now,
       updatedAt: now,
+      analysis: analysis,
+      analysisVersion: analysis == null ? null : analysisVersion,
     );
     try {
       await insertPiece(item, hash);
@@ -110,17 +120,15 @@ class WardrobeRepository {
     return item;
   }
 
-  /// Changes a piece's category and bumps `updatedAt`; null if it's gone.
-  Future<ClothingItem?> updateItem(
-    String id, {
-    required ClothingCategory category,
-  }) async {
+  /// Sets a piece's type and its category, and bumps `updatedAt`; null if it's gone.
+  Future<ClothingItem?> updateType(String id, GarmentType type) async {
     final count =
         await (_db.update(
           _db.clothingItems,
         )..where((t) => t.id.equals(id))).write(
           ClothingItemsCompanion(
-            category: Value(category),
+            category: Value(type.category),
+            typeCode: Value(type.code),
             updatedAt: Value(_clock()),
           ),
         );
@@ -134,7 +142,23 @@ class WardrobeRepository {
   }
 
   /// Hashes the originals of pieces saved without a hash, once per instance; never throws.
-  Future<void> backfillPhotoHashes() => _backfill ??= _runBackfill();
+  Future<void> backfillPhotoHashes() => _backfill ??= _fillMissing(
+    (t) => t.photoHash.isNull(),
+    (row) => row.originalPath,
+    _hashFiles,
+    (hash) => ClothingItemsCompanion(photoHash: Value(hash)),
+  );
+
+  /// Analyzes pieces with no or an older analysis, once per instance; never throws.
+  Future<void> analyzePieces() => _analysis ??= _fillMissing(
+    _staleAnalysis,
+    (row) => row.imagePath,
+    _analyze,
+    (analysis) => ClothingItemsCompanion(
+      analysis: Value(analysis),
+      analysisVersion: const Value(analysisVersion),
+    ),
+  );
 
   /// The staged `original.jpg`'s hash, or null if it can't be read.
   @protected
@@ -162,6 +186,9 @@ class WardrobeRepository {
                 createdAt: item.createdAt,
                 updatedAt: item.updatedAt,
                 photoHash: Value(photoHash),
+                typeCode: Value(item.typeCode),
+                analysis: Value(item.analysis),
+                analysisVersion: Value(item.analysisVersion),
               ),
             );
       });
@@ -189,29 +216,48 @@ class WardrobeRepository {
     return (await query.get()).isNotEmpty;
   }
 
-  Future<void> _runBackfill() async {
+  // Save never fails because of analysis: a NULL row is retried at the next launch.
+  Future<PieceAnalysis?> _analyzeStaged(String stagingDir) async {
+    try {
+      return (await _analyze([p.join(stagingDir, PieceFiles.display)])).single;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Runs [work] on the [missing] rows' files at once, then writes each result where [missing] still holds.
+  Future<void> _fillMissing<T extends Object>(
+    Expression<bool> Function($ClothingItemsTable t) missing,
+    String Function(ClothingItem row) file,
+    Future<List<T?>> Function(List<String> absolutePaths) work,
+    ClothingItemsCompanion Function(T value) fill,
+  ) async {
     try {
       final query = _db.select(_db.clothingItems)
-        ..where((t) => t.photoHash.isNull())
+        ..where(missing)
         ..orderBy([(t) => OrderingTerm(expression: t.id)]);
       final rows = await query.get();
       if (rows.isEmpty) return;
-      final hashes = await _hashFiles([
-        for (final row in rows) _storage.absolute(row.originalPath),
+      final values = await work([
+        for (final row in rows) _storage.absolute(file(row)),
       ]);
       await _db.transaction(() async {
         for (final (i, row) in rows.indexed) {
-          final hash = hashes[i];
-          if (hash == null) continue;
+          final value = values[i];
+          if (value == null) continue;
           final update = _db.update(_db.clothingItems)
-            ..where((t) => t.id.equals(row.id) & t.photoHash.isNull());
-          await update.write(ClothingItemsCompanion(photoHash: Value(hash)));
+            ..where((t) => t.id.equals(row.id) & missing(t));
+          await update.write(fill(value));
         }
       });
     } catch (_) {
-      // Rows left NULL stay saved, just unmatched; the next app run retries them.
+      // Rows keep what they had; the next app run retries them.
     }
   }
+
+  static Expression<bool> _staleAnalysis($ClothingItemsTable t) =>
+      t.analysisVersion.isNull() |
+      t.analysisVersion.isSmallerThanValue(analysisVersion);
 
   // Keeps the files so Save can be retried; deletes them only if the move back fails.
   Future<void> _returnToStaging(String target, String id) async {

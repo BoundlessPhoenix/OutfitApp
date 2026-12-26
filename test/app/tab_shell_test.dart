@@ -9,13 +9,14 @@ import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/shell/tab_shell.dart';
 import 'package:outfit_app/app/widgets/theme_toggle.dart';
-import 'package:outfit_app/features/outfits/occasions.dart';
 import 'package:outfit_app/features/outfits/outfits_screen.dart';
+import 'package:outfit_app/features/outfits/widgets/occasion_selector.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_card.dart';
 import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/saved/saved_screen.dart';
 import 'package:outfit_app/features/settings/settings_screen.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
+import 'package:outfit_engine/outfit_engine.dart';
 
 import '../helpers/fixture_wardrobe.dart';
 import '../helpers/test_app.dart';
@@ -26,7 +27,7 @@ Future<void> pumpApp(WidgetTester tester) async {
   tester.view.physicalSize = const Size(pageWidth, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await pumpTestApp(tester, items: fixtureWardrobe, outfitSeed: fixtureSeed);
+  await pumpTestApp(tester, items: fixtureWardrobe);
   await tester.pumpAndSettle();
 }
 
@@ -166,7 +167,7 @@ void main() {
       (
         'Outfits',
         OutfitsScreen,
-        [find.text(occasions.first.label), find.byType(OutfitCard)],
+        [find.text(Occasion.everyday.label), find.byType(OutfitCard)],
       ),
       ('Wardrobe', WardrobeScreen, [find.text('Add a Piece')]),
       ('Settings', SettingsScreen, [find.byType(ThemeToggle)]),
@@ -247,15 +248,22 @@ void main() {
       );
     }
 
-    for (final (start, screen) in [
-      ('Outfits', OutfitsScreen),
-      ('Wardrobe', WardrobeScreen),
+    for (final (start, screen, debug) in [
+      ('Outfits', OutfitsScreen, false),
+      ('Outfits', OutfitsScreen, true),
+      ('Wardrobe', WardrobeScreen, false),
     ]) {
       testWidgets(
-        'after Tab focuses a button on $start, arrows keep it there',
+        'after Tab focuses a button on $start'
+        '${debug ? ' beside the Score pill' : ''}, arrows keep it there',
         (tester) async {
           await pumpApp(tester);
           await openTab(tester, start);
+          if (debug) {
+            toggleDebugDetails(tester);
+            await tester.pumpAndSettle();
+            expect(find.byType(ScorePill), findsOneWidget);
+          }
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await tester.pumpAndSettle();
           expect(focusInside(screen), isTrue);

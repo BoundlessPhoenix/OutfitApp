@@ -25,6 +25,7 @@ void main() {
     now = now.add(const Duration(microseconds: 1));
     await repo.save(['a', 'b']);
     expect(await repo.watchIds().first, ['a,b', 'c']);
+    expect(await repo.ids(), {'a,b', 'c'});
 
     now = now.add(const Duration(seconds: 1));
     await repo.save(['z']);

@@ -9,8 +9,10 @@ import 'package:flutter/gestures.dart'
         HorizontalDragGestureRecognizer,
         PointerDeviceKind,
         kTouchSlop;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:outfit_app/app/shell/app_tabs.dart';
 import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/warning_mark.dart';
 
 /// Blurred capsule tab bar floating above the home indicator; its highlight follows the page swipe.
 class FloatingTabBar extends StatefulWidget {
@@ -299,7 +301,7 @@ class _SloppyHorizontalDrag extends HorizontalDragGestureRecognizer {
   ) => globalDistanceMoved.abs() > (deviceTouchSlop ?? kTouchSlop);
 }
 
-class _TabItem extends StatelessWidget {
+class _TabItem extends ConsumerWidget {
   const _TabItem({
     required this.tab,
     required this.active,
@@ -321,12 +323,15 @@ class _TabItem extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final warning = tab.warning;
+    final warned = warning != null && ref.watch(warning);
     return Semantics(
       role: SemanticsRole.tab,
       selected: selected,
       button: true,
       label: tab.label,
+      value: warned ? tab.warningLabel : null,
       hint: hint,
       onTap: onTap,
       excludeSemantics: true,
@@ -339,7 +344,21 @@ class _TabItem extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              active ? tab.activeIcon : tab.icon,
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  active ? tab.activeIcon : tab.icon,
+                  if (warned)
+                    Positioned(
+                      top: AppTabBar.warningMarkShift.dy,
+                      right: -AppTabBar.warningMarkShift.dx,
+                      child: WarningMark(
+                        size: AppTabBar.warningMark,
+                        ring: AppColors.raisedBackground.resolveFrom(context),
+                      ),
+                    ),
+                ],
+              ),
               const SizedBox(height: AppTabBar.labelGap),
               Text(
                 tab.label,

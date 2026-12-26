@@ -34,7 +34,12 @@ enum AddPiecePhase {
 
 @immutable
 class AddPieceState {
-  const AddPieceState({required this.phase, this.staged, this.category});
+  const AddPieceState({
+    required this.phase,
+    this.staged,
+    this.category,
+    this.type,
+  });
 
   final AddPiecePhase phase;
 
@@ -42,9 +47,12 @@ class AddPieceState {
   final StagedPiece? staged;
   final ClothingCategory? category;
 
+  /// One of [category]'s types.
+  final GarmentType? type;
+
   bool get canSave =>
       (phase == AddPiecePhase.ready || phase == AddPiecePhase.saveFailed) &&
-      category != null;
+      type != null;
 
   /// Saving or saved: nothing on the screen changes any more.
   bool get isFinishing =>
@@ -55,13 +63,15 @@ class AddPieceState {
       other is AddPieceState &&
       other.phase == phase &&
       other.staged == staged &&
-      other.category == category;
+      other.category == category &&
+      other.type == type;
 
   @override
-  int get hashCode => Object.hash(phase, staged, category);
+  int get hashCode => Object.hash(phase, staged, category, type);
 
   @override
-  String toString() => 'AddPieceState(${phase.name}, $staged, $category)';
+  String toString() =>
+      'AddPieceState(${phase.name}, $staged, $category, $type)';
 }
 
 /// One New Piece screen, keyed by an object the screen owns.
@@ -70,7 +80,7 @@ final addPieceProvider = NotifierProvider.autoDispose
       (_) => AddPieceController(),
     );
 
-/// Cuts the photo out, holds the category, saves; staged files it doesn't save are discarded.
+/// Cuts the photo out, holds the category and type, saves; staged files it doesn't save are discarded.
 class AddPieceController extends Notifier<AddPieceState> {
   late CutoutRunner _runner;
   late WardrobeRepository _repository;
@@ -95,19 +105,21 @@ class AddPieceController extends Notifier<AddPieceState> {
     return const AddPieceState(phase: AddPiecePhase.empty);
   }
 
-  /// Cuts out [photo], replacing any earlier one; the chosen category stays.
+  /// Cuts out [photo], replacing any earlier one; the chosen category and type stay.
   void usePhoto(PickedPhoto photo) {
     if (state.isFinishing) return;
     _discardStaged();
     state = AddPieceState(
       phase: AddPiecePhase.processing,
       category: state.category,
+      type: state.type,
     );
     unawaited(_stage(photo));
   }
 
+  /// A different category clears the type, which belonged to the old one.
   void selectCategory(ClothingCategory category) {
-    if (state.isFinishing) return;
+    if (state.isFinishing || category == state.category) return;
     state = AddPieceState(
       phase: state.phase,
       staged: state.staged,
@@ -115,16 +127,26 @@ class AddPieceController extends Notifier<AddPieceState> {
     );
   }
 
+  void selectType(GarmentType type) {
+    if (state.isFinishing) return;
+    state = AddPieceState(
+      phase: state.phase,
+      staged: state.staged,
+      category: type.category,
+      type: type,
+    );
+  }
+
   /// Moves the piece into the wardrobe; false if it couldn't be saved.
   Future<bool> save() async {
     final staged = _staged;
-    final category = state.category;
-    if (!state.canSave || staged == null || category == null) return false;
+    final type = state.type;
+    if (!state.canSave || staged == null || type == null) return false;
     // Not ours while it moves, so leaving mid-save can't discard it.
     _staged = null;
     state = _withPhase(AddPiecePhase.saving);
     try {
-      await _repository.addFromStaged(staged, category: category);
+      await _repository.addFromStaged(staged, type: type);
     } catch (error) {
       final duplicate = error is DuplicatePieceException;
       final intact = await _runner.hasFiles(staged);
@@ -143,6 +165,7 @@ class AddPieceController extends Notifier<AddPieceState> {
         state = AddPieceState(
           phase: duplicate ? AddPiecePhase.duplicate : AddPiecePhase.saveLost,
           category: state.category,
+          type: state.type,
         );
       }
       return false;
@@ -161,6 +184,7 @@ class AddPieceController extends Notifier<AddPieceState> {
         state = AddPieceState(
           phase: AddPiecePhase.unreadable,
           category: state.category,
+          type: state.type,
         );
       }
       return;
@@ -188,6 +212,7 @@ class AddPieceController extends Notifier<AddPieceState> {
       },
       staged: staged,
       category: state.category,
+      type: state.type,
     );
   }
 
@@ -195,6 +220,7 @@ class AddPieceController extends Notifier<AddPieceState> {
     phase: phase,
     staged: state.staged,
     category: state.category,
+    type: state.type,
   );
 
   void _discardStaged() {

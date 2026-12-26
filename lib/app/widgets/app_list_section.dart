@@ -1,7 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/theme.dart';
 
-/// Inset-grouped list section on the app's own surfaces.
+/// Inset-grouped list section on the app's own surfaces, for rows without leading icons.
 class AppListSection extends StatelessWidget {
   const AppListSection({
     super.key,
@@ -25,6 +25,9 @@ class AppListSection extends StatelessWidget {
       header: header == null ? null : Text(header),
       footer: footer,
       margin: margin,
+      // Separators start under the titles, which CupertinoListTile insets by 20.
+      dividerMargin: 20,
+      additionalDividerMargin: 0,
       backgroundColor: AppColors.pageBackground.resolveFrom(context),
       separatorColor: AppColors.separator.resolveFrom(context),
       decoration: BoxDecoration(
@@ -65,15 +68,18 @@ class AppDestructiveRow extends StatelessWidget {
 
 /// A row's right-hand value; capped so large text truncates instead of overflowing.
 class AppListValue extends StatelessWidget {
-  const AppListValue(this.text, {super.key});
+  const AppListValue(this.text, {super.key, this.widthShare = 0.4});
 
   final String text;
+
+  /// The most of the screen's width the value may take.
+  final double widthShare;
 
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+        maxWidth: MediaQuery.sizeOf(context).width * widthShare,
       ),
       child: Text(
         text,

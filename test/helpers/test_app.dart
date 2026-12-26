@@ -8,12 +8,13 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:outfit_app/app/app.dart';
+import 'package:outfit_app/app/debug_details.dart';
 import 'package:outfit_app/app/shell/floating_tab_bar.dart';
 import 'package:outfit_app/app/widgets/cutout_image.dart';
 import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/imaging/cutout_status.dart';
+import 'package:outfit_app/data/imaging/piece_analyzer.dart';
 import 'package:outfit_app/data/providers.dart';
-import 'package:outfit_app/data/settings_repository.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
 import 'package:outfit_app/data/storage/cutout_runner.dart';
 import 'package:outfit_app/data/storage/staged_piece.dart';
@@ -49,8 +50,6 @@ Future<TestApp> pumpTestApp(
   FakePhotoSource? photos,
   FakeCutoutRunner? runner,
   Size? size,
-  int? outfitSeed,
-  int? outfitIndex,
 }) async {
   if (size != null) {
     tester.view.physicalSize = size;
@@ -60,7 +59,6 @@ Future<TestApp> pumpTestApp(
   final db = openTestDatabase();
   final repository = FakeWardrobeRepository(db);
   await repository.seed(items);
-  await saveOutfitPosition(db, seed: outfitSeed, index: outfitIndex);
   final app = TestApp(
     db: db,
     repository: repository,
@@ -96,6 +94,12 @@ Future<void> openTab(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+/// Flips the hidden debug details, as seven quick taps on Settings' Version row do.
+void toggleDebugDetails(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(CupertinoApp)))
+        .read(debugDetailsProvider.notifier)
+        .toggle();
+
 /// The database, repository and picture fakes, for pumping a single screen.
 List<Override> testOverrides(
   AppDatabase db, {
@@ -109,28 +113,19 @@ List<Override> testOverrides(
   pieceImageProvider.overrideWithValue(FakePieceImage.new),
 ];
 
-/// Stores the outfit seed and position as if an earlier run had saved them.
-Future<void> saveOutfitPosition(AppDatabase db, {int? seed, int? index}) async {
-  for (final (key, value) in [
-    (SettingsRepository.outfitSeedKey, seed),
-    (SettingsRepository.outfitIndexKey, index),
-  ]) {
-    if (value == null) continue;
-    await db
-        .into(db.appSettings)
-        .insertOnConflictUpdate(
-          AppSettingsCompanion.insert(key: key, value: '$value'),
-        );
-  }
-}
-
 /// An empty in-memory database whose streams close with it.
 AppDatabase openTestDatabase() => AppDatabase(
   DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true),
 );
 
 /// A saved piece with fake paths; [minute] orders pieces by creation time.
-ClothingItem testItem(String id, ClothingCategory category, {int minute = 0}) {
+ClothingItem testItem(
+  String id,
+  ClothingCategory category, {
+  int minute = 0,
+  GarmentType? type,
+  PieceAnalysis? analysis,
+}) {
   final at = DateTime.utc(2026, 12, 1, 9, minute);
   return ClothingItem(
     id: id,
@@ -140,6 +135,9 @@ ClothingItem testItem(String id, ClothingCategory category, {int minute = 0}) {
     originalPath: 'wardrobe/$id/original.jpg',
     createdAt: at,
     updatedAt: at,
+    typeCode: type?.code,
+    analysis: analysis,
+    analysisVersion: analysis == null ? null : analysisVersion,
   );
 }
 
@@ -169,7 +167,13 @@ class FakeWardrobeRepository extends WardrobeRepository {
   FakeWardrobeRepository(AppDatabase db) : this._(db, FakeFileHasher());
 
   FakeWardrobeRepository._(this.db, this.hasher)
-    : super(db, storage, clock: _tick, hashFiles: hasher.call);
+    : super(
+        db,
+        storage,
+        clock: _tick,
+        hashFiles: hasher.call,
+        analyze: (paths) async => List.filled(paths.length, null),
+      );
 
   final AppDatabase db;
   final FakeFileHasher hasher;
@@ -194,14 +198,14 @@ class FakeWardrobeRepository extends WardrobeRepository {
 
   Future<void> seed(List<ClothingItem> items) async {
     for (final item in items) {
-      await _insert(item);
+      await insertPiece(item, photoOf[item.id] ?? 'photo-${item.id}');
     }
   }
 
   @override
   Future<ClothingItem> addFromStaged(
     StagedPiece staged, {
-    required ClothingCategory category,
+    required GarmentType type,
   }) async {
     await holdAdd?.future;
     if (failWith case final error?) throw error;
@@ -210,7 +214,8 @@ class FakeWardrobeRepository extends WardrobeRepository {
     final now = _tick();
     final item = testItem(
       staged.id,
-      category,
+      type.category,
+      type: type,
     ).copyWith(createdAt: now, updatedAt: now);
     await insertPiece(item, hash);
     added.add(staged);
@@ -225,28 +230,10 @@ class FakeWardrobeRepository extends WardrobeRepository {
   }
 
   @override
-  Future<ClothingItem?> updateItem(
-    String id, {
-    required ClothingCategory category,
-  }) async {
+  Future<ClothingItem?> updateType(String id, GarmentType type) async {
     if (failWith case final error?) throw error;
-    return super.updateItem(id, category: category);
+    return super.updateType(id, type);
   }
-
-  Future<void> _insert(ClothingItem item) => db
-      .into(db.clothingItems)
-      .insert(
-        ClothingItemsCompanion.insert(
-          id: item.id,
-          category: item.category,
-          imagePath: item.imagePath,
-          thumbnailPath: item.thumbnailPath,
-          originalPath: item.originalPath,
-          createdAt: item.createdAt,
-          updatedAt: item.updatedAt,
-          photoHash: Value(photoOf[item.id] ?? 'photo-${item.id}'),
-        ),
-      );
 }
 
 /// Stages instantly with [autoStatus], or holds each run until [finish] when it's null.

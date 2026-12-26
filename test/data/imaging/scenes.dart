@@ -122,6 +122,16 @@ final class Minus implements Shape {
       shape.contains(x, y, q) && !hole.contains(x, y, q);
 }
 
+/// Horizontal stripes: the top half of every [period] rows.
+final class Stripes implements Shape {
+  const Stripes(this.period);
+
+  final int period;
+
+  @override
+  bool contains(int x, int y, int q) => (y ~/ q) % period < period ~/ 2;
+}
+
 /// A garment: its silhouette, colour and printed patches (still garment).
 final class Piece {
   const Piece(this.shape, this.color, {this.prints = const []});
@@ -638,6 +648,18 @@ SceneSpec printedDress() => SceneSpec(
       white,
       prints: [(const Ellipse(480, 420, 16, 14), darkFloor)],
     ),
+  ],
+);
+
+/// Red tee with white stripes on a dark floor: a patterned piece.
+SceneSpec stripedTee() => SceneSpec(
+  width: 960,
+  height: 720,
+  floor: const SolidFloor(darkFloor),
+  noise: 6,
+  seed: 28,
+  pieces: [
+    Piece(tee(480, 360, 430), red, prints: [(const Stripes(24), white)]),
   ],
 );
 

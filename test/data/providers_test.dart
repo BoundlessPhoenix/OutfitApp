@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -8,9 +9,12 @@ import 'package:outfit_app/data/database/app_database.dart';
 import 'package:outfit_app/data/providers.dart';
 import 'package:outfit_app/data/storage/app_storage.dart';
 import 'package:outfit_app/data/storage/staged_piece.dart';
+import 'package:outfit_app/data/wardrobe_repository.dart';
 import 'package:outfit_app/domain/clothing_item.dart';
 import 'package:outfit_engine/outfit_engine.dart';
 import 'package:path/path.dart' as p;
+
+import '../helpers/test_app.dart';
 
 void main() {
   late Directory root;
@@ -53,14 +57,51 @@ void main() {
     }
     await container
         .read(wardrobeRepositoryProvider)
-        .addFromStaged(
-          const StagedPiece(id: 'p1'),
-          category: ClothingCategory.top,
-        );
+        .addFromStaged(const StagedPiece(id: 'p1'), type: GarmentType.tShirt);
     await pumpEventQueue();
 
     final List<ClothingItem> items = sub.read().requireValue;
     expect(items.map((i) => i.id), ['p1']);
+  });
+
+  test('wardrobeItemsProvider backfills analyses without waiting', () async {
+    await FakeWardrobeRepository(db)
+        .seed([testItem('p1', ClothingCategory.top)]);
+    final analysis = PieceAnalysis(
+      colors: const [],
+      edge: 0,
+      strong: 0,
+      fragmentation: 0,
+      aspect: 100,
+      twoRun: 0,
+      legs: 0,
+      p3: false,
+    );
+    final hold = Completer<void>();
+    final analyzing = ProviderContainer(
+      overrides: [
+        wardrobeRepositoryProvider.overrideWithValue(
+          WardrobeRepository(
+            db,
+            container.read(appStorageProvider),
+            analyze: (_) async {
+              await hold.future;
+              return [analysis];
+            },
+          ),
+        ),
+      ],
+    );
+    addTearDown(analyzing.dispose);
+    final sub = analyzing.listen(wardrobeItemsProvider, (_, _) {});
+    addTearDown(sub.close);
+
+    final first = await analyzing.read(wardrobeItemsProvider.future);
+    expect(first.single.analysis, isNull);
+    hold.complete();
+    await pumpEventQueue();
+
+    expect(sub.read().requireValue.single.analysis, analysis);
   });
 
   test('pieceImageProvider resolves relative paths under the root', () {
@@ -70,11 +111,5 @@ void main() {
       (image as FileImage).file.path,
       p.join(root.path, 'wardrobe', 'p1', 'thumb.png'),
     );
-  });
-
-  test('the settings repository uses the same database', () async {
-    final repo = container.read(settingsRepositoryProvider);
-    await repo.setOutfitIndex(3);
-    expect(await container.read(settingsRepositoryProvider).outfitIndex(), 3);
   });
 }

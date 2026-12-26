@@ -41,12 +41,34 @@ void main() {
     expect(surface.darkColor.toARGB32(), _offWhiteOrOffBlack);
   });
 
-  test('filled buttons keep readable labels in both modes', () {
-    double contrast(Color a, Color b) {
-      final (hi, lo) = (a.computeLuminance(), b.computeLuminance());
-      return hi > lo ? (hi + 0.05) / (lo + 0.05) : (lo + 0.05) / (hi + 0.05);
-    }
+  double contrast(Color a, Color b) {
+    final (hi, lo) = (a.computeLuminance(), b.computeLuminance());
+    return hi > lo ? (hi + 0.05) / (lo + 0.05) : (lo + 0.05) / (hi + 0.05);
+  }
 
+  test('the warning mark stands out on every surface it sits on', () {
+    const warning = AppColors.warning;
+    for (final surface in [
+      AppColors.pageBackground,
+      AppColors.cardBackground,
+      AppColors.raisedBackground,
+    ]) {
+      expect(contrast(warning.color, surface.color), greaterThanOrEqualTo(3));
+      expect(
+        contrast(warning.darkColor, surface.darkColor),
+        greaterThanOrEqualTo(3),
+      );
+    }
+    // Piece tiles stay off-white in dark mode, where the mark keeps its light-mode amber.
+    for (final piece in [
+      AppColors.pieceSurface.color,
+      AppColors.pieceSurface.darkColor,
+    ]) {
+      expect(contrast(warning.color, piece), greaterThanOrEqualTo(3));
+    }
+  });
+
+  test('filled buttons keep readable labels in both modes', () {
     for (final (fill, ink) in [
       (AppColors.accentFill, AppColors.onAccentFill),
       (AppColors.destructiveFill, AppColors.onDestructiveFill),

@@ -31,12 +31,7 @@ Future<TestApp> pumpSaved(
   List<List<String>> outfits, {
   Size size = _phone,
 }) async {
-  final app = await pumpTestApp(
-    tester,
-    size: size,
-    items: fixtureWardrobe,
-    outfitSeed: fixtureSeed,
-  );
+  final app = await pumpTestApp(tester, size: size, items: fixtureWardrobe);
   var minute = 0;
   final repository = SavedOutfitsRepository(
     app.db,
@@ -81,12 +76,7 @@ void main() {
 
   testWidgets('a right swipe shows on Saved; open it, unsave it, and Saved '
       'is empty', (tester) async {
-    await pumpTestApp(
-      tester,
-      size: _phone,
-      items: fixtureWardrobe,
-      outfitSeed: fixtureSeed,
-    );
+    await pumpTestApp(tester, size: _phone, items: fixtureWardrobe);
     await tester.fling(find.byType(OutfitCard), const Offset(200, 0), 1500);
     await tester.pumpAndSettle();
     await openTab(tester, 'Saved');
@@ -133,7 +123,7 @@ void main() {
     // (393 - 2 x 16 list - 2 x 12 card - 4 x 8 gaps) / 5.
     expect(slots, {const Size(61, AppSaved.rowArtHeight)});
     expect(
-      tester.getSemantics(find.bySemanticsLabel('Outfit: Dress, Shoes')),
+      tester.getSemantics(find.bySemanticsLabel('Outfit: Maxi Dress, Boots')),
       isSemantics(isButton: true, hasTapAction: true),
     );
     semantics.dispose();
@@ -194,12 +184,7 @@ void main() {
 
   testWidgets('the empty state shows at once on opening, and fades in only '
       'once the last card has folded away', (tester) async {
-    final app = await pumpTestApp(
-      tester,
-      size: _phone,
-      items: fixtureWardrobe,
-      outfitSeed: fixtureSeed,
-    );
+    final app = await pumpTestApp(tester, size: _phone, items: fixtureWardrobe);
     final empty = find.text('No Saved Outfits Yet');
     double opacity() => tester
         .widget<SliverFadeTransition>(
@@ -225,10 +210,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 20));
     }
     // An unrelated change re-emits the list mid-fold.
-    await app.repository.updateItem(
-      'tee-white',
-      category: ClothingCategory.dress,
-    );
+    await app.repository.updateType('tee-white', GarmentType.casualDress);
     final seen = <double>[];
     for (var i = 0; i < 50; i++) {
       await tester.pump(const Duration(milliseconds: 20));
@@ -268,7 +250,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pumpSaved(tester, [_dress]);
     await openRow(tester, 0);
-    final label = find.descendant(of: page, matching: find.text('Dress'));
+    final label = find.descendant(of: page, matching: find.text('Maxi Dress'));
     expect(label, findsNothing);
     expect(
       tester.getSemantics(pageCard),
@@ -301,10 +283,7 @@ void main() {
     ]);
     await openRow(tester, 0);
 
-    await app.repository.updateItem(
-      'tee-white',
-      category: ClothingCategory.dress,
-    );
+    await app.repository.updateType('tee-white', GarmentType.casualDress);
     await tester.pumpAndSettle();
     expect(
       tester.widget<OutfitCard>(pageCard).outfit.pieces.map((p) => p.category),

@@ -3,32 +3,34 @@ import 'package:outfit_engine/outfit_engine.dart';
 
 import 'test_app.dart';
 
-/// Fixed so every test sees the same sequence of ideas.
-const fixtureSeed = 7;
+ClothingItem _typed(String id, GarmentType type, int minute) =>
+    testItem(id, type.category, type: type, minute: minute);
 
-/// A small wardrobe with every category, a dress and more than one top, bottom and shoe.
+/// A small typed wardrobe, not analyzed: every category, a dress, and more than one top, bottom and shoe.
 final fixtureWardrobe = <ClothingItem>[
-  testItem('coat-camel', ClothingCategory.outerwear, minute: 1),
-  testItem('jacket-denim', ClothingCategory.outerwear, minute: 2),
-  testItem('tee-white', ClothingCategory.top, minute: 3),
-  testItem('shirt-blue', ClothingCategory.top, minute: 4),
-  testItem('sweater-grey', ClothingCategory.top, minute: 5),
-  testItem('jeans-dark', ClothingCategory.bottom, minute: 6),
-  testItem('chinos-tan', ClothingCategory.bottom, minute: 7),
-  testItem('dress-black', ClothingCategory.dress, minute: 8),
-  testItem('sneakers-white', ClothingCategory.shoes, minute: 9),
-  testItem('boots-brown', ClothingCategory.shoes, minute: 10),
-  testItem('bag-tan', ClothingCategory.accessory, minute: 11),
+  _typed('coat-camel', GarmentType.trenchCoat, 1),
+  _typed('jacket-denim', GarmentType.denimJacket, 2),
+  _typed('tee-white', GarmentType.tShirt, 3),
+  _typed('shirt-blue', GarmentType.dressShirt, 4),
+  _typed('sweater-grey', GarmentType.sweater, 5),
+  _typed('jeans-dark', GarmentType.jeans, 6),
+  _typed('chinos-tan', GarmentType.chinos, 7),
+  _typed('dress-black', GarmentType.maxiDress, 8),
+  _typed('sneakers-white', GarmentType.sneakers, 9),
+  _typed('boots-brown', GarmentType.boots, 10),
+  _typed('bag-tan', GarmentType.bag, 11),
 ];
 
-/// The engine's sequence for [wardrobe] and [seed], as the app should show it.
-OutfitGenerator fixtureGenerator({
+/// The engine's ranking of [wardrobe]'s typed pieces, as the deck should page it.
+OutfitRanking fixtureRanking({
   List<ClothingItem>? wardrobe,
-  int seed = fixtureSeed,
-}) => SeededOutfitGenerator([
+  Occasion occasion = Occasion.everyday,
+}) => OutfitRanking([
   for (final item in wardrobe ?? fixtureWardrobe)
-    WardrobePiece(id: item.id, category: item.category),
-], seed: seed);
+    if (item.type case final type?)
+      WardrobePiece(id: item.id, type: type, analysis: item.analysis),
+], occasion);
 
 /// The piece ids of fixture idea [index], in body order.
-List<String> fixtureIdea(int index) => fixtureGenerator().ideaAt(index)!.ids;
+List<String> fixtureIdea(int index, {Occasion occasion = Occasion.everyday}) =>
+    fixtureRanking(occasion: occasion).ideaAt(index)!.ids;

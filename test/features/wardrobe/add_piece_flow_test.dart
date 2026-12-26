@@ -14,6 +14,7 @@ import 'package:outfit_app/features/outfits/widgets/outfit_deck.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_actions.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_controller.dart';
 import 'package:outfit_app/features/wardrobe/add_piece/add_piece_screen.dart';
+import 'package:outfit_app/features/wardrobe/category_ui.dart';
 import 'package:outfit_app/features/wardrobe/wardrobe_screen.dart';
 import 'package:outfit_app/platform/photo_source.dart';
 import 'package:outfit_engine/outfit_engine.dart';
@@ -47,6 +48,20 @@ String? hint(WidgetTester tester) {
         .last,
   );
   return text.data!.isEmpty ? null : text.data;
+}
+
+/// Scrolls [label] into view and taps it; choosing a category scrolls the page.
+Future<void> tapText(WidgetTester tester, String label) async {
+  await tester.ensureVisible(find.text(label));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}
+
+/// Taps [type]'s category tile, then its chip.
+Future<void> chooseType(WidgetTester tester, GarmentType type) async {
+  await tapText(tester, type.category.label);
+  await tapText(tester, type.label);
 }
 
 /// Wardrobe, Add a Piece, then Choose Photo with a photo queued.
@@ -137,59 +152,104 @@ void main() {
     expect(app.runner.discarded, isEmpty);
   });
 
-  testWidgets('Save needs both a good cutout and a category', (tester) async {
+  testWidgets('Save needs both a good cutout and a type', (tester) async {
     final photos = FakePhotoSource()..chosen.add(_shirt);
     await pumpTestApp(tester, size: _phone, photos: photos);
     await openTab(tester, 'Wardrobe');
     await tapAddAPiece(tester);
 
-    await tester.tap(find.text('Dress'));
-    await tester.pump();
+    await chooseType(tester, GarmentType.workDress);
     expect(saveButton(tester).onPressed, isNull, reason: 'no photo yet');
 
-    await tester.tap(find.text('Choose Photo'));
-    await tester.pumpAndSettle();
+    await tapText(tester, 'Choose Photo');
     expect(find.text(backgroundTip), findsNothing);
     expect(find.text('Choose Another'), findsOneWidget);
-    expect(saveButton(tester).onPressed, isNotNull, reason: 'Dress kept');
+    expect(saveButton(tester).onPressed, isNotNull, reason: 'type kept');
   });
 
-  testWidgets(
-    'a pick shows a spinner, then the cutout; Save needs a category',
-    (tester) async {
-      final runner = FakeCutoutRunner(autoStatus: null);
-      final app = await openNewPiece(tester, runner: runner);
+  testWidgets('a category shows its types in order, in view, none chosen', (
+    tester,
+  ) async {
+    await openNewPiece(tester);
+    expect(find.text('Type'), findsNothing);
 
-      expect(find.byType(AddPieceScreen), findsOneWidget);
-      expect(find.text('New Piece'), findsOneWidget);
-      expect(find.byType(FloatingTabBar), findsNothing, reason: 'covered');
-      expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
-      expect(app.runner.sources, [_shirt.path]);
-      expect(saveButton(tester).onPressed, isNull);
+    await tester.tap(find.text('Bottoms'));
+    await tester.pumpAndSettle();
+    final chips = find.descendant(
+      of: find.byType(Wrap),
+      matching: find.byType(Text),
+    );
+    expect(tester.widgetList<Text>(chips).map((t) => t.data), [
+      for (final type in GarmentType.of(ClothingCategory.bottom)) type.label,
+    ]);
+    expect(find.text('Other').hitTestable(), findsOneWidget, reason: 'in view');
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Jeans')),
+      isSemantics(
+        isButton: true,
+        isInMutuallyExclusiveGroup: true,
+        hasSelectedState: true,
+        isSelected: false,
+      ),
+    );
+    expect(hint(tester), 'Choose a type.');
 
-      runner.finish(CutoutStatus.ok);
-      await tester.pumpAndSettle();
-      expect(find.byType(CupertinoActivityIndicator), findsNothing);
-      expect(findPieceImage('staging/staged-1/display.png'), findsOneWidget);
-      expect(find.bySemanticsLabel('Cutout of the piece'), findsOneWidget);
-      expect(saveButton(tester).onPressed, isNull);
+    await chooseType(tester, GarmentType.chinos);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Chinos or Khakis')),
+      isSemantics(isSelected: true),
+    );
+    expect(saveButton(tester).onPressed, isNotNull);
 
-      await tester.tap(find.text('Bottoms'));
-      await tester.pump();
-      expect(saveButton(tester).onPressed, isNotNull);
-    },
-  );
+    await tapText(tester, 'Top');
+    expect(find.text('Chinos or Khakis'), findsNothing);
+    expect(saveButton(tester).onPressed, isNull, reason: 'type cleared');
+  });
+
+  testWidgets('with Reduce Motion the types appear and scroll in at once', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(reduceMotion: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await openNewPiece(tester);
+
+    await tester.tap(find.text('Accessory'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Other').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a pick shows a spinner, then the cutout; Save needs a type', (
+    tester,
+  ) async {
+    final runner = FakeCutoutRunner(autoStatus: null);
+    final app = await openNewPiece(tester, runner: runner);
+
+    expect(find.byType(AddPieceScreen), findsOneWidget);
+    expect(find.text('New Piece'), findsOneWidget);
+    expect(find.byType(FloatingTabBar), findsNothing, reason: 'covered');
+    expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
+    expect(app.runner.sources, [_shirt.path]);
+    expect(saveButton(tester).onPressed, isNull);
+
+    runner.finish(CutoutStatus.ok);
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoActivityIndicator), findsNothing);
+    expect(findPieceImage('staging/staged-1/display.png'), findsOneWidget);
+    expect(find.bySemanticsLabel('Cutout of the piece'), findsOneWidget);
+    expect(saveButton(tester).onPressed, isNull);
+  });
 
   testWidgets('Save adds the piece and returns to the grid', (tester) async {
     final app = await openNewPiece(tester);
-    await tester.tap(find.text('Shoes'));
-    await tester.pump();
+    await chooseType(tester, GarmentType.sneakers);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AddPieceScreen), findsNothing);
     expect(app.repository.added.single.id, 'staged-1');
-    expect((await app.items()).single.category, ClothingCategory.shoes);
+    expect((await app.items()).single.type, GarmentType.sneakers);
     expect(findPieceImage('wardrobe/staged-1/thumb.png'), findsOneWidget);
     expect(find.byType(FloatingTabBar), findsOneWidget);
     expect(app.runner.discarded, isEmpty);
@@ -200,8 +260,7 @@ void main() {
   ) async {
     final app = await openNewPiece(tester);
     app.repository.failWith = Exception('disk full');
-    await tester.tap(find.text('Top'));
-    await tester.pump();
+    await chooseType(tester, GarmentType.tShirt);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
@@ -280,18 +339,16 @@ void main() {
         expect(find.text('Choose Another'), findsOneWidget);
         expect(find.text('Use Photo As Is'), findsNothing);
 
-        await tester.tap(find.text('Top'));
-        await tester.pump();
+        await chooseType(tester, GarmentType.tShirt);
         expect(saveButton(tester).onPressed, isNull);
 
         app.runner.autoStatus = CutoutStatus.ok;
         app.photos.taken.add(const PickedPhoto('photos/retake.jpg'));
-        await tester.tap(find.text('Retake'));
-        await tester.pumpAndSettle();
+        await tapText(tester, 'Retake');
         expect(app.runner.sources.last, 'photos/retake.jpg');
         expect(app.runner.discarded.map((s) => s.id), ['staged-1']);
         expect(findPieceImage('staging/staged-2/display.png'), findsOneWidget);
-        expect(saveButton(tester).onPressed, isNotNull, reason: 'Top kept');
+        expect(saveButton(tester).onPressed, isNotNull, reason: 'type kept');
       },
     );
   }
@@ -356,17 +413,16 @@ void main() {
         runner: FakeCutoutRunner(autoStatus: CutoutStatus.noItem),
       );
       expect(tester.takeException(), isNull);
-      await tester.scrollUntilVisible(
-        find.text('Accessory'),
-        200,
-        scrollable: find
-            .descendant(
-              of: find.byType(AddPieceScreen),
-              matching: find.byType(Scrollable),
-            )
-            .first,
+      // Accessory at the bottom edge: its types must scroll up into view.
+      await Scrollable.ensureVisible(
+        tester.element(find.text('Accessory')),
+        alignment: 1,
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accessory'));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.text('Type').hitTestable(), findsOneWidget);
     });
   }
 
@@ -389,6 +445,7 @@ void main() {
       tester,
       runner: FakeCutoutRunner(autoStatus: CutoutStatus.lowContrast),
     );
+    await tapText(tester, 'Top');
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
   });
 
@@ -401,11 +458,13 @@ void main() {
       expect(hint(tester), 'Add a photo and choose a category.');
 
       await tester.tap(find.text('Top'));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(hint(tester), 'Add a photo and choose a type.');
+
+      await chooseType(tester, GarmentType.tShirt);
       expect(hint(tester), 'Add a photo.');
 
-      await tester.tap(find.text('Choose Photo'));
-      await tester.pumpAndSettle();
+      await tapText(tester, 'Choose Photo');
       expect(saveButton(tester).onPressed, isNotNull);
       expect(hint(tester), isNull);
     });
@@ -432,28 +491,23 @@ void main() {
         status: CutoutStatus.ok,
         previewPath: 'p',
       );
-      for (final phase in [AddPiecePhase.saving, AddPiecePhase.saved]) {
+      for (final phase in [
+        AddPiecePhase.saving,
+        AddPiecePhase.saved,
+        AddPiecePhase.ready,
+      ]) {
         expect(
           saveHint(
             AddPieceState(
               phase: phase,
               staged: staged,
               category: ClothingCategory.top,
+              type: GarmentType.tShirt,
             ),
           ),
           isNull,
         );
       }
-      expect(
-        saveHint(
-          const AddPieceState(
-            phase: AddPiecePhase.ready,
-            staged: staged,
-            category: ClothingCategory.top,
-          ),
-        ),
-        isNull,
-      );
     });
   });
 
@@ -532,9 +586,8 @@ void main() {
       app.repository.hasher.hold!.complete();
       await tester.pumpAndSettle();
       expect(find.byType(CupertinoActivityIndicator), findsNothing);
-      for (final category in ['Shoes', 'Top']) {
-        await tester.tap(find.text(category));
-        await tester.pump();
+      for (final type in [GarmentType.sneakers, GarmentType.tShirt]) {
+        await chooseType(tester, type);
         expectDuplicate(tester);
       }
       expect((await app.items()).map((i) => i.id), ['a']);
@@ -548,12 +601,11 @@ void main() {
         items: [saved],
         photoOf: {'staged-1': 'photo-a'},
       );
-      await tester.tap(find.text('Top'));
-      await tester.pump();
+      await chooseType(tester, GarmentType.tShirt);
       expectDuplicate(tester);
 
       app.photos.chosen.add(const PickedPhoto('photos/other.jpg'));
-      await tester.tap(find.text('Choose Another'));
+      await tapText(tester, 'Choose Another');
       await tester.pumpAndSettle();
       expect(app.runner.discarded.map((s) => s.id), ['staged-1']);
       expect(find.text(duplicatePhotoTip), findsNothing);
@@ -597,8 +649,7 @@ void main() {
 
     testWidgets('a copy saved meanwhile is caught at Save', (tester) async {
       final app = await openNewPiece(tester);
-      await tester.tap(find.text('Top'));
-      await tester.pump();
+      await chooseType(tester, GarmentType.tShirt);
       expect(saveButton(tester).onPressed, isNotNull);
 
       await app.repository.seed([saved]);
@@ -615,8 +666,7 @@ void main() {
       tester,
     ) async {
       final app = await openNewPiece(tester);
-      await tester.tap(find.text('Top'));
-      await tester.pump();
+      await chooseType(tester, GarmentType.tShirt);
 
       app.repository.photoOf
         ..['b'] = 'same-photo'
@@ -650,11 +700,10 @@ void main() {
 
       app.repository.photoOf['staged-2'] = 'photo-a';
       app.photos.chosen.add(_shirt);
-      await tester.tap(find.text('Choose Another'));
+      await tapText(tester, 'Choose Another');
       await tester.pumpAndSettle();
       expect(find.text(duplicatePhotoTip), findsNothing);
-      await tester.tap(find.text('Top'));
-      await tester.pump();
+      await chooseType(tester, GarmentType.tShirt);
       expect(saveButton(tester).onPressed, isNotNull);
     });
 
@@ -669,8 +718,7 @@ void main() {
           .setDark(true);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Top'));
-      await tester.pump();
+      await chooseType(tester, GarmentType.tShirt);
       expectDuplicate(tester);
       final tip = tester.widget<Text>(find.text(duplicatePhotoTip));
       expect(

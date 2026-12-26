@@ -93,6 +93,37 @@ class $ClothingItemsTable extends ClothingItems
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _typeCodeMeta = const VerificationMeta(
+    'typeCode',
+  );
+  @override
+  late final GeneratedColumn<String> typeCode = GeneratedColumn<String>(
+    'type_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<PieceAnalysis?, String> analysis =
+      GeneratedColumn<String>(
+        'analysis',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<PieceAnalysis?>($ClothingItemsTable.$converteranalysis);
+  static const VerificationMeta _analysisVersionMeta = const VerificationMeta(
+    'analysisVersion',
+  );
+  @override
+  late final GeneratedColumn<int> analysisVersion = GeneratedColumn<int>(
+    'analysis_version',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -103,6 +134,9 @@ class $ClothingItemsTable extends ClothingItems
     createdAt,
     updatedAt,
     photoHash,
+    typeCode,
+    analysis,
+    analysisVersion,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -173,6 +207,21 @@ class $ClothingItemsTable extends ClothingItems
         photoHash.isAcceptableOrUnknown(data['photo_hash']!, _photoHashMeta),
       );
     }
+    if (data.containsKey('type_code')) {
+      context.handle(
+        _typeCodeMeta,
+        typeCode.isAcceptableOrUnknown(data['type_code']!, _typeCodeMeta),
+      );
+    }
+    if (data.containsKey('analysis_version')) {
+      context.handle(
+        _analysisVersionMeta,
+        analysisVersion.isAcceptableOrUnknown(
+          data['analysis_version']!,
+          _analysisVersionMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -212,6 +261,20 @@ class $ClothingItemsTable extends ClothingItems
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
+      typeCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type_code'],
+      ),
+      analysis: $ClothingItemsTable.$converteranalysis.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}analysis'],
+        ),
+      ),
+      analysisVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}analysis_version'],
+      ),
     );
   }
 
@@ -222,6 +285,8 @@ class $ClothingItemsTable extends ClothingItems
 
   static TypeConverter<ClothingCategory, String> $convertercategory =
       const ClothingCategoryConverter();
+  static TypeConverter<PieceAnalysis?, String?> $converteranalysis =
+      const PieceAnalysisConverter();
 }
 
 class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
@@ -233,6 +298,9 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<String?> photoHash;
+  final Value<String?> typeCode;
+  final Value<PieceAnalysis?> analysis;
+  final Value<int?> analysisVersion;
   final Value<int> rowid;
   const ClothingItemsCompanion({
     this.id = const Value.absent(),
@@ -243,6 +311,9 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.photoHash = const Value.absent(),
+    this.typeCode = const Value.absent(),
+    this.analysis = const Value.absent(),
+    this.analysisVersion = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ClothingItemsCompanion.insert({
@@ -254,6 +325,9 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     required DateTime createdAt,
     required DateTime updatedAt,
     this.photoHash = const Value.absent(),
+    this.typeCode = const Value.absent(),
+    this.analysis = const Value.absent(),
+    this.analysisVersion = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        category = Value(category),
@@ -271,6 +345,9 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<String>? photoHash,
+    Expression<String>? typeCode,
+    Expression<String>? analysis,
+    Expression<int>? analysisVersion,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -282,6 +359,9 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (photoHash != null) 'photo_hash': photoHash,
+      if (typeCode != null) 'type_code': typeCode,
+      if (analysis != null) 'analysis': analysis,
+      if (analysisVersion != null) 'analysis_version': analysisVersion,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -295,6 +375,9 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<String?>? photoHash,
+    Value<String?>? typeCode,
+    Value<PieceAnalysis?>? analysis,
+    Value<int?>? analysisVersion,
     Value<int>? rowid,
   }) {
     return ClothingItemsCompanion(
@@ -306,6 +389,9 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       photoHash: photoHash ?? this.photoHash,
+      typeCode: typeCode ?? this.typeCode,
+      analysis: analysis ?? this.analysis,
+      analysisVersion: analysisVersion ?? this.analysisVersion,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -339,6 +425,17 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     if (photoHash.present) {
       map['photo_hash'] = Variable<String>(photoHash.value);
     }
+    if (typeCode.present) {
+      map['type_code'] = Variable<String>(typeCode.value);
+    }
+    if (analysis.present) {
+      map['analysis'] = Variable<String>(
+        $ClothingItemsTable.$converteranalysis.toSql(analysis.value),
+      );
+    }
+    if (analysisVersion.present) {
+      map['analysis_version'] = Variable<int>(analysisVersion.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -356,6 +453,9 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('photoHash: $photoHash, ')
+          ..write('typeCode: $typeCode, ')
+          ..write('analysis: $analysis, ')
+          ..write('analysisVersion: $analysisVersion, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -823,6 +923,9 @@ typedef $$ClothingItemsTableCreateCompanionBuilder =
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<String?> photoHash,
+      Value<String?> typeCode,
+      Value<PieceAnalysis?> analysis,
+      Value<int?> analysisVersion,
       Value<int> rowid,
     });
 typedef $$ClothingItemsTableUpdateCompanionBuilder =
@@ -835,6 +938,9 @@ typedef $$ClothingItemsTableUpdateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<String?> photoHash,
+      Value<String?> typeCode,
+      Value<PieceAnalysis?> analysis,
+      Value<int?> analysisVersion,
       Value<int> rowid,
     });
 
@@ -887,6 +993,22 @@ class $$ClothingItemsTableFilterComposer
     column: $table.photoHash,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get typeCode => $composableBuilder(
+    column: $table.typeCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<PieceAnalysis?, PieceAnalysis, String>
+  get analysis => $composableBuilder(
+    column: $table.analysis,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get analysisVersion => $composableBuilder(
+    column: $table.analysisVersion,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$ClothingItemsTableOrderingComposer
@@ -937,6 +1059,21 @@ class $$ClothingItemsTableOrderingComposer
     column: $table.photoHash,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get typeCode => $composableBuilder(
+    column: $table.typeCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get analysis => $composableBuilder(
+    column: $table.analysis,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get analysisVersion => $composableBuilder(
+    column: $table.analysisVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ClothingItemsTableAnnotationComposer
@@ -975,6 +1112,17 @@ class $$ClothingItemsTableAnnotationComposer
 
   GeneratedColumn<String> get photoHash =>
       $composableBuilder(column: $table.photoHash, builder: (column) => column);
+
+  GeneratedColumn<String> get typeCode =>
+      $composableBuilder(column: $table.typeCode, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<PieceAnalysis?, String> get analysis =>
+      $composableBuilder(column: $table.analysis, builder: (column) => column);
+
+  GeneratedColumn<int> get analysisVersion => $composableBuilder(
+    column: $table.analysisVersion,
+    builder: (column) => column,
+  );
 }
 
 class $$ClothingItemsTableTableManager
@@ -1016,6 +1164,9 @@ class $$ClothingItemsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<String?> photoHash = const Value.absent(),
+                Value<String?> typeCode = const Value.absent(),
+                Value<PieceAnalysis?> analysis = const Value.absent(),
+                Value<int?> analysisVersion = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ClothingItemsCompanion(
                 id: id,
@@ -1026,6 +1177,9 @@ class $$ClothingItemsTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 photoHash: photoHash,
+                typeCode: typeCode,
+                analysis: analysis,
+                analysisVersion: analysisVersion,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1038,6 +1192,9 @@ class $$ClothingItemsTableTableManager
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<String?> photoHash = const Value.absent(),
+                Value<String?> typeCode = const Value.absent(),
+                Value<PieceAnalysis?> analysis = const Value.absent(),
+                Value<int?> analysisVersion = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ClothingItemsCompanion.insert(
                 id: id,
@@ -1048,6 +1205,9 @@ class $$ClothingItemsTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 photoHash: photoHash,
+                typeCode: typeCode,
+                analysis: analysis,
+                analysisVersion: analysisVersion,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

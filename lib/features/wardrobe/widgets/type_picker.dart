@@ -1,0 +1,224 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:outfit_app/app/theme.dart';
+import 'package:outfit_app/app/widgets/app_pill.dart';
+import 'package:outfit_app/app/widgets/app_sheet.dart';
+import 'package:outfit_app/features/wardrobe/widgets/category_picker.dart';
+import 'package:outfit_engine/outfit_engine.dart';
+
+/// The category tiles, then that category's type chips, scrolled into view when the category changes.
+class TypePicker extends StatefulWidget {
+  const TypePicker({
+    super.key,
+    required this.category,
+    required this.type,
+    required this.onCategory,
+    required this.onType,
+    this.headers = false,
+  });
+
+  final ClothingCategory? category;
+  final GarmentType? type;
+
+  /// Null disables the tiles and chips.
+  final ValueChanged<ClothingCategory>? onCategory;
+  final ValueChanged<GarmentType>? onType;
+
+  /// Category and Type headers, for a page rather than a titled sheet.
+  final bool headers;
+
+  @override
+  State<TypePicker> createState() => _TypePickerState();
+}
+
+class _TypePickerState extends State<TypePicker> {
+  final _types = GlobalKey();
+
+  /// After layout, once the scroll extent counts the chips.
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final types = _types.currentContext;
+    if (types == null || !mounted) return;
+    Scrollable.ensureVisible(
+      types,
+      duration: AppMotion.reduced(context)
+          ? Duration.zero
+          : AppWardrobe.typeReveal,
+      curve: Curves.easeOutCubic,
+    );
+  });
+
+  static ValueChanged<T>? _clicking<T>(ValueChanged<T>? onSelected) =>
+      onSelected == null
+      ? null
+      : (value) {
+          HapticFeedback.selectionClick();
+          onSelected(value);
+        };
+
+  @override
+  void didUpdateWidget(TypePicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The first category grows the chips in and reveals them at the end.
+    if (oldWidget.category != null && widget.category != oldWidget.category) {
+      _reveal();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final category = widget.category;
+    final headers = widget.headers;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (headers) const _Header('Category'),
+        CategoryPicker(
+          selected: category,
+          onSelected: _clicking(widget.onCategory),
+        ),
+        // Not AnimatedSize: its early intrinsic height would balloon New Piece's photo.
+        TweenAnimationBuilder<double>(
+          tween: Tween(end: category == null ? 0 : 1),
+          duration: AppMotion.reduced(context)
+              ? Duration.zero
+              : AppWardrobe.typeReveal,
+          curve: Curves.easeOutCubic,
+          onEnd: _reveal,
+          builder: (context, shown, types) => ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: shown,
+              child: types,
+            ),
+          ),
+          child: category == null
+              ? null
+              : Padding(
+                  key: _types,
+                  padding: EdgeInsets.only(
+                    top: headers ? AppSpacing.lg : AppSpacing.md,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (headers) const _Header('Type'),
+                      _TypeChips(
+                        category: category,
+                        selected: widget.type,
+                        onSelected: _clicking(widget.onType),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Semantics(
+        header: true,
+        child: Text(text, style: AppText.headline(context)),
+      ),
+    );
+  }
+}
+
+/// A category's types in table order, Other last.
+class _TypeChips extends StatelessWidget {
+  const _TypeChips({
+    required this.category,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final ClothingCategory category;
+  final GarmentType? selected;
+  final ValueChanged<GarmentType>? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      label: 'Type',
+      explicitChildNodes: true,
+      child: Wrap(
+        spacing: AppSpacing.sm,
+        children: [
+          for (final type in GarmentType.of(category))
+            _TypeChip(
+              type: type,
+              selected: type == selected,
+              onSelected: onSelected,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TypeChip extends StatelessWidget {
+  const _TypeChip({
+    required this.type,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final GarmentType type;
+  final bool selected;
+  final ValueChanged<GarmentType>? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final onTap = onSelected == null ? null : () => onSelected!(type);
+    return Semantics(
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      selected: selected,
+      enabled: onTap != null,
+      label: type.label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: AppPill(
+        label: type.label,
+        selected: selected,
+        // Keeps rows apart once large text makes chips taller than the tap target.
+        margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+        onPressed: onTap,
+      ),
+    );
+  }
+}
+
+/// The tiles and chips in a sheet, open on [category]; returns the type tapped, or null if closed.
+Future<GarmentType?> showTypeSheet(
+  BuildContext context, {
+  required ClothingCategory category,
+  required GarmentType? selected,
+}) {
+  // Another tile only swaps the chips: nothing changes until a chip is tapped.
+  var shown = category;
+  return showAppSheet<GarmentType>(
+    context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AppSheetFrame(
+        title: 'Type',
+        child: TypePicker(
+          category: shown,
+          type: selected,
+          onCategory: (category) => setState(() => shown = category),
+          onType: (type) => closeAppSheet(context, type),
+        ),
+      ),
+    ),
+  );
+}

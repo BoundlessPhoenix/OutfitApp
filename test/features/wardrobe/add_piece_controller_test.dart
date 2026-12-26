@@ -44,7 +44,7 @@ void main() {
     await db.close();
   });
 
-  test("starts empty and can't save, even with a category", () {
+  test("starts empty and can't save, even with a type", () {
     final fresh = Object();
     final empty = container.listen(addPieceProvider(fresh), (_, _) {});
     addTearDown(empty.close);
@@ -52,7 +52,7 @@ void main() {
     expect(empty.read().phase, AddPiecePhase.empty);
     expect(empty.read().staged, isNull);
 
-    other.selectCategory(ClothingCategory.top);
+    other.selectType(GarmentType.polo);
     expect(empty.read().category, ClothingCategory.top);
     expect(empty.read().canSave, isFalse);
     expect(runner.sources, [photo.path], reason: 'only the main session');
@@ -69,21 +69,36 @@ void main() {
     expect(state().canSave, isFalse, reason: 'no category yet');
 
     controller().selectCategory(ClothingCategory.top);
+    expect(state().canSave, isFalse, reason: 'no type yet');
+    controller().selectType(GarmentType.polo);
     expect(state().canSave, isTrue);
+  });
+
+  test('a new category clears the type; the same one keeps it', () async {
+    runner.finish(CutoutStatus.ok);
+    await pumpEventQueue();
+    controller().selectType(GarmentType.polo);
+
+    controller().selectCategory(ClothingCategory.top);
+    expect(state().type, GarmentType.polo);
+    controller().selectCategory(ClothingCategory.bottom);
+    expect(state().category, ClothingCategory.bottom);
+    expect(state().type, isNull);
+    expect(state().canSave, isFalse);
   });
 
   test('a failed cutout and a crash are failed and unreadable', () async {
     runner.finish(CutoutStatus.lowContrast);
     await pumpEventQueue();
     expect(state().phase, AddPiecePhase.failed);
-    controller().selectCategory(ClothingCategory.top);
+    controller().selectType(GarmentType.polo);
     expect(state().canSave, isFalse);
 
     controller().usePhoto(const PickedPhoto('photos/again.jpg'));
     runner.crash();
     await pumpEventQueue();
     expect(state().phase, AddPiecePhase.unreadable);
-    expect(state().category, ClothingCategory.top, reason: 'kept on retake');
+    expect(state().type, GarmentType.polo, reason: 'kept on retake');
   });
 
   test(
@@ -106,16 +121,17 @@ void main() {
     },
   );
 
-  test('save adds the piece and keeps its files', () async {
+  test('save adds the piece with its type and keeps its files', () async {
     runner.finish(CutoutStatus.ok);
     await pumpEventQueue();
-    controller().selectCategory(ClothingCategory.dress);
+    controller().selectType(GarmentType.workDress);
 
     expect(await controller().save(), isTrue);
     expect(state().phase, AddPiecePhase.saved);
     final items = await repository.watchItems().first;
     expect(items.single.id, 'staged-1');
     expect(items.single.category, ClothingCategory.dress);
+    expect(items.single.type, GarmentType.workDress);
 
     sub.close();
     container.dispose();
@@ -125,7 +141,7 @@ void main() {
   Future<void> readyAsTop() async {
     runner.finish(CutoutStatus.ok);
     await pumpEventQueue();
-    controller().selectCategory(ClothingCategory.top);
+    controller().selectType(GarmentType.tShirt);
   }
 
   test('a failed save keeps the files and lets Save try again', () async {
@@ -210,7 +226,7 @@ void main() {
       await pumpEventQueue();
       expect(state().phase, AddPiecePhase.duplicate);
       expect(state().staged?.id, 'staged-1');
-      controller().selectCategory(ClothingCategory.dress);
+      controller().selectType(GarmentType.workDress);
       expect(state().phase, AddPiecePhase.duplicate);
       expect(state().canSave, isFalse);
       expect(await controller().save(), isFalse);
@@ -377,7 +393,7 @@ void main() {
       runner.finish(CutoutStatus.ok);
       await pumpEventQueue();
       expect(next.read().phase, AddPiecePhase.ready);
-      other.selectCategory(ClothingCategory.top);
+      other.selectType(GarmentType.tShirt);
       expect(await other.save(), isTrue);
       expect(
         (await db.select(db.clothingItems).get()).map((i) => i.id).toSet(),

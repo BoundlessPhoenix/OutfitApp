@@ -101,7 +101,7 @@ Future<void> _writeV1File(AppStorage storage) async {
   }
 }
 
-// Crashes right after the first statement starting with [failAfter].
+// Crashes right after the first statement containing [failAfter].
 class _CrashingDatabase extends AppDatabase {
   _CrashingDatabase(super.e, this.failAfter);
 
@@ -116,7 +116,7 @@ class _CrashingDatabase extends AppDatabase {
   @override
   Future<void> customStatement(String statement, [List<Object?>? args]) async {
     await super.customStatement(statement, args);
-    if (!crashed && statement.toLowerCase().startsWith(failAfter)) _crash();
+    if (!crashed && statement.toLowerCase().contains(failAfter)) _crash();
   }
 
   // drift ignores errors from its user_version pragma, so crash before commit.
@@ -145,7 +145,13 @@ Future<void> _expectV1DataIntact(
       .get();
   expect(rows.map((r) => r.data).toList(), [
     for (final piece in _v1Pieces)
-      {..._v1Row(piece), 'photo_hash': hashes[piece.id]},
+      {
+        ..._v1Row(piece),
+        'photo_hash': hashes[piece.id],
+        'type_code': null,
+        'analysis': null,
+        'analysis_version': null,
+      },
   ]);
   expect(
     await (db.select(
@@ -226,7 +232,7 @@ void main() {
       addTearDown(db.close);
 
       await _expectV1DataIntact(db);
-      expect(await _userVersion(db), 3);
+      expect(await _userVersion(db), 4);
     });
 
     test('adds a plain index, so equal hashes are allowed', () async {
@@ -251,7 +257,7 @@ void main() {
       await _insertWithHash(db, 'x', 'same');
       await _insertWithHash(db, 'y', 'same');
       expect(await _countWithHash(db, 'same'), 2);
-      expect(await _userVersion(db), 3);
+      expect(await _userVersion(db), 4);
     });
 
     test('an on-disk v1 database upgrades in place and reopens', () async {
@@ -264,7 +270,7 @@ void main() {
       try {
         await _expectV1DataIntact(upgraded);
         await _expectPlainPhotoHashIndex(upgraded);
-        expect(await _userVersion(upgraded), 3);
+        expect(await _userVersion(upgraded), 4);
       } finally {
         await upgraded.close();
       }
@@ -272,7 +278,7 @@ void main() {
       final reopened = AppDatabase(openAppDatabaseConnection(storage));
       try {
         await _expectV1DataIntact(reopened);
-        expect(await _userVersion(reopened), 3);
+        expect(await _userVersion(reopened), 4);
       } finally {
         await reopened.close();
       }
@@ -284,6 +290,7 @@ void main() {
       'alter table',
       'create index',
       'create table',
+      'analysis_version',
       'pragma user_version',
     ]) {
       test('after "$failAfter" leaves v1 as it was, then upgrades', () async {
@@ -342,7 +349,7 @@ void main() {
         try {
           await _expectV1DataIntact(upgraded);
           await _expectPlainPhotoHashIndex(upgraded);
-          expect(await _userVersion(upgraded), 3);
+          expect(await _userVersion(upgraded), 4);
         } finally {
           await upgraded.close();
         }
@@ -417,7 +424,7 @@ void main() {
 
       expect(await repo.isDuplicate(copy), isTrue);
       await expectLater(
-        repo.addFromStaged(copy, category: ClothingCategory.bottom),
+        repo.addFromStaged(copy, type: GarmentType.jeans),
         throwsA(isA<DuplicatePieceException>()),
       );
 
@@ -429,7 +436,7 @@ void main() {
 
       final item = await repo.addFromStaged(
         await stage('fresh', [1, 2, 3]),
-        category: ClothingCategory.shoes,
+        type: GarmentType.sneakers,
       );
       final row = await db
           .customSelect(

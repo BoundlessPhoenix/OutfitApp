@@ -1,6 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:outfit_app/app/theme.dart';
-import 'package:outfit_app/app/widgets/app_sheet.dart';
 import 'package:outfit_app/app/widgets/piece_art.dart';
 import 'package:outfit_app/features/wardrobe/category_ui.dart';
 import 'package:outfit_engine/outfit_engine.dart';
@@ -154,21 +153,4 @@ class _CategoryTile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The category tiles in a sheet; returns the one tapped.
-Future<ClothingCategory?> showCategorySheet(
-  BuildContext context, {
-  required ClothingCategory selected,
-}) {
-  return showAppSheet<ClothingCategory>(
-    context,
-    builder: (context) => AppSheetFrame(
-      title: 'Category',
-      child: CategoryPicker(
-        selected: selected,
-        onSelected: (category) => closeAppSheet(context, category),
-      ),
-    ),
-  );
 }

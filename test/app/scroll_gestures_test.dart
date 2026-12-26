@@ -25,11 +25,7 @@ Future<void> pumpAppAt(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await pumpTestApp(
-    tester,
-    items: items ?? fixtureWardrobe,
-    outfitSeed: fixtureSeed,
-  );
+  await pumpTestApp(tester, items: items ?? fixtureWardrobe);
   await tester.pumpAndSettle();
   await goTo(tester, route);
 }
